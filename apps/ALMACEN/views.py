@@ -813,19 +813,25 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
         note = Table([[Paragraph('<b>NOTA / REFERENCIA</b><br/>{}'.format(clean(header[18])), normal), totals]], colWidths=[116*mm,68*mm])
         note.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'), ('BOX',(0,0),(0,0),.5,line), ('BACKGROUND',(0,0),(0,0),pale_green), ('LEFTPADDING',(0,0),(0,0),8), ('RIGHTPADDING',(0,0),(0,0),8), ('TOPPADDING',(0,0),(0,0),8), ('BOTTOMPADDING',(0,0),(0,0),8)]))
 
-        def signature_image(blob):
-            if not blob:
+        def signature_image(blob=None, image_path=None):
+            if not blob and not image_path:
                 return Spacer(1, 14*mm)
             try:
                 from PIL import Image as PillowImage, ImageChops
 
-                raw = bytes(blob)
-                # NISIRA guarda la imagen dentro de un campo General de Visual FoxPro.
-                # Se descarta la cabecera OLE hasta el inicio real del bitmap.
-                bitmap_start = raw.find(b'BM')
-                if bitmap_start >= 0:
-                    raw = raw[bitmap_start:]
-                source = PillowImage.open(BytesIO(raw)).convert('RGB')
+                if image_path:
+                    source = PillowImage.open(str(image_path)).convert('RGBA')
+                    white = PillowImage.new('RGBA', source.size, (255, 255, 255, 255))
+                    white.alpha_composite(source)
+                    source = white.convert('RGB')
+                else:
+                    raw = bytes(blob)
+                    # NISIRA guarda la imagen dentro de un campo General de Visual FoxPro.
+                    # Se descarta la cabecera OLE hasta el inicio real del bitmap.
+                    bitmap_start = raw.find(b'BM')
+                    if bitmap_start >= 0:
+                        raw = raw[bitmap_start:]
+                    source = PillowImage.open(BytesIO(raw)).convert('RGB')
                 background = PillowImage.new('RGB', source.size, source.getpixel((0, 0)))
                 content_box = ImageChops.difference(source, background).getbbox()
                 if content_box:
@@ -846,10 +852,22 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
 
         responsible_name = self._texto(header[29]) or self._texto(header[16])
         approver_name = self._texto(header[27]) or self._texto(header[26])
+        signature_dir = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'signatures'
+
+        def corporate_signature(name):
+            normalized = self._texto(name).upper()
+            if 'PALACIOS' in normalized and 'GLADYS' in normalized:
+                return signature_dir / 'gladys-palacios.png'
+            if 'PAREDES' in normalized and 'SILDIA' in normalized:
+                return signature_dir / 'sildia-paredes.png'
+            return None
+
+        responsible_signature = corporate_signature(responsible_name)
+        approver_signature = corporate_signature(approver_name)
         signature_title = ParagraphStyle('signature-title', parent=center, fontName='Helvetica-Bold', fontSize=7, leading=8.5, textColor=navy)
         signature_name = ParagraphStyle('signature-name', parent=center, fontSize=6.4, leading=7.7, textColor=slate)
         signatures = Table([
-            [signature_image(header[30]), '', signature_image(header[28])],
+            [signature_image(header[30], responsible_signature), '', signature_image(header[28], approver_signature)],
             ['', '', ''],
             [Paragraph(clean(responsible_name), signature_title), '', Paragraph(clean(approver_name), signature_title)],
             [Paragraph('Elaborado / Responsable', signature_name), '', Paragraph('Aprobado por', signature_name)],
