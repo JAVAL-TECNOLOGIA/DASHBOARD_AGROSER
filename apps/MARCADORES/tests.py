@@ -202,6 +202,32 @@ class AttendanceEditingTests(SimpleTestCase):
         response = views.sincronizar_asistencias_nisira(request)
         self.assertEqual(response.status_code, 403)
 
+    def test_asistenterh_is_restricted_from_general_employee_payroll(self):
+        restricted_user = SimpleNamespace(
+            is_authenticated=True, username='asistenterh'
+        )
+        regular_user = SimpleNamespace(
+            is_authenticated=True, username='LNEYRA'
+        )
+
+        self.assertTrue(views._must_hide_general_payroll(restricted_user))
+        self.assertFalse(views._must_hide_general_payroll(regular_user))
+
+        with patch.object(
+            views, '_general_payroll_worker_codes', return_value=('11111111', '22222222')
+        ):
+            sql, params = views._marker_payroll_exclusion(restricted_user)
+
+        self.assertIn('p.CODIGO_PERSONAL', sql)
+        self.assertEqual(sql.count('?'), 2)
+        self.assertEqual(params, ['11111111', '22222222'])
+
+    def test_regular_marker_user_keeps_complete_payroll_scope(self):
+        user = SimpleNamespace(is_authenticated=True, username='LNEYRA')
+        sql, params = views._marker_payroll_exclusion(user)
+        self.assertEqual(sql, '')
+        self.assertEqual(params, [])
+
     def test_authorized_sync_uses_selected_period(self):
         request = self.factory.post(
             '/marcadores/api/asistencias/sincronizar-nisira/',

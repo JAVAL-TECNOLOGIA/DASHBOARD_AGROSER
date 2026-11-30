@@ -4,6 +4,7 @@ import threading
 import pyodbc
 from datetime import datetime, date, timedelta
 from django.db import transaction
+from django.core.cache import cache
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -28,6 +29,9 @@ _portalaei_reconnect_lock = threading.Lock()
 MARKER_ENTRY_EDITORS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
 MARKER_HISTORY_ADMINS = {'JALCANTARA', 'YGARCIA'}
 MARKER_ERP_SYNC_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
+MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
+MARKER_GENERAL_PAYROLL_CODE = 'ERG'
+MARKER_GENERAL_PAYROLL_CACHE_KEY = 'marcadores:planilla:erg:codigos:v1'
 MAX_OVERNIGHT_SHIFT_HOURS = 16
 OVERNIGHT_EXIT_CUTOFF = datetime.strptime('06:00:00', '%H:%M:%S').time()
 
@@ -56,6 +60,72 @@ def _can_sync_marker_erp(user):
     return bool(
         getattr(user, 'is_authenticated', False)
         and _marker_username(user) in MARKER_ERP_SYNC_USERS
+    )
+
+
+def _must_hide_general_payroll(user):
+    """Indica si el usuario no puede consultar Empleados Régimen General."""
+    return bool(
+        getattr(user, 'is_authenticated', False)
+        and _marker_username(user) in MARKER_RESTRICTED_GENERAL_PAYROLL_USERS
+    )
+
+
+def _general_payroll_worker_codes():
+    """DNI/códigos de trabajadores cuya planilla vigente en NISIRA es ERG."""
+    cached_codes = cache.get(MARKER_GENERAL_PAYROLL_CACHE_KEY)
+    if cached_codes is not None:
+        return tuple(cached_codes)
+
+    connection = None
+    cursor = None
+    try:
+        connection = open_connection(nisira_connection_string)
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT DISTINCT codigo
+            FROM (
+                SELECT LTRIM(RTRIM(p.IDCODIGOGENERAL)) AS codigo
+                FROM PERSONAL p WITH (NOLOCK)
+                WHERE RTRIM(p.IDPLANILLA) = ?
+                UNION
+                SELECT LTRIM(RTRIM(pg.NRODOCUMENTO)) AS codigo
+                FROM PERSONAL p WITH (NOLOCK)
+                INNER JOIN PERSONAL_GENERAL pg WITH (NOLOCK)
+                    ON pg.IDCODIGOGENERAL = p.IDCODIGOGENERAL
+                WHERE RTRIM(p.IDPLANILLA) = ?
+            ) codigos
+            WHERE NULLIF(codigo, '') IS NOT NULL
+        """, [MARKER_GENERAL_PAYROLL_CODE, MARKER_GENERAL_PAYROLL_CODE])
+        codes = tuple(sorted({str(row[0]).strip() for row in cursor.fetchall() if row[0]}))
+        if not codes:
+            raise RuntimeError(
+                'NISIRA no devolvió trabajadores de la planilla Empleados Régimen General.'
+            )
+        cache.set(MARKER_GENERAL_PAYROLL_CACHE_KEY, codes, 300)
+        return codes
+    finally:
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+
+
+def _marker_payroll_exclusion(user, column='p.CODIGO_PERSONAL'):
+    """Devuelve cláusula SQL y parámetros para ocultar ERG desde el servidor."""
+    if not _must_hide_general_payroll(user):
+        return '', []
+    codes = _general_payroll_worker_codes()
+    placeholders = ','.join('?' for _ in codes)
+    return (
+        f" AND ISNULL(LTRIM(RTRIM({column})), '') NOT IN ({placeholders})",
+        list(codes),
     )
 
 
@@ -645,6 +715,8 @@ class marcadores(TemplateView):
         context = super().get_context_data(**kwargs)
         
         try:
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(self.request.user)
+
             def load_data(cursor):
                 cursor.execute("""
                 SELECT 
@@ -654,9 +726,11 @@ class marcadores(TemplateView):
                     COUNT(DISTINCT a.ID_ASISTENCIA) AS TOTAL_MARCACIONES
                 FROM SEDES_MARCACIONES s
                 LEFT JOIN ASISTENCIA a ON s.ID_SEDE = a.ID_SEDE
+                LEFT JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
+                WHERE 1=1 {exclusion_sql}
                 GROUP BY s.ID_SEDE, s.NOMBRE_SEDE, s.IDEMPRESA
                 ORDER BY s.NOMBRE_SEDE
-            """)
+            """.format(exclusion_sql=exclusion_sql), exclusion_params)
             
                 sedes = []
                 for row in cursor.fetchall():
@@ -743,6 +817,7 @@ def obtener_asistencias(request):
             fecha_fin = request.GET.get('fecha_fin', '')
             empresa_filtro = request.GET.get('empresa', '')
             sede_filtro = request.GET.get('sede', '')
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
             
             query = """
                 SELECT a.ID_ASISTENCIA, a.ID_PERSONAL, a.ID_SEDE, a.HORA_INGRESO, a.HORA_SALIDA, 
@@ -756,7 +831,8 @@ def obtener_asistencias(request):
                 LEFT JOIN SEDES_MARCACIONES s ON a.ID_SEDE = s.ID_SEDE
                 WHERE 1=1
             """
-            params = []
+            query += exclusion_sql
+            params = list(exclusion_params)
             
             # Aplicar filtros de fecha solo si se proporcionan
             if fecha_inicio and fecha_fin:
@@ -1276,6 +1352,7 @@ def exportar_txt_nisira(request):
             fecha_fin = request.GET.get('fecha_fin', '')  # Alternativa para compatibilidad
             empresa_filtro = request.GET.get('empresa', '')
             sede_filtro = request.GET.get('sede', '')
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
             
             # Usar fecha_fin si fecha_final no está presente
             if not fecha_final and fecha_fin:
@@ -1292,7 +1369,8 @@ def exportar_txt_nisira(request):
                 LEFT JOIN EMPRESA e ON p.IDEMPRESA = e.IDEMPRESA
                 WHERE a.HORA_INGRESO IS NOT NULL
             """
-            params = []
+            query += exclusion_sql
+            params = list(exclusion_params)
             
             if fecha_inicio and fecha_final:
                 query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?"
@@ -1323,6 +1401,8 @@ def exportar_txt_nisira(request):
                 LEFT JOIN EMPRESA e ON p.IDEMPRESA = e.IDEMPRESA
                 WHERE a.HORA_SALIDA IS NOT NULL
             """
+            query += exclusion_sql
+            params.extend(exclusion_params)
             
             if fecha_inicio and fecha_final:
                 query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?"
@@ -1411,6 +1491,7 @@ def estadisticas_sede(request):
             id_sede = request.GET.get('id_sede')
             fecha_inicio = request.GET.get('fecha_inicio', '')
             fecha_fin = request.GET.get('fecha_fin', '')
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
             
             if not id_sede:
                 return JsonResponse({'status': 'error', 'message': 'ID_SEDE requerido'}, status=400)
@@ -1426,9 +1507,11 @@ def estadisticas_sede(request):
                     COUNT(CASE WHEN a.HORA_INGRESO IS NOT NULL THEN 1 END) AS TOTAL_INGRESOS,
                     COUNT(CASE WHEN a.HORA_SALIDA IS NOT NULL THEN 1 END) AS TOTAL_SALIDAS
                 FROM ASISTENCIA a
+                INNER JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
                 WHERE a.ID_SEDE = ?
             """
-            params = [id_sede]
+            query += exclusion_sql
+            params = [id_sede] + exclusion_params
             
             if fecha_inicio:
                 query += " AND CAST(a.LOG_FECHA AS DATE) >= ?"
@@ -1652,6 +1735,7 @@ def estadisticas_rango(request):
         try:
             fecha_inicio = request.GET.get('fecha_inicio', '')
             fecha_fin = request.GET.get('fecha_fin', '')
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
             
             if not fecha_inicio or not fecha_fin:
                 return JsonResponse({
@@ -1661,14 +1745,17 @@ def estadisticas_rango(request):
             
             cursor = connection_portalaei.cursor()
             
-            cursor.execute("""
+            query = """
                 SELECT 
                     COUNT(*) AS TOTAL,
-                    COUNT(DISTINCT ID_PERSONAL) AS PERSONAL,
-                    COUNT(DISTINCT ID_SEDE) AS SEDES
-                FROM ASISTENCIA 
-                WHERE CAST(LOG_FECHA AS DATE) BETWEEN ? AND ?
-            """, [fecha_inicio, fecha_fin])
+                    COUNT(DISTINCT a.ID_PERSONAL) AS PERSONAL,
+                    COUNT(DISTINCT a.ID_SEDE) AS SEDES
+                FROM ASISTENCIA a
+                INNER JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
+                WHERE CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?
+            """
+            query += exclusion_sql
+            cursor.execute(query, [fecha_inicio, fecha_fin] + exclusion_params)
             
             stats = cursor.fetchone()
             cursor.close()
@@ -1704,6 +1791,7 @@ def exportar_excel(request):
             fecha_fin = request.GET.get('fecha_fin', '')
             empresa_filtro = request.GET.get('empresa', '')
             sede_filtro = request.GET.get('sede', '')
+            exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
             
             cursor = connection_portalaei.cursor()
             
@@ -1719,7 +1807,8 @@ def exportar_excel(request):
                 LEFT JOIN SEDES_MARCACIONES s ON a.ID_SEDE = s.ID_SEDE
                 WHERE 1=1
             """
-            params = []
+            query += exclusion_sql
+            params = list(exclusion_params)
             
             if fecha_inicio and fecha_fin:
                 query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?"
