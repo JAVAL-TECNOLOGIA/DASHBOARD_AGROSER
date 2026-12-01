@@ -639,7 +639,10 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                            ISNULL(OC.SUBTOTALCONDSCTO,0), ISNULL(OC.IGV,0), ISNULL(OC.TOTAL,0),
                            RTRIM(ISNULL(OC.IDSUCURSAL,'')), RTRIM(ISNULL(OC.IDALMACEN,'')),
                            RTRIM(ISNULL(OC.NRSIDUSUARIO_AP,'')), RTRIM(ISNULL(UA.USR_NOMBRES,'')),
-                           UA.FIRMA, RTRIM(ISNULL(UR.USR_NOMBRES,'')), UR.FIRMA
+                           UA.FIRMA, RTRIM(ISNULL(UR.USR_NOMBRES,'')), UR.FIRMA,
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                           RTRIM(ISNULL(EMP.DIRECCION,'')),
+                           RTRIM(ISNULL(OC.IDREFERENCIA,''))
                     FROM ORDENCOMPRA OC
                     LEFT JOIN CLIEPROV CP ON CP.IDCLIEPROV=OC.IDCLIEPROV
                     LEFT JOIN ESTADOS E ON E.IDESTADO=OC.IDESTADO
@@ -648,6 +651,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                     LEFT JOIN MONEDAS M ON M.IDMONEDA=OC.IDMONEDA
                     LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OC.IDFPAGO
                     LEFT JOIN RESPONSABLE R ON R.IDRESPONSABLE=OC.IDRESPONSABLE
+                    LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=OC.IDEMPRESA
                     LEFT JOIN USUARIO UA ON UA.IDUSUARIO=OC.NRSIDUSUARIO_AP
                     LEFT JOIN USUARIO UR ON UR.IDUSUARIO=R.IDUSUARIO
                     LEFT JOIN AREAS A ON A.IDAREA=OC.IDAREA
@@ -810,7 +814,34 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('GRID',(0,0),(-1,-2),.4,line), ('BACKGROUND',(0,0),(-1,-2),paper), ('BACKGROUND',(0,-1),(-1,-1),green),
             ('TOPPADDING',(0,0),(-1,-1),6), ('BOTTOMPADDING',(0,0),(-1,-1),6), ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7),
         ]))
-        note = Table([[Paragraph('<b>NOTA / REFERENCIA</b><br/>{}'.format(clean(header[18])), normal), totals]], colWidths=[116*mm,68*mm])
+        billing_name = clean(header[31])
+        billing_ruc = clean(header[32])
+        billing_address = clean(header[33])
+        purchase_reference = clean(header[34])
+        purchase_note = clean(header[18])
+        note_content = Paragraph(
+            '<b>NOTA / REFERENCIA</b><br/>'
+            '<b>FACTURAR A:</b> {}<br/>'
+            '<b>RUC:</b> {}<br/>'
+            '<b>DIRECCIÓN FISCAL:</b> {}<br/>'
+            '<b>GLOSA / NOTA:</b> {}<br/>'
+            '<b>ÁREA:</b> {}<br/>'
+            '<br/><b>CONDICIONES DE COMPRA</b><br/>'
+            '<b>Fecha de entrega:</b> {}<br/>'
+            '<b>Lugar de entrega:</b> {}<br/>'
+            '<b>Referencia:</b> {}<br/>'
+            'Adjuntar fotocopia de la orden de compra a su factura y/o guía de remisión.<br/>'
+            '1) No se aceptará variación alguna en este documento sin previa consulta y autorización escrita.<br/>'
+            '2) Nos reservamos el derecho de anular total o parcialmente esta O.C. si el producto o servicio no cumple con:<br/>'
+            '&nbsp;&nbsp;&nbsp;a) Especificaciones entregadas.<br/>'
+            '&nbsp;&nbsp;&nbsp;b) Aprobación del área correspondiente.<br/>'
+            '&nbsp;&nbsp;&nbsp;c) Tiempo de entrega.'.format(
+                billing_name, billing_ruc, billing_address, purchase_note,
+                clean(header[17]), fecha(header[2]), clean(header[10] or header[9]), purchase_reference,
+            ),
+            ParagraphStyle('oc-note', parent=normal, fontSize=6.8, leading=8.5),
+        )
+        note = Table([[note_content, totals]], colWidths=[116*mm,68*mm])
         note.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'), ('BOX',(0,0),(0,0),.5,line), ('BACKGROUND',(0,0),(0,0),pale_green), ('LEFTPADDING',(0,0),(0,0),8), ('RIGHTPADDING',(0,0),(0,0),8), ('TOPPADDING',(0,0),(0,0),8), ('BOTTOMPADDING',(0,0),(0,0),8)]))
 
         def signature_image(blob=None, image_path=None):
@@ -844,7 +875,8 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                 prepared = BytesIO()
                 source.save(prepared, format='PNG', optimize=True)
                 prepared.seek(0)
-                max_width, max_height = 42*mm, 14*mm
+                # Tamaño equivalente a un sello físico legible en impresión A4.
+                max_width, max_height = 54*mm, 19*mm
                 ratio = min(max_width / source.width, max_height / source.height)
                 return Image(prepared, width=source.width*ratio, height=source.height*ratio)
             except Exception:
@@ -871,7 +903,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ['', '', ''],
             [Paragraph(clean(responsible_name), signature_title), '', Paragraph(clean(approver_name), signature_title)],
             [Paragraph('Elaborado / Responsable', signature_name), '', Paragraph('Aprobado por', signature_name)],
-        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[15*mm, 1*mm, 8*mm, 7*mm])
+        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[20*mm, 1*mm, 8*mm, 7*mm])
         signatures.setStyle(TableStyle([
             ('ALIGN',(0,0),(-1,-1),'CENTER'), ('VALIGN',(0,0),(-1,-1),'BOTTOM'),
             ('LINEABOVE',(0,2),(0,2),.6,slate), ('LINEABOVE',(2,2),(2,2),.6,slate),
