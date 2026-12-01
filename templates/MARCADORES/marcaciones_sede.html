@@ -52,6 +52,74 @@
         border: 1px solid #dee2e6;
         border-radius: 0.375rem;
     }
+    .marker-toolbar {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(180px, 1fr));
+        gap: 14px;
+        margin: 0 0 18px !important;
+        padding: 18px;
+        background: #f8fafb;
+        border: 1px solid #e2e9ee;
+        border-radius: 12px;
+    }
+    .marker-toolbar > [class*="col-"] {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        justify-content: flex-end;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+        margin: 0 !important;
+        padding: 0;
+    }
+    .marker-toolbar label {
+        min-height: 20px;
+        margin-bottom: 7px;
+        color: #42566d;
+        font-size: .76rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+    .marker-toolbar .form-control,
+    .marker-toolbar .btn {
+        height: 39px;
+        margin: 0;
+    }
+    .marker-toolbar .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+    .marker-toolbar .custom-control {
+        display: flex;
+        align-items: center;
+        min-height: 39px;
+        padding-top: 0 !important;
+        padding-bottom: 0;
+    }
+    .marker-toolbar .custom-control-label {
+        display: flex;
+        align-items: center;
+        min-height: 39px;
+        margin: 0;
+        font-size: .82rem;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    @media (max-width: 1399px) {
+        .marker-toolbar { grid-template-columns: repeat(4, minmax(170px, 1fr)); }
+    }
+    @media (max-width: 991px) {
+        .marker-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 575px) {
+        .marker-toolbar { grid-template-columns: 1fr; padding: 14px; }
+        .marker-toolbar .btn { width: 100%; }
+    }
 </style>
 {% endblock %}
 
@@ -90,7 +158,7 @@
             </div>
             
             <!-- Filtros -->
-            <div class="row mb-3">
+            <div class="row mb-3 marker-toolbar">
                 <div class="col-md-2">
                     <label for="filtro-fecha-inicio">Fecha Inicio:</label>
                     <input type="date" id="filtro-fecha-inicio" class="form-control">
@@ -102,10 +170,7 @@
                 <div class="col-md-3">
                     <label for="filtro-empresa">Empresa:</label>
                     <select id="filtro-empresa" class="form-control">
-                        <option value="">Todas</option>
-                        {% for empresa in empresas %}
-                        <option value="{{ empresa.descripcion }}">{{ empresa.descripcion }}</option>
-                        {% endfor %}
+                        <option value="AGROSERVICE ICA SUR S.A.C." selected>AGROSERVICE ICA SUR S.A.C.</option>
                     </select>
                 </div>
                 <div class="col-md-2">
@@ -140,6 +205,20 @@
                         <input type="checkbox" class="custom-control-input" id="solo-incompletas">
                         <label class="custom-control-label" for="solo-incompletas">Solo marcaciones sin salida</label>
                     </div>
+                </div>
+                <div class="col-md-3 mt-3">
+                    <label for="filtro-alimentacion"><i class="fa fa-utensils"></i> Alimentación</label>
+                    <select id="filtro-alimentacion" class="form-control">
+                        <option value="ALL">Todos los trabajadores</option>
+                        <option value="LUNCH">QR Almuerzo</option>
+                        <option value="DINNER">QR Cena</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mt-3">
+                    <label>&nbsp;</label>
+                    <button type="button" id="btn-generar-masivo" class="btn btn-success btn-block" onclick="generarQrMasivo()" disabled>
+                        <i class="fa fa-check-square"></i> Generar QR seleccionados
+                    </button>
                 </div>
                 {% endif %}
                 {% if puede_ver_historial %}
@@ -176,7 +255,7 @@
                             <th>Fecha salida</th>
                             <th>Horas Trabajadas</th>
                             <th>Estado</th>
-                            {% if puede_editar_ingreso %}<th>Acciones</th>{% endif %}
+                            {% if puede_editar_ingreso %}<th>Alimentación y acciones</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -287,6 +366,8 @@ $(document).ready(function() {
     
     filtrarAsistencias();
     $('#solo-incompletas').on('change', function() { renderizarAsistencias(asistenciasActuales); });
+    $('#filtro-alimentacion').on('change', function() { renderizarAsistencias(asistenciasActuales); actualizarBotonMasivo(); });
+    $('#asistenciasTable tbody').on('change', '.meal-select', actualizarBotonMasivo);
 });
 
 function filtrarAsistencias() {
@@ -370,7 +451,10 @@ function calcularHorasTrabajadas(horaIngreso, horaSalida) {
 function renderizarAsistencias(asistencias) {
     asistenciasActuales = asistencias;
     asistenciasTable.clear();
-    const visibles = $('#solo-incompletas').is(':checked') ? asistencias.filter(function(item) { return !item.HORA_SALIDA; }) : asistencias;
+    let visibles = $('#solo-incompletas').is(':checked') ? asistencias.filter(function(item) { return !item.HORA_SALIDA; }) : asistencias;
+    const filtroAlimentacion = $('#filtro-alimentacion').val() || 'ALL';
+    if (filtroAlimentacion === 'LUNCH') visibles = visibles.filter(item => item.ALMUERZO_ELEGIBLE);
+    if (filtroAlimentacion === 'DINNER') visibles = visibles.filter(item => item.CENA_ELEGIBLE);
 
     visibles.forEach(function(asistencia) {
         // Corregir la lógica de estados
@@ -441,17 +525,96 @@ function renderizarAsistencias(asistencias) {
             const actualizarNombre = sinIdentidad
                 ? `<button type="button" class="btn btn-sm btn-outline-success ml-1" onclick="actualizarIdentidad(${asistencia.ID_ASISTENCIA}, this)"><i class="fa fa-id-card"></i> Actualizar nombre</button>`
                 : '';
-            row.push(`<div class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEdicionMarcacion(${asistencia.ID_ASISTENCIA})"><i class="fa fa-edit"></i> Editar</button>${actualizarNombre}</div>`);
+            const qrAlmuerzo = asistencia.QR_ALMUERZO_GENERADO
+                ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Almuerzo generado</span>'
+                : (asistencia.ALMUERZO_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-warning ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','LUNCH')"><i class="fa fa-sun"></i> QR Almuerzo</button>` : '');
+            const qrCena = asistencia.QR_CENA_GENERADO
+                ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Cena generada</span>'
+                : (asistencia.CENA_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-dark ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','DINNER')"><i class="fa fa-moon"></i> QR Cena</button>` : '');
+            const generado = filtroAlimentacion === 'LUNCH' ? asistencia.QR_ALMUERZO_GENERADO : asistencia.QR_CENA_GENERADO;
+            const elegible = filtroAlimentacion === 'LUNCH' ? asistencia.ALMUERZO_ELEGIBLE : asistencia.CENA_ELEGIBLE;
+            const selector = filtroAlimentacion !== 'ALL' && elegible && !generado
+                ? `<input type="checkbox" class="meal-select mr-2" data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}" data-date="${escapeHtml(asistencia.LOG_FECHA)}" aria-label="Seleccionar trabajador">` : '';
+            row.push(`<div class="text-nowrap">${selector}<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEdicionMarcacion(${asistencia.ID_ASISTENCIA})"><i class="fa fa-edit"></i> Editar</button>${actualizarNombre}${qrAlmuerzo}${qrCena}</div>`);
         }
         asistenciasTable.row.add(row);
     });
     
     asistenciasTable.draw();
+    actualizarBotonMasivo();
+}
+
+function actualizarBotonMasivo() {
+    const tipo = $('#filtro-alimentacion').val();
+    const cantidad = $('.meal-select:checked').length;
+    $('#btn-generar-masivo').prop('disabled', tipo === 'ALL' || cantidad === 0)
+        .html(`<i class="fa fa-check-square"></i> Generar QR seleccionados${cantidad ? ` (${cantidad})` : ''}`);
+}
+
+async function generarQrMasivo() {
+    const tipo = $('#filtro-alimentacion').val();
+    const items = $('.meal-select:checked').map(function() {
+        return {document: $(this).data('document'), service_date: $(this).data('date')};
+    }).get();
+    if (tipo === 'ALL' || !items.length) {
+        Swal.fire('Seleccione trabajadores', 'Elija QR Almuerzo o QR Cena y marque al menos un trabajador.', 'warning');
+        return;
+    }
+    const servicio = tipo === 'LUNCH' ? 'almuerzo' : 'cena';
+    const confirmation = await Swal.fire({
+        title: `Generar QR de ${servicio}`,
+        html: `Se generarán <strong>${items.length}</strong> códigos QR. Los códigos ya generados permanecerán bloqueados.`,
+        icon: 'question', showCancelButton: true, confirmButtonText: 'Generar', cancelButtonText: 'Cancelar'
+    });
+    if (!confirmation.isConfirmed) return;
+    $.ajax({
+        url: '/marcadores/api/alimentacion/generar-qr-masivo/', method: 'POST',
+        contentType: 'application/json',
+        headers: {'X-CSRFToken': $('input[name=csrfmiddlewaretoken]').first().val() || getCookie('csrftoken')},
+        data: JSON.stringify({meal_type: tipo, items: items}),
+        success: function(response) {
+            Swal.fire('Proceso completado', `Generados: <strong>${response.created}</strong><br>Ya existentes: ${response.skipped}<br>No elegibles: ${response.rejected}`, 'success');
+            filtrarAsistencias();
+        },
+        error: function(xhr) {
+            Swal.fire('Error', xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'No se pudo completar la generación masiva.', 'error');
+        }
+    });
 }
 
 function getCookie(name) {
     const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
     return match ? decodeURIComponent(match[2]) : '';
+}
+
+async function generarQrAlimentacion(documento, tipo) {
+    const fechaBase = $('#filtro-fecha-inicio').val() || new Date().toISOString().slice(0, 10);
+    const nombreServicio = tipo === 'LUNCH' ? 'almuerzo' : 'cena';
+    const result = await Swal.fire({
+        title: `Generar QR de ${nombreServicio}`,
+        html: `<p class="mb-2">Trabajador: <strong>${escapeHtml(documento)}</strong></p><label>Fecha del servicio</label>`,
+        input: 'date',
+        inputValue: fechaBase,
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa fa-qrcode"></i> Generar QR',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: tipo === 'LUNCH' ? '#e18a16' : '#17324d',
+        inputValidator: value => !value ? 'Seleccione la fecha del servicio.' : undefined
+    });
+    if (!result.isConfirmed) return;
+    $.ajax({
+        url: '/marcadores/api/alimentacion/generar-qr/',
+        method: 'POST',
+        headers: {'X-CSRFToken': $('input[name=csrfmiddlewaretoken]').first().val() || getCookie('csrftoken')},
+        data: {document: documento, meal_type: tipo, service_date: result.value},
+        success: function(response) {
+            Swal.fire('QR disponible', `${escapeHtml(response.meal)} asignado a <strong>${escapeHtml(response.worker)}</strong> para el ${escapeHtml(response.date)}. El trabajador ya puede verlo en su portal.`, 'success');
+        },
+        error: function(xhr) {
+            const message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'No se pudo generar el QR.';
+            Swal.fire('Error', message, 'error');
+        }
+    });
 }
 
 function escapeHtml(value) {

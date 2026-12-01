@@ -2,11 +2,14 @@ import hashlib
 import json
 import logging
 import unicodedata
+import calendar
+from datetime import date
 from decimal import Decimal
 from urllib.parse import urlencode
 from collections import OrderedDict
 
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.auth import authenticate, login, update_session_auth_hash
 from django.core.cache import cache
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -21,7 +24,7 @@ from .worker_forms import WorkerIdentityForm
 
 from apps.user.models import User
 
-from .models import PayslipAcknowledgement, PayslipView, PayrollRelease, WorkerIdentityProfile
+from .models import MealVoucher, PayslipAcknowledgement, PayslipView, PayrollRelease, WorkerIdentityProfile
 from .periods import DateRange, MONTH_NAMES, month_range, resolve_date_range, week_value_for_date
 from .services import PaySlipService
 from .views import PaySlipPdfView, WEEKLY_PAYROLL_TYPES, _confirmed_signature, _official_payroll_period
@@ -31,6 +34,7 @@ from .worker_forms import (
     WorkerPasswordChangeForm,
     WorkerPasswordResetRequestForm,
 )
+from .worker_attendance import WorkerAttendanceService
 
 
 logger = logging.getLogger(__name__)
@@ -136,6 +140,19 @@ def split_worker_documents(slips):
 
 class WorkerIdentityService:
     def get_active_worker(self, document):
+        if getattr(settings, "LOCAL_DEVELOPMENT", False) and str(document) == "99999999":
+            user = User.objects.filter(username=document).first()
+            if user:
+                return {
+                    "idcodigogeneral": "LOCAL-DEMO",
+                    "document": user.username,
+                    "paternal_name": user.last_name or "PRUEBA",
+                    "maternal_name": "",
+                    "given_names": user.first_name or "TRABAJADOR DEMO",
+                    "email": user.email or "demo@local.test",
+                    "cessation_date": None,
+                    "access_until": None,
+                }
         sql = """
             SELECT TOP 1
                 pg.idcodigogeneral,
@@ -259,6 +276,8 @@ def record_worker_pdf_access(request, user, period, fingerprint):
 
 
 def worker_slips(document, period):
+    if getattr(settings, "LOCAL_DEVELOPMENT", False) and str(document) == "99999999":
+        return []
     from .periods import visible_period
     period = visible_period(period)
     if period is None:
@@ -626,6 +645,91 @@ class WorkerDashboardView(WorkerPortalMixin, View):
                 "end_value": params["end"] or period.end.isoformat(),
             },
         )
+
+
+class WorkerAttendanceView(WorkerPortalMixin, View):
+    template_name = "boletas/worker/attendance.html"
+
+    def get(self, request):
+        selected_month = str(request.GET.get("month") or "").strip()
+        try:
+            year, month = [int(value) for value in selected_month.split("-", 1)]
+            if year < 2020 or month < 1 or month > 12:
+                raise ValueError
+        except (TypeError, ValueError):
+            today = timezone.localdate()
+            year, month = today.year, today.month
+            selected_month = "{:04d}-{:02d}".format(year, month)
+
+        start_date = date(year, month, 1)
+        end_date = date(year, month, calendar.monthrange(year, month)[1])
+        service = WorkerAttendanceService()
+        try:
+            shifts = service.list(request.user.username, start_date, end_date)
+        except Exception:
+            logger.exception("No se pudieron consultar las marcaciones del trabajador.")
+            shifts = []
+            messages.error(request, "No fue posible consultar tus marcaciones en este momento.")
+
+        return render(request, self.template_name, {
+            "identity": self.worker_identity,
+            "month_value": selected_month,
+            "period_start": start_date,
+            "period_end": end_date,
+            "shifts": shifts,
+            "summary": service.summary(shifts),
+        })
+
+
+class WorkerMealsView(WorkerPortalMixin, View):
+    template_name = "boletas/worker/meals.html"
+
+    def get(self, request):
+        selected_date_raw = str(request.GET.get("date") or "").strip()
+        try:
+            selected_date = date.fromisoformat(selected_date_raw)
+        except ValueError:
+            selected_date = timezone.localdate()
+        eligibility = WorkerAttendanceService().meal_eligibility(
+            request.user.username, selected_date
+        )
+        vouchers = MealVoucher.objects.filter(
+            worker_document=request.user.username,
+            service_date=selected_date,
+            active=True,
+        )
+        by_type = {item.meal_type: item for item in vouchers if eligibility.get(item.meal_type)}
+        return render(request, self.template_name, {
+            "identity": self.worker_identity,
+            "selected_date": selected_date,
+            "lunch": by_type.get("LUNCH"),
+            "dinner": by_type.get("DINNER"),
+            "eligibility": eligibility,
+        })
+
+
+class WorkerMealQrSvgView(WorkerPortalMixin, View):
+    def get(self, request, token):
+        voucher = MealVoucher.objects.filter(
+            token=token,
+            worker_document=request.user.username,
+            active=True,
+        ).first()
+        if not voucher:
+            raise Http404("El QR solicitado no está disponible.")
+        from reportlab.graphics.barcode import createBarcodeDrawing
+        from reportlab.graphics import renderSVG
+
+        payload = "AGROSERVICE|{}|{}|{}|{}".format(
+            voucher.meal_type,
+            voucher.service_date.isoformat(),
+            voucher.worker_document,
+            voucher.token,
+        )
+        drawing = createBarcodeDrawing("QR", value=payload, width=260, height=260)
+        response = HttpResponse(renderSVG.drawToString(drawing), content_type="image/svg+xml")
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class WorkerPayslipPdfView(WorkerPortalMixin, View):

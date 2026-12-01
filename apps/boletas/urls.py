@@ -6,6 +6,9 @@ from .api import admin_attendance_api, admin_release_api, admin_reset_password_a
 from .worker_portal import (
     WorkerIdentityView,
     WorkerDashboardView,
+    WorkerAttendanceView,
+    WorkerMealsView,
+    WorkerMealQrSvgView,
     WorkerLoginView,
     WorkerForgotPasswordView,
     WorkerPasswordChangeView,
@@ -59,6 +62,21 @@ urlpatterns = [
         "mis-boletas/",
         WorkerDashboardView.as_view(),
         name="worker_dashboard",
+    ),
+    path(
+        "mis-boletas/marcaciones/",
+        WorkerAttendanceView.as_view(),
+        name="worker_attendance",
+    ),
+    path(
+        "mis-boletas/alimentacion/",
+        WorkerMealsView.as_view(),
+        name="worker_meals",
+    ),
+    path(
+        "mis-boletas/alimentacion/qr/<uuid:token>/",
+        WorkerMealQrSvgView.as_view(),
+        name="worker_meal_qr",
     ),
     path(
         "mis-boletas/pdf/",

@@ -22,6 +22,8 @@ urlpatterns = [
     path('api/asistencias/actualizar-identidad/', actualizar_identidad_asistencia, name='actualizar_identidad_asistencia'),
     path('api/asistencias/historial/', historial_modificaciones_asistencia, name='historial_modificaciones_asistencia'),
     path('api/asistencias/sincronizar-nisira/', sincronizar_asistencias_nisira, name='sincronizar_asistencias_nisira'),
+    path('api/alimentacion/generar-qr/', generar_qr_alimentacion, name='generar_qr_alimentacion'),
+    path('api/alimentacion/generar-qr-masivo/', generar_qr_alimentacion_masivo, name='generar_qr_alimentacion_masivo'),
     path('api/exportar-txt/', exportar_txt_nisira, name='exportar_txt_nisira'),
     
     # APIs para gestión de sedes

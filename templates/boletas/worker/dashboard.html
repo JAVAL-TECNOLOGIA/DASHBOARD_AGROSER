@@ -3,23 +3,28 @@
 <html lang="es">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mis boletas</title>
+    <title>Portal RRHH · Mis boletas</title>
     <link href="{% static 'assets/plugins/bootstrap/4.0.0/css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
     <style>
-        body{background:#eef3f7}.navbar{background:#17324d}.payslip-card{border:0;border-radius:12px}.amount{font-size:1.45rem;font-weight:700;color:#17324d}.document-tabs{gap:10px}.document-tabs .nav-link{border:0;border-radius:10px;background:#fff;color:#40566d;box-shadow:0 2px 8px rgba(23,50,77,.08);padding:14px 16px;height:100%}.document-tabs .nav-link.active{background:#17324d;color:#fff}.document-tabs .count{display:block;font-size:1.35rem;font-weight:700;margin-top:4px}
+        body{background:#eef3f7}.navbar{background:#17324d}.payslip-card{border:0;border-radius:12px}.amount{font-size:1.45rem;font-weight:700;color:#17324d}.portal-switch{display:flex;gap:8px;padding:5px;background:#dfe8ef;border-radius:14px}.portal-switch a{flex:1;padding:11px 16px;border-radius:10px;color:#40566d;font-weight:600;text-align:center;text-decoration:none}.portal-switch a.active{background:#fff;color:#087a54;box-shadow:0 3px 10px rgba(23,50,77,.12)}.document-tabs{gap:10px}.document-tabs .nav-link{border:0;border-radius:10px;background:#fff;color:#40566d;box-shadow:0 2px 8px rgba(23,50,77,.08);padding:14px 16px;height:100%}.document-tabs .nav-link.active{background:#17324d;color:#fff}.document-tabs .count{display:block;font-size:1.35rem;font-weight:700;margin-top:4px}
         @media(max-width:575px){.payslip-actions .btn{display:block;width:100%;margin:6px 0!important}}
     </style>
 </head>
 <body>
 <nav class="navbar navbar-dark">
-    <div class="container"><span class="navbar-brand"><i class="fa fa-file-invoice-dollar mr-2"></i>Mis boletas</span><a class="btn btn-sm btn-outline-light" href="{% url 'logout' %}">Salir</a></div>
+    <div class="container"><span class="navbar-brand"><i class="fa fa-user-shield mr-2"></i>Portal RRHH</span><a class="btn btn-sm btn-outline-light" href="{% url 'logout' %}">Salir</a></div>
 </nav>
 <main class="container py-4">
     {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
     <div class="d-flex flex-column flex-md-row justify-content-between mb-4">
         <div><h2 class="mb-1">{{ request.user.first_name }} {{ request.user.last_name }}</h2><div class="text-muted">Documento {{ identity.document }}</div></div>
         <span class="badge badge-primary align-self-start p-2 mt-2">{{ period.label }}</span>
+    </div>
+    <div class="portal-switch mb-4" role="navigation" aria-label="Secciones del portal">
+        <a class="active" href="{% url 'boletas:worker_dashboard' %}"><i class="fa fa-file-invoice-dollar mr-1"></i>Mis boletas</a>
+        <a href="{% url 'boletas:worker_attendance' %}"><i class="fa fa-clock mr-1"></i>Mis marcaciones</a>
+        <a href="{% url 'boletas:worker_meals' %}"><i class="fa fa-utensils mr-1"></i>Alimentación</a>
     </div>
     {% if identity.cessation_date %}<div class="alert alert-warning"><i class="fa fa-clock mr-1"></i>Tu vínculo laboral finalizó. El portal permanecerá disponible hasta el {{ identity.access_until|date:"d/m/Y" }}.</div>{% endif %}
     <div class="nav nav-pills nav-fill document-tabs d-grid mb-4">

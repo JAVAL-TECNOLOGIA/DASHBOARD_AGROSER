@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+import uuid
 
 
 class BoletaPermission(models.Model):
@@ -11,9 +12,61 @@ class BoletaPermission(models.Model):
             ("gestionar_publicacion_boletas", "Puede validar y autorizar boletas"),
             ("ver_marcaciones", "Puede ver marcaciones"),
             ("administrar_boletas", "Puede administrar completamente las boletas"),
+            ("gestionar_alimentacion", "Puede gestionar el módulo de alimentación"),
         ]
         verbose_name = "Permiso de boletas"
         verbose_name_plural = "Permisos de boletas"
+
+
+class MealVoucher(models.Model):
+    MEAL_CHOICES = (("LUNCH", "Almuerzo"), ("DINNER", "Cena"))
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    worker_document = models.CharField(max_length=20, db_index=True)
+    worker_name = models.CharField(max_length=180, blank=True)
+    meal_type = models.CharField(max_length=10, choices=MEAL_CHOICES)
+    service_date = models.DateField(db_index=True)
+    active = models.BooleanField(default=True)
+    generated_at = models.DateTimeField(auto_now=True)
+    generated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="generated_meal_vouchers",
+    )
+
+    class Meta:
+        ordering = ("-service_date", "meal_type")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("worker_document", "meal_type", "service_date"),
+                name="boletas_meal_worker_type_date_unique",
+            )
+        ]
+        verbose_name = "QR de alimentación"
+        verbose_name_plural = "QR de alimentación"
+
+
+class MealConsumption(models.Model):
+    voucher = models.OneToOneField(
+        MealVoucher,
+        on_delete=models.PROTECT,
+        related_name="consumption",
+    )
+    scanned_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    scanned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="meal_consumptions",
+    )
+    scanner_ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ("-scanned_at",)
+        verbose_name = "Consumo de alimentación"
+        verbose_name_plural = "Consumos de alimentación"
 
 
 class PayslipAcknowledgement(models.Model):

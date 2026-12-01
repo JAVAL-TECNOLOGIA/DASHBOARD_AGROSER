@@ -1,0 +1,54 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Portal RRHH · Mis marcaciones</title>
+    <link href="{% static 'assets/plugins/bootstrap/4.0.0/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
+    <style>
+        :root{--navy:#17324d;--green:#087a54;--teal:#11a6a0;--orange:#e18a16;--ink:#203247;--muted:#708396;--surface:#fff;--bg:#eef3f7}
+        *{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.navbar{background:var(--navy)}
+        .hero{background:linear-gradient(135deg,#17324d,#087a54);color:#fff;border-radius:18px;padding:24px;box-shadow:0 12px 30px rgba(23,50,77,.16)}.hero small{color:rgba(255,255,255,.75)}
+        .portal-switch{display:flex;gap:8px;padding:5px;background:#dfe8ef;border-radius:14px}.portal-switch a{flex:1;padding:11px 16px;border-radius:10px;color:#40566d;font-weight:600;text-align:center;text-decoration:none}.portal-switch a.active{background:#fff;color:var(--green);box-shadow:0 3px 10px rgba(23,50,77,.12)}
+        .filter-card,.summary-card,.shift-card{border:0;border-radius:16px;background:var(--surface);box-shadow:0 4px 18px rgba(23,50,77,.08)}.summary-card{height:100%;padding:18px}.summary-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}.summary-value{font-size:1.7rem;font-weight:800;color:var(--navy)}
+        .shift-card{overflow:hidden}.shift-head{display:flex;justify-content:space-between;align-items:center;padding:15px 18px;border-bottom:1px solid #edf1f4}.shift-date{font-weight:800}.chip{padding:5px 9px;border-radius:999px;font-size:.72rem;font-weight:700}.chip-night{background:#e7e2fa;color:#6041a9}.chip-complete{background:#ddf4e9;color:#087a54}.chip-pending{background:#fff0dc;color:#a85f00}
+        .timeline{position:relative;padding:18px 18px 8px 49px}.timeline:before{content:"";position:absolute;left:28px;top:32px;bottom:34px;width:2px;background:#dbe4ea}.event{position:relative;margin-bottom:18px}.event-dot{position:absolute;left:-31px;top:2px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.65rem;z-index:1}.entry .event-dot{background:var(--green)}.exit .event-dot{background:var(--teal)}.pending .event-dot{background:var(--orange)}.event-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}.event-time{font-size:1.3rem;font-weight:800;color:var(--navy)}.event-date{font-size:.86rem;color:var(--muted)}
+        .shift-foot{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;background:#f8fafb;color:#617487;font-size:.83rem}.empty{padding:55px 20px;text-align:center;border:2px dashed #ccd8e1;border-radius:16px;color:var(--muted)}
+        @media(max-width:575px){.hero{padding:19px}.portal-switch a{font-size:.88rem;padding:10px 7px}.summary-card{padding:14px}.summary-value{font-size:1.45rem}.shift-foot{flex-direction:column;gap:5px}.navbar-brand{font-size:1rem}}
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark"><div class="container"><span class="navbar-brand"><i class="fa fa-user-shield mr-2"></i>Portal RRHH</span><a class="btn btn-sm btn-outline-light" href="{% url 'logout' %}">Salir</a></div></nav>
+<main class="container py-4">
+    {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
+    <section class="hero mb-4">
+        <small>MI ASISTENCIA</small><h2 class="mb-1">Hola, {{ request.user.first_name|default:'colaborador' }}</h2><div>Consulta de forma sencilla tus horarios registrados.</div>
+        <small class="d-block mt-2">Documento {{ identity.document }}</small>
+    </section>
+    <div class="portal-switch mb-4" role="navigation" aria-label="Secciones del portal">
+        <a href="{% url 'boletas:worker_dashboard' %}"><i class="fa fa-file-invoice-dollar mr-1"></i>Mis boletas</a>
+        <a class="active" href="{% url 'boletas:worker_attendance' %}"><i class="fa fa-clock mr-1"></i>Mis marcaciones</a>
+        <a href="{% url 'boletas:worker_meals' %}"><i class="fa fa-utensils mr-1"></i>Alimentación</a>
+    </div>
+    <section class="card filter-card mb-4"><div class="card-body"><form method="get" class="form-row align-items-end"><div class="form-group col-sm-7 col-md-4 mb-sm-0"><label class="font-weight-bold">Mes a consultar</label><input class="form-control" type="month" name="month" value="{{ month_value }}"></div><div class="form-group col-auto mb-0 mt-2 mt-sm-0"><button class="btn btn-success" type="submit"><i class="fa fa-search mr-1"></i>Ver marcaciones</button></div></form></div></section>
+    <section class="row mb-4">
+        <div class="col-6 col-lg-3 mb-3"><div class="summary-card"><div class="summary-label">Jornadas</div><div class="summary-value">{{ summary.total }}</div></div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="summary-card"><div class="summary-label">Completas</div><div class="summary-value text-success">{{ summary.complete }}</div></div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="summary-card"><div class="summary-label">Pendientes</div><div class="summary-value" style="color:var(--orange)">{{ summary.pending }}</div></div></div>
+        <div class="col-6 col-lg-3 mb-3"><div class="summary-card"><div class="summary-label">Turnos nocturnos</div><div class="summary-value" style="color:#6041a9">{{ summary.overnight }}</div></div></div>
+    </section>
+    <div class="d-flex justify-content-between align-items-end mb-3"><div><h4 class="mb-0">Ingreso y salida</h4><small class="text-muted">{{ period_start|date:'d/m/Y' }} al {{ period_end|date:'d/m/Y' }}</small></div></div>
+    <section class="row">
+        {% for shift in shifts %}<div class="col-md-6 col-xl-4 mb-4"><article class="shift-card h-100">
+            <header class="shift-head"><span class="shift-date">Jornada {{ shift.entry_date|default:shift.exit_date|date:'d/m/Y' }}</span><span>{% if shift.overnight %}<span class="chip chip-night">Turno nocturno</span>{% elif shift.complete %}<span class="chip chip-complete">Completa</span>{% else %}<span class="chip chip-pending">Pendiente</span>{% endif %}</span></header>
+            <div class="timeline">
+                <div class="event entry"><span class="event-dot"><i class="fa fa-sign-in-alt"></i></span><div class="event-label">Ingreso</div>{% if shift.entry_time %}<div class="event-time">{{ shift.entry_time|time:'H:i' }}</div><div class="event-date">{{ shift.entry_date|date:'l, d \d\e F' }}</div>{% else %}<div class="event-time text-muted">Sin registro</div>{% endif %}</div>
+                <div class="event {% if shift.exit_time %}exit{% else %}pending{% endif %}"><span class="event-dot"><i class="fa fa-sign-out-alt"></i></span><div class="event-label">Salida</div>{% if shift.exit_time %}<div class="event-time">{{ shift.exit_time|time:'H:i' }}</div><div class="event-date">{{ shift.exit_date|date:'l, d \d\e F' }}{% if shift.overnight %} · día siguiente{% endif %}</div>{% else %}<div class="event-time" style="color:var(--orange)">Pendiente de marcar</div>{% endif %}</div>
+            </div>
+            <footer class="shift-foot"><span><i class="fa fa-map-marker-alt mr-1"></i>{{ shift.site }}</span><span><i class="fa fa-hourglass-half mr-1"></i>{% if shift.duration %}{{ shift.duration }}{% else %}Duración pendiente{% endif %}</span></footer>
+        </article></div>{% empty %}<div class="col-12"><div class="empty"><i class="fa fa-calendar-check fa-3x mb-3"></i><h5>No hay marcaciones en este mes</h5><p class="mb-0">Cuando registres tu ingreso o salida aparecerá aquí.</p></div></div>{% endfor %}
+    </section>
+</main>
+</body>
+</html>

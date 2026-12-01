@@ -253,6 +253,15 @@
                 </li>
                 {% endif %}
 
+                {% if perms.boletas.gestionar_alimentacion or user.admin %}
+                <li class="{% if request.path|slice:':14' == '/alimentacion/' %}active{% endif %}">
+                    <a href="{% url 'alimentacion_dashboard' %}">
+                        <i class="fa fa-utensils"></i>
+                        <span style="font-size: 16px;">Alimentación</span>
+                    </a>
+                </li>
+                {% endif %}
+
                 {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}
                 <li class="has-sub {% if request.resolver_match.url_name == 'almacen_ordenes_compra' %}active{% endif %}">
                     <a href="javascript:;">
