@@ -1184,6 +1184,100 @@ class OrdenServicioPdfView(OrdenCompraPdfView):
         response['Content-Disposition'] = 'inline; filename="orden-servicio-{}.pdf"'.format(document.replace(' ', '-'))
         return response
 
+
+class GuiaRecepcionView(OrdenCompraPermissionMixin, TemplateView):
+    template_name = 'ALMACEN/pages/guias_recepcion.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['disable_page_loader'] = True
+        context['disable_external_assets'] = True
+        return context
+
+
+class GuiaRecepcionDataView(OrdenCompraPermissionMixin, View):
+    """Guías de ingreso de almacén (IALM) registradas en NISIRA."""
+
+    def get(self, request, *args, **kwargs):
+        hoy = date.today()
+        desde = parse_date(request.GET.get('desde', '')) or date(hoy.year, 1, 1)
+        hasta = parse_date(request.GET.get('hasta', '')) or hoy
+        if desde > hasta:
+            return JsonResponse({'success': False, 'message': 'El rango de fechas no es válido.'}, status=400)
+        filtros = ["I.IDEMPRESA='001'", "I.IDOPERACION='IALM'", 'CAST(I.FECHA AS date) BETWEEN ? AND ?']
+        params = [desde, hasta]
+        for campo, sql in (
+            ('proveedor', '(CP.RAZON_SOCIAL LIKE ? OR CP.RUC LIKE ?)'),
+            ('almacen', 'AL.DESCRIPCION LIKE ?'),
+            ('documento', "CONCAT(RTRIM(ISNULL(I.SERIE,'')),'-',RTRIM(ISNULL(I.NUMERO,''))) LIKE ?"),
+        ):
+            valor = request.GET.get(campo, '').strip()
+            if valor:
+                filtros.append(sql)
+                params.extend(['%' + valor + '%'] * (2 if campo == 'proveedor' else 1))
+        sql = f"""
+            SELECT TOP 300 I.IDINGRESOSALIDAALM,I.FECHA,RTRIM(ISNULL(I.IDDOCUMENTO,'')),
+              RTRIM(ISNULL(I.SERIE,'')),RTRIM(ISNULL(I.NUMERO,'')),RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
+              RTRIM(ISNULL(CP.RUC,'')),RTRIM(ISNULL(AL.DESCRIPCION,'')),RTRIM(ISNULL(MO.DESCRIPCION,'')),
+              RTRIM(ISNULL(I.IDESTADO,'')),RTRIM(ISNULL(E.DESCRIPCION,'')),RTRIM(ISNULL(I.GLOSA,'')),
+              ISNULL(I.TOTAL,0),ISNULL(I.PESO_TOTAL,0),COUNT(D.ITEM),RTRIM(ISNULL(I.IDCOMPRA,'')),
+              RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),RTRIM(ISNULL(I.NUMDOCORIGEN,'')),RTRIM(ISNULL(I.VENTANA,''))
+            FROM INGRESOSALIDAALM I WITH (NOLOCK)
+            LEFT JOIN DINGRESOSALIDAALM D WITH (NOLOCK) ON D.IDEMPRESA=I.IDEMPRESA AND D.IDINGRESOSALIDAALM=I.IDINGRESOSALIDAALM
+            LEFT JOIN CLIEPROV CP WITH (NOLOCK) ON CP.IDEMPRESA=I.IDEMPRESA AND CP.IDCLIEPROV=I.IDCLIEPROV
+            LEFT JOIN ALMACENES AL WITH (NOLOCK) ON AL.IDEMPRESA=I.IDEMPRESA AND AL.IDSUCURSAL=I.IDSUCURSAL AND AL.IDALMACEN=I.IDALMACEN
+            LEFT JOIN MOTIVOS MO WITH (NOLOCK) ON MO.IDMOTIVO=I.IDMOTIVO
+            LEFT JOIN ESTADOS E WITH (NOLOCK) ON E.IDESTADO=I.IDESTADO
+            WHERE {' AND '.join(filtros)}
+            GROUP BY I.IDINGRESOSALIDAALM,I.FECHA,I.IDDOCUMENTO,I.SERIE,I.NUMERO,CP.RAZON_SOCIAL,CP.RUC,
+              AL.DESCRIPCION,MO.DESCRIPCION,I.IDESTADO,E.DESCRIPCION,I.GLOSA,I.TOTAL,I.PESO_TOTAL,
+              I.IDCOMPRA,I.SERIEDOCORIGEN,I.NUMDOCORIGEN,I.VENTANA
+            ORDER BY I.FECHA DESC,I.IDINGRESOSALIDAALM DESC
+        """
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+        except Exception:
+            return JsonResponse({'success': False, 'message': 'No fue posible consultar las guías de recepción en NISIRA.'}, status=503)
+        clean = lambda v: str(v).strip() if v is not None else ''
+        data, providers = [], set()
+        total = peso = Decimal('0'); item_count = 0
+        for r in rows:
+            if clean(r[5]): providers.add(clean(r[5]))
+            total += r[12] or Decimal('0'); peso += r[13] or Decimal('0'); item_count += r[14] or 0
+            data.append({'id':clean(r[0]),'fecha':r[1].strftime('%Y-%m-%d') if r[1] else '',
+                'tipo_documento':clean(r[2]),'documento':('{}-{}'.format(clean(r[3]),clean(r[4]))).strip('-'),
+                'proveedor':clean(r[5]),'ruc':clean(r[6]),'almacen':clean(r[7]),'motivo':clean(r[8]),
+                'estado':OrdenCompraDataView.ESTADOS.get(clean(r[9]),clean(r[10]) or clean(r[9])),
+                'glosa':clean(r[11]),'total':float(r[12] or 0),'peso':float(r[13] or 0),'items':r[14] or 0,
+                'orden_compra':clean(r[15]),'documento_origen':('{}-{}'.format(clean(r[16]),clean(r[17]))).strip('-'),
+                'origen':clean(r[18])})
+        return JsonResponse({'success':True,'data':data,'summary':{'guias':len(data),'proveedores':len(providers),
+            'items':item_count,'total':float(total),'peso':float(peso)},'limit':300})
+
+
+class GuiaRecepcionDetalleView(OrdenCompraPermissionMixin, View):
+    def get(self, request, idingreso, *args, **kwargs):
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT D.ITEM,RTRIM(ISNULL(D.IDPRODUCTO,'')),RTRIM(ISNULL(D.DESCRIPCION,'')),
+                      RTRIM(ISNULL(D.IDMEDIDA,'')),ISNULL(D.CANTIDAD,0),ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
+                      ISNULL(D.PESO,0),RTRIM(ISNULL(D.IDLOTEP,'')),RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
+                      RTRIM(ISNULL(C.DESCRIPCION,'')),RTRIM(ISNULL(D.OBSERVACIONES,''))
+                    FROM DINGRESOSALIDAALM D WITH (NOLOCK)
+                    LEFT JOIN CONSUMIDOR C WITH (NOLOCK) ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+                    WHERE D.IDEMPRESA='001' AND D.IDINGRESOSALIDAALM=? ORDER BY D.ITEM
+                """, [idingreso]); rows = cursor.fetchall()
+        except Exception:
+            return JsonResponse({'success':False,'message':'No fue posible consultar el detalle en NISIRA.'},status=503)
+        clean=lambda v:str(v).strip() if v is not None else ''
+        data=[{'item':clean(r[0]),'codigo':clean(r[1]),'descripcion':clean(r[2]),'unidad':clean(r[3]),
+          'cantidad':float(r[4] or 0),'recibido':float(r[5] or 0),'peso':float(r[6] or 0),'lote':clean(r[7]),
+          'centro_costo':('{} · {}'.format(clean(r[8]),clean(r[9]))).strip(' ·'),'observacion':clean(r[10])} for r in rows]
+        return JsonResponse({'success':True,'data':data})
+
 #=================================================================================================================
 #MODULO PRESUPUESTOS
 #AUTOR: JHON GUTIERREZ

@@ -18,6 +18,9 @@ urlpatterns = [
     path('api/ordenes-servicio/', OrdenServicioDataView.as_view(), name='api_almacen_ordenes_servicio'),
     path('api/ordenes-servicio/<str:idservicio>/', OrdenServicioDetalleView.as_view(), name='api_almacen_orden_servicio_detalle'),
     path('ordenes-servicio/<str:idservicio>/pdf/', OrdenServicioPdfView.as_view(), name='almacen_orden_servicio_pdf'),
+    path('guias-recepcion/', GuiaRecepcionView.as_view(), name='almacen_guias_recepcion'),
+    path('api/guias-recepcion/', GuiaRecepcionDataView.as_view(), name='api_almacen_guias_recepcion'),
+    path('api/guias-recepcion/<str:idingreso>/', GuiaRecepcionDetalleView.as_view(), name='api_almacen_guia_recepcion_detalle'),
     
 
     path('almacen_presupuesto_dl/', presupuesto_dl.as_view(), name='almacen_presupuesto_dl'),
