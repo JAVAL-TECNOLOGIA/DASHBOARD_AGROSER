@@ -13,6 +13,11 @@ urlpatterns = [
     path('api/ordenes-compra/<str:idcompra>/editar/', OrdenCompraEditarView.as_view(), name='api_almacen_orden_compra_editar'),
     path('ordenes-compra/<str:idcompra>/pdf/', OrdenCompraPdfView.as_view(), name='almacen_orden_compra_pdf'),
     path('api/ordenes-compra/<str:idcompra>/', OrdenCompraDetalleView.as_view(), name='api_almacen_orden_compra_detalle'),
+
+    path('ordenes-servicio/', OrdenServicioView.as_view(), name='almacen_ordenes_servicio'),
+    path('api/ordenes-servicio/', OrdenServicioDataView.as_view(), name='api_almacen_ordenes_servicio'),
+    path('api/ordenes-servicio/<str:idservicio>/', OrdenServicioDetalleView.as_view(), name='api_almacen_orden_servicio_detalle'),
+    path('ordenes-servicio/<str:idservicio>/pdf/', OrdenServicioPdfView.as_view(), name='almacen_orden_servicio_pdf'),
     
 
     path('almacen_presupuesto_dl/', presupuesto_dl.as_view(), name='almacen_presupuesto_dl'),

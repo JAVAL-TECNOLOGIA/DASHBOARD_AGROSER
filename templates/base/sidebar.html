@@ -263,7 +263,7 @@
                 {% endif %}
 
                 {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}
-                <li class="has-sub {% if request.resolver_match.url_name == 'almacen_ordenes_compra' %}active{% endif %}">
+                <li class="has-sub {% if request.resolver_match.url_name == 'almacen_ordenes_compra' or request.resolver_match.url_name == 'almacen_ordenes_servicio' %}active{% endif %}">
                     <a href="javascript:;">
                         <b class="caret"></b>
                         <i class="fa fa-warehouse"></i>
@@ -274,6 +274,12 @@
                             <a href="{% url 'almacen_ordenes_compra' %}">
                                 <i class="fa fa-shopping-cart"></i>
                                 Orden de compra
+                            </a>
+                        </li>
+                        <li class="{% if request.resolver_match.url_name == 'almacen_ordenes_servicio' %}active{% endif %}">
+                            <a href="{% url 'almacen_ordenes_servicio' %}">
+                                <i class="fa fa-file-text-o"></i>
+                                Orden de servicios
                             </a>
                         </li>
                     </ul>
