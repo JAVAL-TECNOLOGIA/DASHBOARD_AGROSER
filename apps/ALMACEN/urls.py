@@ -21,6 +21,7 @@ urlpatterns = [
     path('guias-recepcion/', GuiaRecepcionView.as_view(), name='almacen_guias_recepcion'),
     path('api/guias-recepcion/', GuiaRecepcionDataView.as_view(), name='api_almacen_guias_recepcion'),
     path('api/guias-recepcion/<str:idingreso>/', GuiaRecepcionDetalleView.as_view(), name='api_almacen_guia_recepcion_detalle'),
+    path('guias-recepcion/<str:idingreso>/pdf/', GuiaRecepcionPdfView.as_view(), name='almacen_guia_recepcion_pdf'),
     
 
     path('almacen_presupuesto_dl/', presupuesto_dl.as_view(), name='almacen_presupuesto_dl'),

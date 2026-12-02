@@ -623,6 +623,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
     DETAIL_EMPTY = 'La orden no contiene productos.'
     ORDER_LABEL_LOWER = 'orden de compra'
     ORDER_ABBR = 'O.C.'
+    IS_RECEPTION = False
 
     @staticmethod
     def _texto(valor):
@@ -792,15 +793,27 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7), ('TOPPADDING',(0,0),(-1,-1),5), ('BOTTOMPADDING',(0,0),(-1,-1),5),
         ]))
 
-        rows = [[Paragraph(v, ParagraphStyle('th-'+str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.8, leading=7, textColor=colors.white)) for i,v in enumerate(
-            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','CENTRO DE COSTO','CANT.','P. UNIT.','% IGV','TOTAL'))]]
+        detail_headers = (
+            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','LOTE / CENTRO DE COSTO','CANT.','RECIBIDO','PESO','IMPORTE')
+            if self.IS_RECEPTION else
+            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','CENTRO DE COSTO','CANT.','P. UNIT.','% IGV','TOTAL')
+        )
+        rows = [[Paragraph(v, ParagraphStyle('th-'+str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.8, leading=7, textColor=colors.white)) for i,v in enumerate(detail_headers)]]
         for row in detail:
             consumer = '{} · {}'.format(self._texto(row[4]), self._texto(row[5])).strip(' ·')
-            rows.append([
-                Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
-                Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
-                Paragraph(money(row[7]), right), Paragraph(quantity(row[8]), right), Paragraph(money(row[11]), right_bold),
-            ])
+            if self.IS_RECEPTION:
+                rows.append([
+                    Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
+                    Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
+                    Paragraph(quantity(row[7]), right_bold), Paragraph('{} kg'.format(quantity(row[8])), right),
+                    Paragraph(money(row[11]), right_bold),
+                ])
+            else:
+                rows.append([
+                    Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
+                    Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
+                    Paragraph(money(row[7]), right), Paragraph(quantity(row[8]), right), Paragraph(money(row[11]), right_bold),
+                ])
         if len(rows) == 1:
             rows.append(['', '', Paragraph(self.DETAIL_EMPTY, center), '', '', '', '', '', ''])
         items = Table(rows, colWidths=[8*mm,23*mm,43*mm,10*mm,28*mm,15*mm,19*mm,16*mm,22*mm], repeatRows=1)
@@ -1277,6 +1290,87 @@ class GuiaRecepcionDetalleView(OrdenCompraPermissionMixin, View):
           'cantidad':float(r[4] or 0),'recibido':float(r[5] or 0),'peso':float(r[6] or 0),'lote':clean(r[7]),
           'centro_costo':('{} · {}'.format(clean(r[8]),clean(r[9]))).strip(' ·'),'observacion':clean(r[10])} for r in rows]
         return JsonResponse({'success':True,'data':data})
+
+
+class GuiaRecepcionPdfView(OrdenCompraPdfView):
+    """PDF corporativo A4 de la guía de recepción registrada en NISIRA."""
+
+    PDF_TITLE = 'GUÍA DE RECEPCIÓN'
+    PDF_METADATA_TITLE = 'Guía de recepción'
+    DETAIL_SECTION = 'DETALLE DE PRODUCTOS RECIBIDOS'
+    DETAIL_EMPTY = 'La guía no contiene productos recibidos.'
+    ORDER_LABEL_LOWER = 'guía de recepción'
+    ORDER_ABBR = 'G.R.'
+    IS_RECEPTION = True
+
+    def get(self, request, idingreso, *args, **kwargs):
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT RTRIM(I.IDINGRESOSALIDAALM), I.FECHA,
+                           ISNULL(I.FECHATRASLADO,I.FECHA), RTRIM(ISNULL(I.SERIE,'')),
+                           RTRIM(ISNULL(I.NUMERO,'')), RTRIM(ISNULL(I.IDESTADO,'')),
+                           RTRIM(ISNULL(E.DESCRIPCION,'')), RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
+                           RTRIM(ISNULL(CP.RUC,'')), RTRIM(ISNULL(CP.DIRECCION,'')),
+                           RTRIM(ISNULL(NULLIF(I.DIRECLLEGADA,''),ISNULL(I.OTRADIRECCION,''))),
+                           RTRIM(ISNULL(S.DESCRIPCION,'')), RTRIM(ISNULL(AL.DESCRIPCION,'')),
+                           RTRIM(ISNULL(M.DESCRIPCION,'')), ISNULL(I.TCAMBIO,0),
+                           RTRIM(ISNULL(FP.DESCRIPCION,'')), RTRIM(ISNULL(R.NOMBRE,'')),
+                           RTRIM(ISNULL(A.DESCRIPCION,'')), RTRIM(ISNULL(I.GLOSA,'')),
+                           ISNULL(I.VVENTA,0), ISNULL(I.DESCUENTO,0), ISNULL(I.VVENTA,0),
+                           ISNULL(I.IMPUESTO,0), ISNULL(I.TOTAL,0),
+                           RTRIM(ISNULL(I.IDSUCURSAL,'')), RTRIM(ISNULL(I.IDALMACEN,'')),
+                           RTRIM(ISNULL(I.IDUSUARIO1,'')), RTRIM(ISNULL(U.USR_NOMBRES,'')), U.FIRMA,
+                           RTRIM(ISNULL(R.NOMBRE,'')), UR.FIRMA,
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                           RTRIM(ISNULL(EMP.DIRECCION,'')),
+                           CONCAT(RTRIM(ISNULL(I.IDDOCORIGEN,'')),' ',RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),'-',RTRIM(ISNULL(I.NUMDOCORIGEN,'')))
+                    FROM INGRESOSALIDAALM I
+                    LEFT JOIN CLIEPROV CP ON CP.IDEMPRESA=I.IDEMPRESA AND CP.IDCLIEPROV=I.IDCLIEPROV
+                    LEFT JOIN ESTADOS E ON E.IDESTADO=I.IDESTADO
+                    LEFT JOIN SUCURSALES S ON S.IDEMPRESA=I.IDEMPRESA AND S.IDSUCURSAL=I.IDSUCURSAL
+                    LEFT JOIN ALMACENES AL ON AL.IDEMPRESA=I.IDEMPRESA AND AL.IDSUCURSAL=I.IDSUCURSAL AND AL.IDALMACEN=I.IDALMACEN
+                    LEFT JOIN MONEDAS M ON M.IDMONEDA=I.IDMONEDA
+                    LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=I.IDFPAGO
+                    LEFT JOIN RESPONSABLE R ON R.IDRESPONSABLE=I.IDRESPONSABLE
+                    LEFT JOIN USUARIO U ON U.IDUSUARIO=I.IDUSUARIO1
+                    LEFT JOIN USUARIO UR ON UR.IDUSUARIO=R.IDUSUARIO
+                    LEFT JOIN AREAS A ON A.IDAREA=I.IDAREA
+                    LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=I.IDEMPRESA
+                    WHERE I.IDEMPRESA='001' AND I.IDOPERACION='IALM' AND I.IDINGRESOSALIDAALM=?
+                """, [idingreso])
+                header = cursor.fetchone()
+                if not header:
+                    return HttpResponse('Guía de recepción no encontrada.', status=404, content_type='text/plain; charset=utf-8')
+
+                cursor.execute("""
+                    SELECT RTRIM(ISNULL(D.ITEM,'')), RTRIM(ISNULL(D.IDPRODUCTO,'')),
+                           RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
+                           RTRIM(ISNULL(D.IDLOTEP,'')),
+                           CONCAT(RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
+                             CASE WHEN C.DESCRIPCION IS NULL OR RTRIM(C.DESCRIPCION)='' THEN '' ELSE ' · '+RTRIM(C.DESCRIPCION) END),
+                           ISNULL(D.CANTIDAD,0), ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
+                           ISNULL(D.PESO,0), ISNULL(D.IMPORTE,0), ISNULL(D.IMPUESTO,0),
+                           ISNULL(D.IMPORTE,0)+ISNULL(D.IMPUESTO,0)
+                    FROM DINGRESOSALIDAALM D
+                    LEFT JOIN CONSUMIDOR C ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+                    WHERE D.IDEMPRESA='001' AND D.IDINGRESOSALIDAALM=?
+                    ORDER BY D.ITEM
+                """, [idingreso])
+                detail = cursor.fetchall()
+        except Exception:
+            return HttpResponse('No fue posible consultar la guía de recepción en NISIRA.', status=503, content_type='text/plain; charset=utf-8')
+
+        try:
+            pdf = self._build_pdf(header, detail)
+        except Exception:
+            return HttpResponse('No fue posible generar el PDF de la guía de recepción.', status=500, content_type='text/plain; charset=utf-8')
+
+        document = '{}-{}'.format(self._texto(header[3]) or 'GRP', self._texto(header[4]) or self._texto(header[0])).strip('-')
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = 'inline; filename="guia-recepcion-{}.pdf"'.format(document.replace(' ', '-'))
+        response['Cache-Control'] = 'no-store, max-age=0'
+        return response
 
 #=================================================================================================================
 #MODULO PRESUPUESTOS
