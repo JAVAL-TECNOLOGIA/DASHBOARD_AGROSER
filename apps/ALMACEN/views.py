@@ -1236,16 +1236,18 @@ class GuiaRecepcionDataView(OrdenCompraPermissionMixin, View):
             ('almacen', 'AL.DESCRIPCION LIKE ?'),
             ('documento', "CONCAT(RTRIM(ISNULL(I.SERIE,'')),'-',RTRIM(ISNULL(I.NUMERO,''))) LIKE ?"),
         ):
-            # motivo = request.GET.get('motivo', '').strip()
-            motivo = 'I01'
-            if motivo:
-                filtros.append('I.IDMOTIVO = ?')
-                params.append(motivo)
             
             valor = request.GET.get(campo, '').strip()
             if valor:
                 filtros.append(sql)
                 params.extend(['%' + valor + '%'] * (2 if campo == 'proveedor' else 1))
+        
+        motivo = request.GET.get('motivo', '').strip()
+        # motivo = 'I01'
+        if motivo:
+            filtros.append('I.IDMOTIVO = ?')
+            params.append(motivo)
+
         sql = f"""
             SELECT TOP 300 I.IDINGRESOSALIDAALM,I.FECHA,RTRIM(ISNULL(I.IDDOCUMENTO,'')),
               RTRIM(ISNULL(I.SERIE,'')),RTRIM(ISNULL(I.NUMERO,'')),RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
@@ -1807,7 +1809,8 @@ class GuiaRecepcionPdfView(OrdenCompraPdfView):
             Paragraph('INFORMACIÓN DEL INGRESO', section), provider, Spacer(1, 2*mm), meta, Spacer(1, 3*mm),
             Paragraph(self.DETAIL_SECTION, section), items, Spacer(1, 3*mm),
             KeepTogether(obs_box), Spacer(1, 4*mm),
-            Paragraph('AUTORIZACIONES', section), KeepTogether(signatures),
+       #     Paragraph('AUTORIZACIONES', section), KeepTogether(signatures),
+            KeepTogether([Paragraph('AUTORIZACIONES', section), signatures]),
         ]
 
         doc.build(story, canvasmaker=self._make_numbered_canvas(line, slate))

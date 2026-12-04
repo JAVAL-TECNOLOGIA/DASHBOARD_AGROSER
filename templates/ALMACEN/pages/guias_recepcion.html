@@ -55,7 +55,7 @@
 
     .gr-filters {
         display: grid;
-        grid-template-columns: repeat(6, minmax(135px, 1fr)) 130px;
+        grid-template-columns: 132px 132px 1fr 0.9fr 0.85fr 1.9fr 120px;
         gap: 12px;
         align-items: end
     }
@@ -224,11 +224,13 @@
                 placeholder="Serie o número"></div>
         <div>
             <label class="gr-label">MOTIVO</label>
-            <select class="gr-input" id="gr-motivo" disabled>
-                <!-- <option value="">Todos los motivos</option> -->
+            <select class="gr-input" id="gr-motivo">
+                <option value="">Todos los motivos</option>
                 {% for m in motivos %}
                 {% if m.id == 'I01' %}
                 <option value="{{ m.id }}" selected>{{ m.descripcion }}</option>
+                {% else %}
+                <option value="{{ m.id }}">{{ m.descripcion }}</option>
                 {% endif %}
                 {% endfor %}
             </select>
