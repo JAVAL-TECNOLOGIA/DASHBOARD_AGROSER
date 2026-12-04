@@ -2,7 +2,7 @@ from django.shortcuts import render
 from django.views.generic import TemplateView
 from django.views.generic import View
 from django.http import JsonResponse, HttpResponse
-from apps.connection.connect_donluis import connection_donluis
+from apps.connection.connect_donluis import connection_donluis, get_thread_connection, close_thread_connection
 from apps.connection.connect_campoverde import connection_campoverde
 from apps.connection.connect_inversioneajs import connection_inversioneajs
 from apps.connection.connect_donluis_prueba import connection_donluis_prueba
