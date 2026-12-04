@@ -2,7 +2,7 @@ from django.shortcuts import render
 from django.views.generic import TemplateView
 from django.views.generic import View
 from django.http import JsonResponse, HttpResponse
-from apps.connection.connect_donluis import connection_donluis
+from apps.connection.connect_donluis import connection_donluis, get_thread_connection, close_thread_connection
 from apps.connection.connect_campoverde import connection_campoverde
 from apps.connection.connect_inversioneajs import connection_inversioneajs
 from apps.connection.connect_donluis_prueba import connection_donluis_prueba
@@ -34,6 +34,29 @@ from html import escape
 
 
 # Create your views here.
+
+
+def _run_nisira_with_retry(operation):
+    """Ejecuta una lectura con conexión por hilo y la renueva si quedó inválida."""
+    last_error = None
+    for attempt in range(2):
+        try:
+            return operation(get_thread_connection())
+        except Exception as exc:
+            last_error = exc
+            close_thread_connection()
+            if attempt:
+                raise
+    raise last_error
+
+
+def _nisira_fetchall(query, params=None):
+    def execute(connection):
+        with connection.cursor() as cursor:
+            cursor.execute(query, params or [])
+            return cursor.fetchall()
+
+    return _run_nisira_with_retry(execute)
 
 
 class OrdenCompraPermissionMixin(LoginRequiredMixin, PermissionRequiredMixin):
@@ -617,6 +640,13 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
     """Genera una OC corporativa usando siempre la información vigente de NISIRA."""
 
     ESTADOS = OrdenCompraDataView.ESTADOS
+    PDF_TITLE = 'ORDEN DE COMPRA'
+    PDF_METADATA_TITLE = 'Orden de compra'
+    DETAIL_SECTION = 'DETALLE DE PRODUCTOS'
+    DETAIL_EMPTY = 'La orden no contiene productos.'
+    ORDER_LABEL_LOWER = 'orden de compra'
+    ORDER_ABBR = 'O.C.'
+    IS_RECEPTION = False
 
     @staticmethod
     def _texto(valor):
@@ -639,7 +669,10 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                            ISNULL(OC.SUBTOTALCONDSCTO,0), ISNULL(OC.IGV,0), ISNULL(OC.TOTAL,0),
                            RTRIM(ISNULL(OC.IDSUCURSAL,'')), RTRIM(ISNULL(OC.IDALMACEN,'')),
                            RTRIM(ISNULL(OC.NRSIDUSUARIO_AP,'')), RTRIM(ISNULL(UA.USR_NOMBRES,'')),
-                           UA.FIRMA, RTRIM(ISNULL(UR.USR_NOMBRES,'')), UR.FIRMA
+                           UA.FIRMA, RTRIM(ISNULL(UR.USR_NOMBRES,'')), UR.FIRMA,
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                           RTRIM(ISNULL(EMP.DIRECCION,'')),
+                           RTRIM(ISNULL(OC.IDREFERENCIA,''))
                     FROM ORDENCOMPRA OC
                     LEFT JOIN CLIEPROV CP ON CP.IDCLIEPROV=OC.IDCLIEPROV
                     LEFT JOIN ESTADOS E ON E.IDESTADO=OC.IDESTADO
@@ -648,6 +681,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                     LEFT JOIN MONEDAS M ON M.IDMONEDA=OC.IDMONEDA
                     LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OC.IDFPAGO
                     LEFT JOIN RESPONSABLE R ON R.IDRESPONSABLE=OC.IDRESPONSABLE
+                    LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=OC.IDEMPRESA
                     LEFT JOIN USUARIO UA ON UA.IDUSUARIO=OC.NRSIDUSUARIO_AP
                     LEFT JOIN USUARIO UR ON UR.IDUSUARIO=R.IDUSUARIO
                     LEFT JOIN AREAS A ON A.IDAREA=OC.IDAREA
@@ -710,7 +744,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
         buffer = BytesIO()
         doc = SimpleDocTemplate(
             buffer, pagesize=A4, rightMargin=13*mm, leftMargin=13*mm,
-            topMargin=12*mm, bottomMargin=15*mm, title='Orden de compra',
+            topMargin=12*mm, bottomMargin=15*mm, title=self.PDF_METADATA_TITLE,
             author='AGROSERVICE SAC',
         )
         styles = getSampleStyleSheet()
@@ -740,7 +774,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice.png'
         logo = Image(str(logo_path), width=47*mm, height=15*mm, kind='proportional') if logo_path.exists() else Paragraph('<b>AGROSERVICE SAC</b>', value)
         heading = Table([
-            [logo, Paragraph('ORDEN DE COMPRA', title)],
+            [logo, Paragraph(self.PDF_TITLE, title)],
             [Paragraph('AGROSERVICE SAC<br/><font color="#5D7080">Documento generado desde NISIRA ERP</font>', normal),
              Paragraph('<b>{}</b><br/><font size="8">Emisión: {}</font>'.format(clean(document), fecha(header[1])), subtitle)],
         ], colWidths=[78*mm, 106*mm])
@@ -782,17 +816,29 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7), ('TOPPADDING',(0,0),(-1,-1),5), ('BOTTOMPADDING',(0,0),(-1,-1),5),
         ]))
 
-        rows = [[Paragraph(v, ParagraphStyle('th-'+str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.8, leading=7, textColor=colors.white)) for i,v in enumerate(
-            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','CENTRO DE COSTO','CANT.','P. UNIT.','% IGV','TOTAL'))]]
+        detail_headers = (
+            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','LOTE / CENTRO DE COSTO','CANT.','RECIBIDO','PESO','IMPORTE')
+            if self.IS_RECEPTION else
+            ('ÍTEM','CÓDIGO','DESCRIPCIÓN','U.M.','CENTRO DE COSTO','CANT.','P. UNIT.','% IGV','TOTAL')
+        )
+        rows = [[Paragraph(v, ParagraphStyle('th-'+str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.8, leading=7, textColor=colors.white)) for i,v in enumerate(detail_headers)]]
         for row in detail:
             consumer = '{} · {}'.format(self._texto(row[4]), self._texto(row[5])).strip(' ·')
-            rows.append([
-                Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
-                Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
-                Paragraph(money(row[7]), right), Paragraph(quantity(row[8]), right), Paragraph(money(row[11]), right_bold),
-            ])
+            if self.IS_RECEPTION:
+                rows.append([
+                    Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
+                    Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
+                    Paragraph(quantity(row[7]), right_bold), Paragraph('{} kg'.format(quantity(row[8])), right),
+                    Paragraph(money(row[11]), right_bold),
+                ])
+            else:
+                rows.append([
+                    Paragraph(clean(row[0]), center), Paragraph(clean(row[1]), small), Paragraph(clean(row[2]), normal),
+                    Paragraph(clean(row[3]), center), Paragraph(clean(consumer), small), Paragraph(quantity(row[6]), right),
+                    Paragraph(money(row[7]), right), Paragraph(quantity(row[8]), right), Paragraph(money(row[11]), right_bold),
+                ])
         if len(rows) == 1:
-            rows.append(['', '', Paragraph('La orden no contiene productos.', center), '', '', '', '', '', ''])
+            rows.append(['', '', Paragraph(self.DETAIL_EMPTY, center), '', '', '', '', '', ''])
         items = Table(rows, colWidths=[8*mm,23*mm,43*mm,10*mm,28*mm,15*mm,19*mm,16*mm,22*mm], repeatRows=1)
         items.setStyle(TableStyle([
             ('BACKGROUND',(0,0),(-1,0),navy), ('GRID',(0,0),(-1,-1),.35,line), ('VALIGN',(0,0),(-1,-1),'TOP'),
@@ -810,7 +856,35 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('GRID',(0,0),(-1,-2),.4,line), ('BACKGROUND',(0,0),(-1,-2),paper), ('BACKGROUND',(0,-1),(-1,-1),green),
             ('TOPPADDING',(0,0),(-1,-1),6), ('BOTTOMPADDING',(0,0),(-1,-1),6), ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7),
         ]))
-        note = Table([[Paragraph('<b>NOTA / REFERENCIA</b><br/>{}'.format(clean(header[18])), normal), totals]], colWidths=[116*mm,68*mm])
+        billing_name = clean(header[31])
+        billing_ruc = clean(header[32])
+        billing_address = clean(header[33])
+        purchase_reference = clean(header[34])
+        purchase_note = clean(header[18])
+        note_content = Paragraph(
+            '<b>NOTA / REFERENCIA</b><br/>'
+            '<b>FACTURAR A:</b> {}<br/>'
+            '<b>RUC:</b> {}<br/>'
+            '<b>DIRECCIÓN FISCAL:</b> {}<br/>'
+            '<b>GLOSA / NOTA:</b> {}<br/>'
+            '<b>ÁREA:</b> {}<br/>'
+            '<br/><b>CONDICIONES DE COMPRA</b><br/>'
+            '<b>Fecha de entrega:</b> {}<br/>'
+            '<b>Lugar de entrega:</b> {}<br/>'
+            '<b>Referencia:</b> {}<br/>'
+            'Adjuntar fotocopia de la {} a su factura y/o guía de remisión.<br/>'
+            '1) No se aceptará variación alguna en este documento sin previa consulta y autorización escrita.<br/>'
+            '2) Nos reservamos el derecho de anular total o parcialmente esta {} si el producto o servicio no cumple con:<br/>'
+            '&nbsp;&nbsp;&nbsp;a) Especificaciones entregadas.<br/>'
+            '&nbsp;&nbsp;&nbsp;b) Aprobación del área correspondiente.<br/>'
+            '&nbsp;&nbsp;&nbsp;c) Tiempo de entrega.'.format(
+                billing_name, billing_ruc, billing_address, purchase_note,
+                clean(header[17]), fecha(header[2]), clean(header[10] or header[9]), purchase_reference,
+                self.ORDER_LABEL_LOWER, self.ORDER_ABBR,
+            ),
+            ParagraphStyle('oc-note', parent=normal, fontSize=6.8, leading=8.5),
+        )
+        note = Table([[note_content, totals]], colWidths=[116*mm,68*mm])
         note.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'), ('BOX',(0,0),(0,0),.5,line), ('BACKGROUND',(0,0),(0,0),pale_green), ('LEFTPADDING',(0,0),(0,0),8), ('RIGHTPADDING',(0,0),(0,0),8), ('TOPPADDING',(0,0),(0,0),8), ('BOTTOMPADDING',(0,0),(0,0),8)]))
 
         def signature_image(blob=None, image_path=None):
@@ -844,7 +918,8 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                 prepared = BytesIO()
                 source.save(prepared, format='PNG', optimize=True)
                 prepared.seek(0)
-                max_width, max_height = 42*mm, 14*mm
+                # Tamaño equivalente a un sello físico legible en impresión A4.
+                max_width, max_height = 54*mm, 19*mm
                 ratio = min(max_width / source.width, max_height / source.height)
                 return Image(prepared, width=source.width*ratio, height=source.height*ratio)
             except Exception:
@@ -871,7 +946,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ['', '', ''],
             [Paragraph(clean(responsible_name), signature_title), '', Paragraph(clean(approver_name), signature_title)],
             [Paragraph('Elaborado / Responsable', signature_name), '', Paragraph('Aprobado por', signature_name)],
-        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[15*mm, 1*mm, 8*mm, 7*mm])
+        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[20*mm, 1*mm, 8*mm, 7*mm])
         signatures.setStyle(TableStyle([
             ('ALIGN',(0,0),(-1,-1),'CENTER'), ('VALIGN',(0,0),(-1,-1),'BOTTOM'),
             ('LINEABOVE',(0,2),(0,2),.6,slate), ('LINEABOVE',(2,2),(2,2),.6,slate),
@@ -881,7 +956,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
         story = [
             heading, Spacer(1,4*mm), status, Spacer(1,4*mm),
             Paragraph('INFORMACIÓN COMERCIAL', section), provider, Spacer(1,2.5*mm), meta, Spacer(1,4*mm),
-            Paragraph('DETALLE DE PRODUCTOS', section), items, Spacer(1,4*mm), KeepTogether(note), Spacer(1,8*mm),
+            Paragraph(self.DETAIL_SECTION, section), items, Spacer(1,4*mm), KeepTogether(note), Spacer(1,8*mm),
             Paragraph('AUTORIZACIONES', section), KeepTogether(signatures),
         ]
 
@@ -895,6 +970,439 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
 
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
         return buffer.getvalue()
+
+
+class OrdenServicioView(OrdenCompraPermissionMixin, TemplateView):
+    """Panel de consulta de órdenes de servicio registradas en NISIRA."""
+
+    template_name = 'ALMACEN/pages/ordenes_servicio.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['disable_page_loader'] = True
+        context['disable_external_assets'] = True
+        return context
+
+
+class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
+    """Lista y resume órdenes de servicio directamente desde NISIRA."""
+
+    ESTADOS = OrdenCompraDataView.ESTADOS
+
+    def get(self, request, *args, **kwargs):
+        hoy = date.today()
+        fecha_inicio = parse_date(request.GET.get('desde', '')) or date(hoy.year, 1, 1)
+        fecha_fin = parse_date(request.GET.get('hasta', '')) or hoy
+        if fecha_inicio > fecha_fin:
+            return JsonResponse({'success': False, 'message': 'El rango de fechas no es válido.'}, status=400)
+
+        estado = request.GET.get('estado', '').strip()
+        proveedor = request.GET.get('proveedor', '').strip()
+        area = request.GET.get('area', '').strip()
+        condiciones = ['CAST(OS.FECHA AS date) BETWEEN ? AND ?']
+        parametros = [fecha_inicio, fecha_fin]
+        if estado:
+            condiciones.append('OS.IDESTADO = ?')
+            parametros.append(estado)
+        if proveedor:
+            condiciones.append('CP.RAZON_SOCIAL LIKE ?')
+            parametros.append('%' + proveedor + '%')
+        if area:
+            condiciones.append('A.DESCRIPCION LIKE ?')
+            parametros.append('%' + area + '%')
+
+        consulta = f"""
+            SELECT TOP 200
+                OS.IDSERVICIO, OS.FECHA,
+                CONCAT(OS.SERIE, '-', OS.NUMERO) AS DOCUMENTO,
+                CP.RAZON_SOCIAL, CP.RUC, A.DESCRIPCION AS AREA,
+                M.DESCRIPCION AS MONEDA, OS.TOTAL, OS.IDESTADO,
+                E.DESCRIPCION AS ESTADO, FP.DESCRIPCION AS FORMA_PAGO,
+                OS.SOLICITADO, COUNT(D.ITEM) AS ITEMS,
+                OS.FECHAINICIO, OS.FECHAFIN
+            FROM ORDENSERVICIO OS
+            LEFT JOIN DORDENSERVICIO D
+              ON D.IDEMPRESA=OS.IDEMPRESA AND D.IDSERVICIO=OS.IDSERVICIO
+            LEFT JOIN CLIEPROV CP
+              ON CP.IDEMPRESA=OS.IDEMPRESA AND CP.IDCLIEPROV=OS.IDCLIEPROV
+            LEFT JOIN AREAS A ON A.IDAREA=OS.IDAREA
+            LEFT JOIN MONEDAS M ON M.IDMONEDA=OS.IDMONEDA
+            LEFT JOIN ESTADOS E ON E.IDESTADO=OS.IDESTADO
+            LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OS.IDFPAGO
+            WHERE OS.IDEMPRESA='001' AND {' AND '.join(condiciones)}
+            GROUP BY OS.IDSERVICIO, OS.FECHA, OS.SERIE, OS.NUMERO,
+                CP.RAZON_SOCIAL, CP.RUC, A.DESCRIPCION, M.DESCRIPCION,
+                OS.TOTAL, OS.IDESTADO, E.DESCRIPCION, FP.DESCRIPCION,
+                OS.SOLICITADO, OS.FECHAINICIO, OS.FECHAFIN
+            ORDER BY OS.FECHA DESC, OS.IDSERVICIO DESC
+        """
+        try:
+            filas = _nisira_fetchall(consulta, parametros)
+        except Exception as exc:
+            print('Error consultando órdenes de servicio:', repr(exc))
+            return JsonResponse({
+                'success': False,
+                'message': 'No fue posible consultar las órdenes de servicio en NISIRA. Intente nuevamente.',
+            }, status=503)
+
+        limpiar = lambda valor: str(valor).strip() if valor is not None else ''
+        ordenes = []
+        total_soles = Decimal('0')
+        total_dolares = Decimal('0')
+        pendientes = 0
+        aprobadas = 0
+        proveedores = set()
+        for fila in filas:
+            codigo_estado = limpiar(fila[8])
+            importe = fila[7] or Decimal('0')
+            moneda = limpiar(fila[6]).upper()
+            if 'DOL' in moneda or 'US' in moneda:
+                total_dolares += importe
+            else:
+                total_soles += importe
+            proveedor_nombre = limpiar(fila[3])
+            if proveedor_nombre:
+                proveedores.add(proveedor_nombre)
+            if codigo_estado in ('PE', 'V1'):
+                pendientes += 1
+            if codigo_estado in ('AP', 'AT', 'TP'):
+                aprobadas += 1
+            ordenes.append({
+                'id': limpiar(fila[0]),
+                'fecha': fila[1].strftime('%Y-%m-%d') if fila[1] else '',
+                'documento': limpiar(fila[2]).strip(' -'),
+                'proveedor': proveedor_nombre,
+                'ruc': limpiar(fila[4]),
+                'area': limpiar(fila[5]),
+                'moneda': limpiar(fila[6]),
+                'total': float(importe),
+                'codigo_estado': codigo_estado,
+                'estado': self.ESTADOS.get(codigo_estado, limpiar(fila[9])),
+                'forma_pago': limpiar(fila[10]),
+                'responsable': limpiar(fila[11]),
+                'items': fila[12] or 0,
+                'inicio': fila[13].strftime('%Y-%m-%d %H:%M') if fila[13] else '',
+                'fin': fila[14].strftime('%Y-%m-%d %H:%M') if fila[14] else '',
+            })
+
+        return JsonResponse({
+            'success': True,
+            'data': ordenes,
+            'summary': {
+                'ordenes': len(ordenes),
+                'pendientes': pendientes,
+                'aprobadas': aprobadas,
+                'proveedores': len(proveedores),
+                'total_soles': float(total_soles),
+                'total_dolares': float(total_dolares),
+            },
+            'limit': 200,
+        })
+
+
+class OrdenServicioDetalleView(OrdenCompraPermissionMixin, View):
+    """Detalle valorizado y centros de costo de una orden de servicio."""
+
+    def get(self, request, idservicio, *args, **kwargs):
+        consulta = """
+            SELECT D.ITEM, RTRIM(ISNULL(D.IDPRODUCTO,'')),
+                   RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
+                   RTRIM(ISNULL(D.IDCONSUMIDOR,'')), RTRIM(ISNULL(C.DESCRIPCION,'')),
+                   ISNULL(D.CANTIDAD,0), ISNULL(D.PRECIO,0), ISNULL(D.TOTAL,0),
+                   ISNULL(OS.IMPUESTO * (D.TOTAL / NULLIF(OS.MANOOBRA,0)),0),
+                   ISNULL(D.TOTAL,0) + ISNULL(OS.IMPUESTO * (D.TOTAL / NULLIF(OS.MANOOBRA,0)),0)
+            FROM DORDENSERVICIO D
+            INNER JOIN ORDENSERVICIO OS
+              ON OS.IDEMPRESA=D.IDEMPRESA AND OS.IDSERVICIO=D.IDSERVICIO
+            LEFT JOIN CONSUMIDOR C
+              ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+            WHERE D.IDEMPRESA='001' AND D.IDSERVICIO=?
+            ORDER BY D.ITEM
+        """
+        try:
+            filas = _nisira_fetchall(consulta, [idservicio])
+        except Exception as exc:
+            print('Error consultando detalle de orden de servicio:', repr(exc))
+            return JsonResponse({'success': False, 'message': 'No fue posible consultar el detalle en NISIRA.'}, status=503)
+
+        limpiar = lambda valor: str(valor).strip() if valor is not None else ''
+        detalle = [{
+            'item': limpiar(fila[0]),
+            'codigo': limpiar(fila[1]),
+            'descripcion': limpiar(fila[2]),
+            'unidad': limpiar(fila[3]),
+            'centro_costo': '{} · {}'.format(limpiar(fila[4]), limpiar(fila[5])).strip(' ·'),
+            'cantidad': float(fila[6] or 0),
+            'precio_unitario': float(fila[7] or 0),
+            'subtotal': float(fila[8] or 0),
+            'impuesto': float(fila[9] or 0),
+            'total': float(fila[10] or 0),
+        } for fila in filas]
+        return JsonResponse({'success': True, 'data': detalle})
+
+
+class OrdenServicioPdfView(OrdenCompraPdfView):
+    """PDF corporativo A4 de la orden de servicio vigente en NISIRA."""
+
+    PDF_TITLE = 'ORDEN DE SERVICIO'
+    PDF_METADATA_TITLE = 'Orden de servicio'
+    DETAIL_SECTION = 'DETALLE DE SERVICIOS'
+    DETAIL_EMPTY = 'La orden no contiene servicios.'
+    ORDER_LABEL_LOWER = 'orden de servicio'
+    ORDER_ABBR = 'O.S.'
+
+    def get(self, request, idservicio, *args, **kwargs):
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT RTRIM(OS.IDSERVICIO), OS.FECHA, OS.FECHAFIN,
+                           RTRIM(ISNULL(OS.SERIE,'')), RTRIM(ISNULL(OS.NUMERO,'')),
+                           RTRIM(ISNULL(OS.IDESTADO,'')), RTRIM(ISNULL(E.DESCRIPCION,'')),
+                           RTRIM(ISNULL(CP.RAZON_SOCIAL,'')), RTRIM(ISNULL(CP.RUC,'')),
+                           RTRIM(ISNULL(CP.DIRECCION,'')), RTRIM(ISNULL(OS.LUGAR_ENTREGA,'')),
+                           RTRIM(ISNULL(S.DESCRIPCION,'')), RTRIM(ISNULL(AL.DESCRIPCION,'')),
+                           RTRIM(ISNULL(M.DESCRIPCION,'')), ISNULL(OS.TIPOCAMBIO,0),
+                           RTRIM(ISNULL(FP.DESCRIPCION,'')), RTRIM(ISNULL(OS.SOLICITADO,'')),
+                           RTRIM(ISNULL(A.DESCRIPCION,'')), RTRIM(ISNULL(OS.NOTA,'')),
+                           ISNULL(OS.MANOOBRA,0), ISNULL(OS.DESCUENTO,0),
+                           ISNULL(OS.MANOOBRA,0), ISNULL(OS.IMPUESTO,0), ISNULL(OS.TOTAL,0),
+                           RTRIM(ISNULL(OS.IDSUCURSAL,'')), RTRIM(ISNULL(OS.IDALMACEN,'')),
+                           RTRIM(ISNULL(OS.NRSIDUSUARIO_AP,'')), RTRIM(ISNULL(UA.USR_NOMBRES,'')),
+                           UA.FIRMA, RTRIM(ISNULL(OS.SOLICITADO,'')), NULL,
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                           RTRIM(ISNULL(EMP.DIRECCION,'')), RTRIM(ISNULL(OS.REFERENCIA,''))
+                    FROM ORDENSERVICIO OS
+                    LEFT JOIN CLIEPROV CP
+                      ON CP.IDEMPRESA=OS.IDEMPRESA AND CP.IDCLIEPROV=OS.IDCLIEPROV
+                    LEFT JOIN ESTADOS E ON E.IDESTADO=OS.IDESTADO
+                    LEFT JOIN SUCURSALES S
+                      ON S.IDEMPRESA=OS.IDEMPRESA AND S.IDSUCURSAL=OS.IDSUCURSAL
+                    LEFT JOIN ALMACENES AL
+                      ON AL.IDEMPRESA=OS.IDEMPRESA AND AL.IDSUCURSAL=OS.IDSUCURSAL AND AL.IDALMACEN=OS.IDALMACEN
+                    LEFT JOIN MONEDAS M ON M.IDMONEDA=OS.IDMONEDA
+                    LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OS.IDFPAGO
+                    LEFT JOIN USUARIO UA ON UA.IDUSUARIO=OS.NRSIDUSUARIO_AP
+                    LEFT JOIN AREAS A ON A.IDAREA=OS.IDAREA
+                    LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=OS.IDEMPRESA
+                    WHERE OS.IDEMPRESA='001' AND OS.IDSERVICIO=?
+                """, [idservicio])
+                header = cursor.fetchone()
+                if not header:
+                    return HttpResponse('Orden de servicio no encontrada.', status=404, content_type='text/plain; charset=utf-8')
+                cursor.execute("""
+                    SELECT D.ITEM, RTRIM(ISNULL(D.IDPRODUCTO,'')),
+                           RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
+                           RTRIM(ISNULL(D.IDCONSUMIDOR,'')), RTRIM(ISNULL(C.DESCRIPCION,'')),
+                           ISNULL(D.CANTIDAD,0), ISNULL(D.PRECIO,0),
+                           ISNULL(OS.PIMPUESTO,0), ISNULL(D.TOTAL,0),
+                           ISNULL(OS.IMPUESTO * (D.TOTAL / NULLIF(OS.MANOOBRA,0)),0),
+                           ISNULL(D.TOTAL,0) + ISNULL(OS.IMPUESTO * (D.TOTAL / NULLIF(OS.MANOOBRA,0)),0)
+                    FROM DORDENSERVICIO D
+                    INNER JOIN ORDENSERVICIO OS
+                      ON OS.IDEMPRESA=D.IDEMPRESA AND OS.IDSERVICIO=D.IDSERVICIO
+                    LEFT JOIN CONSUMIDOR C
+                      ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+                    WHERE D.IDEMPRESA='001' AND D.IDSERVICIO=?
+                    ORDER BY D.ITEM
+                """, [idservicio])
+                detail = cursor.fetchall()
+        except Exception:
+            return HttpResponse('No fue posible consultar la orden de servicio en NISIRA.', status=503, content_type='text/plain; charset=utf-8')
+
+        try:
+            pdf = self._build_pdf(header, detail)
+        except Exception:
+            return HttpResponse('No fue posible generar el PDF de la orden de servicio.', status=500, content_type='text/plain; charset=utf-8')
+        document = '{}-{}'.format(self._texto(header[3]), self._texto(header[4])).strip('-')
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = 'inline; filename="orden-servicio-{}.pdf"'.format(document.replace(' ', '-'))
+        return response
+
+
+class GuiaRecepcionView(OrdenCompraPermissionMixin, TemplateView):
+    template_name = 'ALMACEN/pages/guias_recepcion.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['disable_page_loader'] = True
+        context['disable_external_assets'] = True
+        return context
+
+
+class GuiaRecepcionDataView(OrdenCompraPermissionMixin, View):
+    """Guías de ingreso de almacén (IALM) registradas en NISIRA."""
+
+    def get(self, request, *args, **kwargs):
+        hoy = date.today()
+        desde = parse_date(request.GET.get('desde', '')) or date(hoy.year, 1, 1)
+        hasta = parse_date(request.GET.get('hasta', '')) or hoy
+        if desde > hasta:
+            return JsonResponse({'success': False, 'message': 'El rango de fechas no es válido.'}, status=400)
+        filtros = ["I.IDEMPRESA='001'", "I.IDOPERACION='IALM'", 'CAST(I.FECHA AS date) BETWEEN ? AND ?']
+        params = [desde, hasta]
+        for campo, sql in (
+            ('proveedor', '(CP.RAZON_SOCIAL LIKE ? OR CP.RUC LIKE ?)'),
+            ('almacen', 'AL.DESCRIPCION LIKE ?'),
+            ('documento', "CONCAT(RTRIM(ISNULL(I.SERIE,'')),'-',RTRIM(ISNULL(I.NUMERO,''))) LIKE ?"),
+            ('motivo', 'MO.DESCRIPCION LIKE ?'),
+        ):
+            valor = request.GET.get(campo, '').strip()
+            if valor:
+                filtros.append(sql)
+                params.extend(['%' + valor + '%'] * (2 if campo == 'proveedor' else 1))
+        sql = f"""
+            SELECT TOP 300 I.IDINGRESOSALIDAALM,I.FECHA,RTRIM(ISNULL(I.IDDOCUMENTO,'')),
+              RTRIM(ISNULL(I.SERIE,'')),RTRIM(ISNULL(I.NUMERO,'')),RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
+              RTRIM(ISNULL(CP.RUC,'')),RTRIM(ISNULL(AL.DESCRIPCION,'')),RTRIM(ISNULL(MO.DESCRIPCION,'')),
+              RTRIM(ISNULL(I.IDESTADO,'')),RTRIM(ISNULL(E.DESCRIPCION,'')),RTRIM(ISNULL(I.GLOSA,'')),
+              ISNULL(I.TOTAL,0),ISNULL(I.PESO_TOTAL,0),COUNT(D.ITEM),RTRIM(ISNULL(I.IDCOMPRA,'')),
+              RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),RTRIM(ISNULL(I.NUMDOCORIGEN,'')),RTRIM(ISNULL(I.VENTANA,''))
+            FROM INGRESOSALIDAALM I WITH (NOLOCK)
+            LEFT JOIN DINGRESOSALIDAALM D WITH (NOLOCK) ON D.IDEMPRESA=I.IDEMPRESA AND D.IDINGRESOSALIDAALM=I.IDINGRESOSALIDAALM
+            LEFT JOIN CLIEPROV CP WITH (NOLOCK) ON CP.IDEMPRESA=I.IDEMPRESA AND CP.IDCLIEPROV=I.IDCLIEPROV
+            LEFT JOIN ALMACENES AL WITH (NOLOCK) ON AL.IDEMPRESA=I.IDEMPRESA AND AL.IDSUCURSAL=I.IDSUCURSAL AND AL.IDALMACEN=I.IDALMACEN
+            LEFT JOIN MOTIVOS MO WITH (NOLOCK) ON MO.IDMOTIVO=I.IDMOTIVO
+            LEFT JOIN ESTADOS E WITH (NOLOCK) ON E.IDESTADO=I.IDESTADO
+            WHERE {' AND '.join(filtros)}
+            GROUP BY I.IDINGRESOSALIDAALM,I.FECHA,I.IDDOCUMENTO,I.SERIE,I.NUMERO,CP.RAZON_SOCIAL,CP.RUC,
+              AL.DESCRIPCION,MO.DESCRIPCION,I.IDESTADO,E.DESCRIPCION,I.GLOSA,I.TOTAL,I.PESO_TOTAL,
+              I.IDCOMPRA,I.SERIEDOCORIGEN,I.NUMDOCORIGEN,I.VENTANA
+            ORDER BY I.FECHA DESC,I.IDINGRESOSALIDAALM DESC
+        """
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+                cursor.execute("""
+                    SELECT DISTINCT RTRIM(ISNULL(MO.DESCRIPCION,'')) AS MOTIVO
+                    FROM INGRESOSALIDAALM I WITH (NOLOCK)
+                    INNER JOIN MOTIVOS MO WITH (NOLOCK) ON MO.IDMOTIVO=I.IDMOTIVO
+                    WHERE I.IDEMPRESA='001' AND I.IDOPERACION='IALM'
+                      AND LTRIM(RTRIM(ISNULL(MO.DESCRIPCION,'')))<>''
+                    ORDER BY MOTIVO
+                """)
+                motivos = [str(row[0]).strip() for row in cursor.fetchall() if row[0]]
+        except Exception:
+            return JsonResponse({'success': False, 'message': 'No fue posible consultar las guías de recepción en NISIRA.'}, status=503)
+        clean = lambda v: str(v).strip() if v is not None else ''
+        data, providers = [], set()
+        total = peso = Decimal('0'); item_count = 0
+        for r in rows:
+            if clean(r[5]): providers.add(clean(r[5]))
+            total += r[12] or Decimal('0'); peso += r[13] or Decimal('0'); item_count += r[14] or 0
+            data.append({'id':clean(r[0]),'fecha':r[1].strftime('%Y-%m-%d') if r[1] else '',
+                'tipo_documento':clean(r[2]),'documento':('{}-{}'.format(clean(r[3]),clean(r[4]))).strip('-'),
+                'proveedor':clean(r[5]),'ruc':clean(r[6]),'almacen':clean(r[7]),'motivo':clean(r[8]),
+                'estado':OrdenCompraDataView.ESTADOS.get(clean(r[9]),clean(r[10]) or clean(r[9])),
+                'glosa':clean(r[11]),'total':float(r[12] or 0),'peso':float(r[13] or 0),'items':r[14] or 0,
+                'orden_compra':clean(r[15]),'documento_origen':('{}-{}'.format(clean(r[16]),clean(r[17]))).strip('-'),
+                'origen':clean(r[18])})
+        return JsonResponse({'success':True,'data':data,'motivos':motivos,
+            'summary':{'guias':len(data),'proveedores':len(providers),
+            'items':item_count,'total':float(total),'peso':float(peso)},'limit':300})
+
+
+class GuiaRecepcionDetalleView(OrdenCompraPermissionMixin, View):
+    def get(self, request, idingreso, *args, **kwargs):
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT D.ITEM,RTRIM(ISNULL(D.IDPRODUCTO,'')),RTRIM(ISNULL(D.DESCRIPCION,'')),
+                      RTRIM(ISNULL(D.IDMEDIDA,'')),ISNULL(D.CANTIDAD,0),ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
+                      ISNULL(D.PESO,0),RTRIM(ISNULL(D.IDLOTEP,'')),RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
+                      RTRIM(ISNULL(C.DESCRIPCION,'')),RTRIM(ISNULL(D.OBSERVACIONES,''))
+                    FROM DINGRESOSALIDAALM D WITH (NOLOCK)
+                    LEFT JOIN CONSUMIDOR C WITH (NOLOCK) ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+                    WHERE D.IDEMPRESA='001' AND D.IDINGRESOSALIDAALM=? ORDER BY D.ITEM
+                """, [idingreso]); rows = cursor.fetchall()
+        except Exception:
+            return JsonResponse({'success':False,'message':'No fue posible consultar el detalle en NISIRA.'},status=503)
+        clean=lambda v:str(v).strip() if v is not None else ''
+        data=[{'item':clean(r[0]),'codigo':clean(r[1]),'descripcion':clean(r[2]),'unidad':clean(r[3]),
+          'cantidad':float(r[4] or 0),'recibido':float(r[5] or 0),'peso':float(r[6] or 0),'lote':clean(r[7]),
+          'centro_costo':('{} · {}'.format(clean(r[8]),clean(r[9]))).strip(' ·'),'observacion':clean(r[10])} for r in rows]
+        return JsonResponse({'success':True,'data':data})
+
+
+class GuiaRecepcionPdfView(OrdenCompraPdfView):
+    """PDF corporativo A4 de la guía de recepción registrada en NISIRA."""
+
+    PDF_TITLE = 'GUÍA DE RECEPCIÓN'
+    PDF_METADATA_TITLE = 'Guía de recepción'
+    DETAIL_SECTION = 'DETALLE DE PRODUCTOS RECIBIDOS'
+    DETAIL_EMPTY = 'La guía no contiene productos recibidos.'
+    ORDER_LABEL_LOWER = 'guía de recepción'
+    ORDER_ABBR = 'G.R.'
+    IS_RECEPTION = True
+
+    def get(self, request, idingreso, *args, **kwargs):
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT RTRIM(I.IDINGRESOSALIDAALM), I.FECHA,
+                           ISNULL(I.FECHATRASLADO,I.FECHA), RTRIM(ISNULL(I.SERIE,'')),
+                           RTRIM(ISNULL(I.NUMERO,'')), RTRIM(ISNULL(I.IDESTADO,'')),
+                           RTRIM(ISNULL(E.DESCRIPCION,'')), RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
+                           RTRIM(ISNULL(CP.RUC,'')), RTRIM(ISNULL(CP.DIRECCION,'')),
+                           RTRIM(ISNULL(NULLIF(I.DIRECLLEGADA,''),ISNULL(I.OTRADIRECCION,''))),
+                           RTRIM(ISNULL(S.DESCRIPCION,'')), RTRIM(ISNULL(AL.DESCRIPCION,'')),
+                           RTRIM(ISNULL(M.DESCRIPCION,'')), ISNULL(I.TCAMBIO,0),
+                           RTRIM(ISNULL(FP.DESCRIPCION,'')), RTRIM(ISNULL(R.NOMBRE,'')),
+                           RTRIM(ISNULL(A.DESCRIPCION,'')), RTRIM(ISNULL(I.GLOSA,'')),
+                           ISNULL(I.VVENTA,0), ISNULL(I.DESCUENTO,0), ISNULL(I.VVENTA,0),
+                           ISNULL(I.IMPUESTO,0), ISNULL(I.TOTAL,0),
+                           RTRIM(ISNULL(I.IDSUCURSAL,'')), RTRIM(ISNULL(I.IDALMACEN,'')),
+                           RTRIM(ISNULL(I.IDUSUARIO1,'')), RTRIM(ISNULL(U.USR_NOMBRES,'')), U.FIRMA,
+                           RTRIM(ISNULL(R.NOMBRE,'')), UR.FIRMA,
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                           RTRIM(ISNULL(EMP.DIRECCION,'')),
+                           CONCAT(RTRIM(ISNULL(I.IDDOCORIGEN,'')),' ',RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),'-',RTRIM(ISNULL(I.NUMDOCORIGEN,'')))
+                    FROM INGRESOSALIDAALM I
+                    LEFT JOIN CLIEPROV CP ON CP.IDEMPRESA=I.IDEMPRESA AND CP.IDCLIEPROV=I.IDCLIEPROV
+                    LEFT JOIN ESTADOS E ON E.IDESTADO=I.IDESTADO
+                    LEFT JOIN SUCURSALES S ON S.IDEMPRESA=I.IDEMPRESA AND S.IDSUCURSAL=I.IDSUCURSAL
+                    LEFT JOIN ALMACENES AL ON AL.IDEMPRESA=I.IDEMPRESA AND AL.IDSUCURSAL=I.IDSUCURSAL AND AL.IDALMACEN=I.IDALMACEN
+                    LEFT JOIN MONEDAS M ON M.IDMONEDA=I.IDMONEDA
+                    LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=I.IDFPAGO
+                    LEFT JOIN RESPONSABLE R ON R.IDRESPONSABLE=I.IDRESPONSABLE
+                    LEFT JOIN USUARIO U ON U.IDUSUARIO=I.IDUSUARIO1
+                    LEFT JOIN USUARIO UR ON UR.IDUSUARIO=R.IDUSUARIO
+                    LEFT JOIN AREAS A ON A.IDAREA=I.IDAREA
+                    LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=I.IDEMPRESA
+                    WHERE I.IDEMPRESA='001' AND I.IDOPERACION='IALM' AND I.IDINGRESOSALIDAALM=?
+                """, [idingreso])
+                header = cursor.fetchone()
+                if not header:
+                    return HttpResponse('Guía de recepción no encontrada.', status=404, content_type='text/plain; charset=utf-8')
+
+                cursor.execute("""
+                    SELECT RTRIM(ISNULL(D.ITEM,'')), RTRIM(ISNULL(D.IDPRODUCTO,'')),
+                           RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
+                           RTRIM(ISNULL(D.IDLOTEP,'')),
+                           CONCAT(RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
+                             CASE WHEN C.DESCRIPCION IS NULL OR RTRIM(C.DESCRIPCION)='' THEN '' ELSE ' · '+RTRIM(C.DESCRIPCION) END),
+                           ISNULL(D.CANTIDAD,0), ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
+                           ISNULL(D.PESO,0), ISNULL(D.IMPORTE,0), ISNULL(D.IMPUESTO,0),
+                           ISNULL(D.IMPORTE,0)+ISNULL(D.IMPUESTO,0)
+                    FROM DINGRESOSALIDAALM D
+                    LEFT JOIN CONSUMIDOR C ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
+                    WHERE D.IDEMPRESA='001' AND D.IDINGRESOSALIDAALM=?
+                    ORDER BY D.ITEM
+                """, [idingreso])
+                detail = cursor.fetchall()
+        except Exception:
+            return HttpResponse('No fue posible consultar la guía de recepción en NISIRA.', status=503, content_type='text/plain; charset=utf-8')
+
+        try:
+            pdf = self._build_pdf(header, detail)
+        except Exception:
+            return HttpResponse('No fue posible generar el PDF de la guía de recepción.', status=500, content_type='text/plain; charset=utf-8')
+
+        document = '{}-{}'.format(self._texto(header[3]) or 'GRP', self._texto(header[4]) or self._texto(header[0])).strip('-')
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = 'inline; filename="guia-recepcion-{}.pdf"'.format(document.replace(' ', '-'))
+        response['Cache-Control'] = 'no-store, max-age=0'
+        return response
 
 #=================================================================================================================
 #MODULO PRESUPUESTOS

@@ -1,0 +1,70 @@
+{% load static %}
+{% include 'base/header.html' %}
+{% block page %}Órdenes de servicio{% endblock %}
+{% include 'base/sidebar.html' %}
+
+<script>
+  (function(){var l=document.getElementById('page-loader');if(l)l.remove();var c=document.getElementById('page-container');if(c){c.classList.add('show');c.style.opacity='1';}})();
+</script>
+
+<div id="content" class="content os-page">
+  <header class="os-heading">
+    <div class="os-icon"><i class="fa fa-file-text-o"></i></div>
+    <div><div class="os-breadcrumb">Almacén / Orden de servicios</div><h1>Órdenes de servicio</h1><p>Consulta de servicios registrados directamente en NISIRA ERP.</p></div>
+  </header>
+
+  <section class="os-panel os-filters">
+    <div class="os-field"><label>Desde</label><input type="date" id="os-desde" class="form-control"></div>
+    <div class="os-field"><label>Hasta</label><input type="date" id="os-hasta" class="form-control"></div>
+    <div class="os-field"><label>Estado</label><select id="os-estado" class="form-control"><option value="">Todos</option><option value="PE">Pendiente</option><option value="V1">Visto bueno</option><option value="AP">Aprobado</option><option value="AT">Atendido total</option><option value="TP">Atendido parcial</option><option value="AN">Anulado</option><option value="RE">Rechazado</option></select></div>
+    <div class="os-field os-grow"><label>Proveedor</label><input id="os-proveedor" class="form-control" placeholder="Buscar razón social"></div>
+    <div class="os-field os-grow"><label>Área</label><input id="os-area" class="form-control" placeholder="Todas las áreas"></div>
+    <button id="os-buscar" class="btn os-search"><i class="fa fa-search"></i> Consultar</button>
+  </section>
+  <div id="os-alert" class="alert alert-danger" hidden></div>
+
+  <section class="os-cards">
+    <article><span>Órdenes del periodo</span><strong id="os-total">—</strong><small>Documentos encontrados</small></article>
+    <article><span>Pendientes</span><strong id="os-pendientes">—</strong><small>Incluye visto bueno</small></article>
+    <article><span>Aprobadas / atendidas</span><strong id="os-aprobadas">—</strong><small>Servicios confirmados</small></article>
+    <article><span>Proveedores</span><strong id="os-proveedores">—</strong><small>Con movimiento</small></article>
+    <article class="os-money"><span>Importe acumulado</span><strong id="os-importe">—</strong><small>Separado por moneda</small></article>
+  </section>
+
+  <section class="os-panel os-table-panel">
+    <div class="os-table-title"><div><h2>Detalle de órdenes</h2><p>Selecciona una orden para consultar los servicios y centros de costo.</p></div><span id="os-count" class="os-chip">0 registros</span></div>
+    <div class="table-responsive"><table class="table os-table"><thead><tr><th>Fecha</th><th>Documento</th><th>Proveedor</th><th>Área</th><th>Periodo del servicio</th><th>Estado</th><th>Moneda</th><th class="text-right">Importe</th><th class="text-center">Ítems</th><th class="text-center">Acción</th></tr></thead><tbody id="os-body"><tr><td colspan="10" class="os-empty">Cargando información de NISIRA…</td></tr></tbody></table></div>
+  </section>
+</div>
+
+<div class="modal fade" id="os-detail-modal" tabindex="-1" role="dialog"><div class="modal-dialog modal-xl modal-dialog-centered" role="document"><div class="modal-content">
+  <div class="modal-header"><div><small class="text-muted">ORDEN DE SERVICIO</small><h4 id="os-modal-title" class="modal-title">Detalle</h4></div><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+  <div class="modal-body"><div class="table-responsive"><table class="table os-table"><thead><tr><th>Ítem</th><th>Código</th><th>Descripción del servicio</th><th>U.M.</th><th>Centro de costo</th><th class="text-right">Cantidad</th><th class="text-right">P. unitario</th><th class="text-right">Subtotal</th><th class="text-right">IGV</th><th class="text-right">Total</th></tr></thead><tbody id="os-detail-body"></tbody></table></div></div>
+</div></div></div>
+
+<style>
+#page-loader{display:none!important}#page-container{opacity:1!important}.os-page{background:#e7edf2;min-height:100vh;padding:26px 30px 50px}.os-heading{display:flex;gap:16px;align-items:center;margin-bottom:22px}.os-icon{width:58px;height:58px;border-radius:16px;background:linear-gradient(145deg,#0b7551,#0f9b6b);color:#fff;display:grid;place-items:center;font-size:25px;box-shadow:0 10px 25px #0b755133}.os-breadcrumb{font-size:12px;color:#637486;margin-bottom:3px}.os-heading h1{font-size:27px;margin:0;color:#10283c}.os-heading p,.os-table-title p{margin:4px 0 0;color:#8a9baa}.os-panel{background:#fff;border-radius:15px;box-shadow:0 1px 2px #1b31430c}.os-filters{padding:18px;display:flex;gap:14px;align-items:end;flex-wrap:wrap}.os-field{min-width:145px}.os-field.os-grow{flex:1;min-width:190px}.os-field label{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#566b7d;margin-bottom:7px}.os-field .form-control{height:42px;border:1px solid #d7e0e7;border-radius:9px}.os-search{height:42px;border-radius:9px;background:#0c7552;color:#fff;padding:0 20px}.os-cards{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:15px;margin:20px 0}.os-cards article{background:#fff;border-radius:14px;padding:18px 20px;border-top:4px solid #168362;min-height:126px}.os-cards article:nth-child(2){border-color:#e5a00d}.os-cards article:nth-child(3){border-color:#2985b1}.os-cards article:nth-child(4){border-color:#7652c4}.os-cards article.os-money{border-color:#102f4d}.os-cards span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#65798a}.os-cards strong{display:block;font-size:27px;line-height:1.25;color:#112c43;margin:10px 0 4px}.os-cards small{color:#91a0ad}.os-table-panel{overflow:hidden}.os-table-title{display:flex;justify-content:space-between;align-items:center;padding:20px 22px}.os-table-title h2{font-size:18px;margin:0;color:#17334a}.os-chip{background:#eef7f3;color:#167454;padding:6px 10px;border-radius:20px;font-size:12px}.os-table{margin:0}.os-table thead th{border:0;background:#f3f6f8;color:#566b7c;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:12px 14px;white-space:nowrap}.os-table tbody td{padding:13px 14px;border-color:#e8edf1;vertical-align:middle}.os-row{cursor:pointer}.os-row:hover{background:#f3faf7}.os-empty{text-align:center!important;padding:45px!important;color:#8a9baa}.os-status{display:inline-flex;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:700;background:#eef2f5;color:#536878}.os-status.AP,.os-status.AT,.os-status.TP{background:#e2f6ed;color:#08754d}.os-status.PE,.os-status.V1{background:#fff1d8;color:#9a6500}.os-status.AN,.os-status.RE{background:#fde7e7;color:#ad3030}.os-pdf{background:#edf3f8;color:#173d5a;border:1px solid #c9d8e3;font-weight:700;border-radius:8px}.os-pdf:hover{background:#173d5a;color:#fff}@media(max-width:1200px){.os-cards{grid-template-columns:repeat(3,1fr)}}@media(max-width:768px){.os-page{padding:18px 12px}.os-cards{grid-template-columns:1fr 1fr}.os-filters{display:grid;grid-template-columns:1fr 1fr}.os-field,.os-field.os-grow{min-width:0}.os-search{width:100%}}@media(max-width:480px){.os-cards,.os-filters{grid-template-columns:1fr}}
+</style>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id), money=new Intl.NumberFormat('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const today=new Date(), first=new Date(today.getFullYear(),0,1), iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  $('os-desde').value=iso(first);$('os-hasta').value=iso(today);
+  const detailBase="{% url 'api_almacen_orden_servicio_detalle' 'ID_SERVICIO' %}", pdfBase="{% url 'almacen_orden_servicio_pdf' 'ID_SERVICIO' %}";
+  function period(o){if(!o.inicio&&!o.fin)return '—';return `${esc(o.inicio||'—')}<small class="d-block text-muted">hasta ${esc(o.fin||'—')}</small>`;}
+  async function load(){
+    $('os-alert').hidden=true;$('os-body').innerHTML='<tr><td colspan="10" class="os-empty"><i class="fa fa-spinner fa-spin"></i> Consultando NISIRA…</td></tr>';
+    const q=new URLSearchParams({desde:$('os-desde').value,hasta:$('os-hasta').value,estado:$('os-estado').value,proveedor:$('os-proveedor').value,area:$('os-area').value});
+    try{const r=await fetch(`{% url 'api_almacen_ordenes_servicio' %}?${q}`),x=await r.json();if(!r.ok||!x.success)throw new Error(x.message||'No se pudo completar la consulta.');const s=x.summary;
+      $('os-total').textContent=s.ordenes;$('os-pendientes').textContent=s.pendientes;$('os-aprobadas').textContent=s.aprobadas;$('os-proveedores').textContent=s.proveedores;$('os-importe').innerHTML=`S/ ${money.format(s.total_soles)}<small class="d-block">US$ ${money.format(s.total_dolares)}</small>`;$('os-count').textContent=`${s.ordenes} registros recientes`;
+      $('os-body').innerHTML=x.data.length?x.data.map(o=>`<tr class="os-row" data-id="${esc(o.id)}" data-doc="${esc(o.documento)}"><td>${esc(o.fecha)}</td><td><strong>${esc(o.documento)}</strong></td><td>${esc(o.proveedor)}<small class="d-block text-muted">${esc(o.ruc)}</small></td><td>${esc(o.area)||'—'}</td><td>${period(o)}</td><td><span class="os-status ${esc(o.codigo_estado)}">${esc(o.estado)}</span></td><td>${esc(o.moneda)}</td><td class="text-right"><strong>${money.format(o.total)}</strong></td><td class="text-center">${esc(o.items)}</td><td class="text-center"><a class="btn btn-sm os-pdf" href="${esc(pdfBase.replace('ID_SERVICIO',encodeURIComponent(o.id)))}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a></td></tr>`).join(''):'<tr><td colspan="10" class="os-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
+      document.querySelectorAll('.os-row').forEach(row=>row.addEventListener('click',e=>{if(!e.target.closest('a'))showDetail(row.dataset.id,row.dataset.doc);}));
+    }catch(e){$('os-alert').textContent=e.message;$('os-alert').hidden=false;$('os-body').innerHTML='<tr><td colspan="10" class="os-empty">No fue posible cargar la información.</td></tr>';}
+  }
+  async function showDetail(id,doc){$('os-modal-title').textContent=`Detalle ${doc}`;$('os-detail-body').innerHTML='<tr><td colspan="10" class="os-empty"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>';window.jQuery('#os-detail-modal').modal('show');try{const r=await fetch(detailBase.replace('ID_SERVICIO',encodeURIComponent(id))),x=await r.json();if(!r.ok||!x.success)throw new Error(x.message||'No se pudo obtener el detalle.');$('os-detail-body').innerHTML=x.data.length?x.data.map(d=>`<tr><td>${esc(d.item)}</td><td>${esc(d.codigo)||'—'}</td><td><strong>${esc(d.descripcion)}</strong></td><td>${esc(d.unidad)}</td><td>${esc(d.centro_costo)||'—'}</td><td class="text-right">${money.format(d.cantidad)}</td><td class="text-right">${money.format(d.precio_unitario)}</td><td class="text-right">${money.format(d.subtotal)}</td><td class="text-right">${money.format(d.impuesto)}</td><td class="text-right"><strong>${money.format(d.total)}</strong></td></tr>`).join(''):'<tr><td colspan="10" class="os-empty">La orden no contiene servicios.</td></tr>';}catch(e){$('os-detail-body').innerHTML=`<tr><td colspan="10" class="os-empty">${esc(e.message)}</td></tr>`;}}
+  $('os-buscar').addEventListener('click',load);['os-proveedor','os-area'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')load();}));load();
+})();
+</script>
+{% include 'base/footer.html' %}
