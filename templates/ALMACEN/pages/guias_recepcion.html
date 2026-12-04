@@ -1,22 +1,321 @@
 {% load static %}{% include 'base/header.html' %}
 {% block page %}Guías de recepción{% endblock %}
 {% include 'base/sidebar.html' %}
-<script>(function(){var l=document.getElementById('page-loader');if(l)l.remove();var c=document.getElementById('page-container');if(c){c.classList.add('show');c.style.opacity='1';}})();</script>
+<script>(function () { var l = document.getElementById('page-loader'); if (l) l.remove(); var c = document.getElementById('page-container'); if (c) { c.classList.add('show'); c.style.opacity = '1'; } })();</script>
 <style>
-.gr-page{padding:22px;background:#edf2f5;min-height:100vh}.gr-head{display:flex;align-items:center;gap:16px;margin-bottom:18px}.gr-icon{width:58px;height:58px;border-radius:14px;background:#087a55;color:white;display:grid;place-items:center;font-size:25px}.gr-head h1{margin:0;color:#172b3a;font-size:25px}.gr-head p,.gr-muted{margin:4px 0 0;color:#8191a3}.gr-card{background:#fff;border-radius:13px;padding:18px;margin-bottom:18px;box-shadow:0 2px 10px rgba(26,54,74,.05)}.gr-filters{display:grid;grid-template-columns:repeat(5,minmax(145px,1fr)) 130px;gap:12px;align-items:end}.gr-label{font-size:11px;font-weight:700;color:#587087;letter-spacing:.08em}.gr-input{width:100%;height:39px;border:1px solid #ccd7e1;border-radius:6px;padding:0 11px}.gr-btn{height:39px;border:0;border-radius:6px;background:#008b78;color:#fff;font-weight:700}.gr-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.gr-kpi{border-top:4px solid #087a55}.gr-kpi span{font-size:11px;font-weight:700;color:#6d7f93;letter-spacing:.08em}.gr-kpi strong{display:block;font-size:23px;color:#102d43;margin-top:8px}.gr-title{display:flex;justify-content:space-between;align-items:center}.gr-chip{background:#e9f5ef;color:#087a55;border-radius:20px;padding:6px 12px;font-weight:700;font-size:12px}.gr-table{font-size:12px}.gr-table th{background:#f1f5f7;color:#263746;white-space:nowrap}.gr-table td{vertical-align:middle}.gr-empty{text-align:center;padding:28px!important;color:#8191a3}.gr-detail{background:#0c6d56;color:#fff;border:0;border-radius:5px;padding:6px 10px}@media(max-width:1100px){.gr-filters{grid-template-columns:repeat(3,1fr)}.gr-kpis{grid-template-columns:repeat(3,1fr)}}@media(max-width:650px){.gr-page{padding:12px}.gr-filters,.gr-kpis{grid-template-columns:1fr}.gr-head h1{font-size:21px}}
+    .gr-input:disabled {
+        background: #f1f5f7;
+        color: #263746;
+        cursor: not-allowed;
+    }
+
+    .gr-page {
+        padding: 22px;
+        background: #edf2f5;
+        min-height: 100vh
+    }
+
+    .gr-head {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 18px
+    }
+
+    .gr-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 14px;
+        background: #087a55;
+        color: white;
+        display: grid;
+        place-items: center;
+        font-size: 25px
+    }
+
+    .gr-head h1 {
+        margin: 0;
+        color: #172b3a;
+        font-size: 25px
+    }
+
+    .gr-head p,
+    .gr-muted {
+        margin: 4px 0 0;
+        color: #8191a3
+    }
+
+    .gr-card {
+        background: #fff;
+        border-radius: 13px;
+        padding: 18px;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 10px rgba(26, 54, 74, .05)
+    }
+
+    .gr-filters {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(135px, 1fr)) 130px;
+        gap: 12px;
+        align-items: end
+    }
+
+    .gr-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #587087;
+        letter-spacing: .08em
+    }
+
+    .gr-input {
+        width: 100%;
+        height: 39px;
+        border: 1px solid #ccd7e1;
+        border-radius: 6px;
+        padding: 0 11px
+    }
+
+    .gr-btn {
+        height: 39px;
+        border: 0;
+        border-radius: 6px;
+        background: #008b78;
+        color: #fff;
+        font-weight: 700
+    }
+
+    .gr-kpis {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px
+    }
+
+    .gr-kpi {
+        border-top: 4px solid #087a55
+    }
+
+    .gr-kpi span {
+        font-size: 11px;
+        font-weight: 700;
+        color: #6d7f93;
+        letter-spacing: .08em
+    }
+
+    .gr-kpi strong {
+        display: block;
+        font-size: 23px;
+        color: #102d43;
+        margin-top: 8px
+    }
+
+    .gr-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center
+    }
+
+    .gr-chip {
+        background: #e9f5ef;
+        color: #087a55;
+        border-radius: 20px;
+        padding: 6px 12px;
+        font-weight: 700;
+        font-size: 12px
+    }
+
+    .gr-table {
+        font-size: 12px
+    }
+
+    .gr-table th {
+        background: #f1f5f7;
+        color: #263746;
+        white-space: nowrap
+    }
+
+    .gr-table td {
+        vertical-align: middle
+    }
+
+    .gr-empty {
+        text-align: center;
+        padding: 28px !important;
+        color: #8191a3
+    }
+
+    .gr-detail {
+        background: #0c6d56;
+        color: #fff;
+        border: 0;
+        border-radius: 5px;
+        padding: 6px 10px
+    }
+
+    @media(max-width:1100px) {
+        .gr-filters {
+            grid-template-columns: repeat(3, 1fr)
+        }
+
+        .gr-kpis {
+            grid-template-columns: repeat(3, 1fr)
+        }
+    }
+
+    @media(max-width:650px) {
+        .gr-page {
+            padding: 12px
+        }
+
+        .gr-filters,
+        .gr-kpis {
+            grid-template-columns: 1fr
+        }
+
+        .gr-head h1 {
+            font-size: 21px
+        }
+    }
 </style>
 <style>
-.gr-actions{display:flex;justify-content:center;gap:5px}.gr-pdf{display:inline-block;color:#fff;background:#c94747;border:0;border-radius:5px;padding:6px 10px}.gr-pdf:hover,.gr-pdf:focus{color:#fff;background:#a93636;text-decoration:none}
+    .gr-actions {
+        display: flex;
+        justify-content: center;
+        gap: 5px
+    }
+
+    .gr-pdf {
+        display: inline-block;
+        color: #fff;
+        background: #c94747;
+        border: 0;
+        border-radius: 5px;
+        padding: 6px 10px
+    }
+
+    .gr-pdf:hover,
+    .gr-pdf:focus {
+        color: #fff;
+        background: #a93636;
+        text-decoration: none
+    }
+
+    .gr-input:disabled {
+        background: #f1f5f7;
+        color: #263746;
+        cursor: not-allowed
+    }
 </style>
 <div id="content" class="content gr-page">
-<div class="gr-head"><div class="gr-icon"><i class="fa fa-truck"></i></div><div><h1>Guías de recepción</h1><p>Ingresos de mercadería y productos registrados en NISIRA ERP.</p></div></div>
-<div class="gr-card gr-filters"><div><label class="gr-label">DESDE</label><input class="gr-input" type="date" id="gr-desde"></div><div><label class="gr-label">HASTA</label><input class="gr-input" type="date" id="gr-hasta"></div><div><label class="gr-label">PROVEEDOR / RUC</label><input class="gr-input" id="gr-proveedor" placeholder="Buscar proveedor"></div><div><label class="gr-label">ALMACÉN</label><input class="gr-input" id="gr-almacen" placeholder="Buscar almacén"></div><div><label class="gr-label">DOCUMENTO</label><input class="gr-input" id="gr-documento" placeholder="Serie o número"></div><button class="gr-btn" id="gr-buscar"><i class="fa fa-search"></i> Consultar</button></div>
-<div class="gr-kpis"><div class="gr-card gr-kpi"><span>GUÍAS RECIBIDAS</span><strong id="gr-guias">0</strong><small class="gr-muted">Documentos del periodo</small></div><div class="gr-card gr-kpi"><span>PROVEEDORES</span><strong id="gr-proveedores">0</strong><small class="gr-muted">Proveedores distintos</small></div><div class="gr-card gr-kpi"><span>PRODUCTOS / ÍTEMS</span><strong id="gr-items">0</strong><small class="gr-muted">Líneas recibidas</small></div><div class="gr-card gr-kpi"><span>PESO TOTAL</span><strong id="gr-peso">0.00 kg</strong><small class="gr-muted">Peso registrado</small></div><div class="gr-card gr-kpi"><span>IMPORTE ACUMULADO</span><strong id="gr-total">S/ 0.00</strong><small class="gr-muted">Valor referencial</small></div></div>
-<div class="gr-card"><div class="gr-title"><div><h3>Detalle de recepciones</h3><p class="gr-muted">Selecciona una guía para revisar los productos recibidos.</p></div><span class="gr-chip" id="gr-count">0 registros</span></div><div class="table-responsive"><table class="table gr-table"><thead><tr><th>Fecha</th><th>Documento</th><th>Proveedor</th><th>Almacén</th><th>Motivo</th><th>Origen / O.C.</th><th>Estado</th><th class="text-right">Peso</th><th>Ítems</th><th></th></tr></thead><tbody id="gr-body"><tr><td colspan="10" class="gr-empty">Cargando información de NISIRA…</td></tr></tbody></table></div></div></div>
-<div class="modal fade" id="gr-modal"><div class="modal-dialog modal-xl"><div class="modal-content"><div class="modal-header"><h4 class="modal-title" id="gr-modal-title">Detalle de recepción</h4><button type="button" class="close" data-dismiss="modal">&times;</button></div><div class="modal-body"><div class="table-responsive"><table class="table gr-table"><thead><tr><th>Ítem</th><th>Código</th><th>Descripción</th><th>U.M.</th><th>Lote</th><th>Centro de costo</th><th>Cantidad</th><th>Recibido</th><th>Peso</th><th>Observación</th></tr></thead><tbody id="gr-detail"></tbody></table></div></div></div></div></div>
-<script>(function(){const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=new Intl.NumberFormat('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2}),now=new Date();$('gr-desde').value=`${now.getFullYear()}-01-01`;$('gr-hasta').value=now.toISOString().slice(0,10);
-async function load(){const q=new URLSearchParams({desde:$('gr-desde').value,hasta:$('gr-hasta').value,proveedor:$('gr-proveedor').value,almacen:$('gr-almacen').value,documento:$('gr-documento').value});$('gr-body').innerHTML='<tr><td colspan="10" class="gr-empty"><i class="fa fa-spinner fa-spin"></i> Consultando NISIRA…</td></tr>';try{const r=await fetch(`{% url 'api_almacen_guias_recepcion' %}?${q}`),x=await r.json();if(!r.ok||!x.success)throw Error(x.message);const s=x.summary;$('gr-guias').textContent=s.guias;$('gr-proveedores').textContent=s.proveedores;$('gr-items').textContent=s.items;$('gr-peso').textContent=`${num.format(s.peso)} kg`;$('gr-total').textContent=`S/ ${num.format(s.total)}`;$('gr-count').textContent=`${x.data.length} registros${x.data.length===x.limit?' recientes':''}`;$('gr-body').innerHTML=x.data.length?x.data.map(g=>`<tr><td>${esc(g.fecha)}</td><td><strong>${esc(g.tipo_documento)} ${esc(g.documento)}</strong><br><small>${esc(g.documento_origen)}</small></td><td>${esc(g.proveedor)||'—'}<br><small>${esc(g.ruc)}</small></td><td>${esc(g.almacen)||'—'}</td><td>${esc(g.motivo)||'—'}</td><td>${esc(g.origen)}<br><small>${g.orden_compra?'O.C. '+esc(g.orden_compra):''}</small></td><td><span class="label label-success">${esc(g.estado)||'—'}</span></td><td class="text-right">${num.format(g.peso)} kg</td><td>${g.items}</td><td><button class="gr-detail" data-id="${esc(g.id)}" data-doc="${esc(g.documento)}"><i class="fa fa-eye"></i></button></td></tr>`).join(''):'<tr><td colspan="10" class="gr-empty">No se encontraron guías.</td></tr>'}catch(e){$('gr-body').innerHTML=`<tr><td colspan="10" class="gr-empty">${esc(e.message)}</td></tr>`}}
-async function detail(id,doc){$('gr-modal-title').textContent=`Recepción ${doc}`;$('gr-detail').innerHTML='<tr><td colspan="10" class="gr-empty"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>';jQuery('#gr-modal').modal('show');try{const u=`{% url 'api_almacen_guia_recepcion_detalle' 'ID' %}`.replace('ID',encodeURIComponent(id)),r=await fetch(u),x=await r.json();if(!r.ok||!x.success)throw Error(x.message);$('gr-detail').innerHTML=x.data.length?x.data.map(d=>`<tr><td>${esc(d.item)}</td><td>${esc(d.codigo)}</td><td><strong>${esc(d.descripcion)}</strong></td><td>${esc(d.unidad)}</td><td>${esc(d.lote)||'—'}</td><td>${esc(d.centro_costo)||'—'}</td><td>${num.format(d.cantidad)}</td><td><strong>${num.format(d.recibido)}</strong></td><td>${num.format(d.peso)}</td><td>${esc(d.observacion)||'—'}</td></tr>`).join(''):'<tr><td colspan="10" class="gr-empty">La guía no contiene productos.</td></tr>'}catch(e){$('gr-detail').innerHTML=`<tr><td colspan="10" class="gr-empty">${esc(e.message)}</td></tr>`}}
-$('gr-buscar').onclick=load;$('gr-body').onclick=e=>{const b=e.target.closest('.gr-detail');if(b)detail(b.dataset.id,b.dataset.doc)};load()})();</script>
-<script>(function(){const body=document.getElementById('gr-body'),pdfBase=`{% url 'almacen_guia_recepcion_pdf' 'ID' %}`;if(!body)return;const addPdfButtons=()=>body.querySelectorAll('.gr-detail').forEach(button=>{if(button.parentElement.querySelector('.gr-pdf'))return;const wrap=document.createElement('div');wrap.className='gr-actions';button.parentNode.insertBefore(wrap,button);wrap.appendChild(button);const link=document.createElement('a');link.className='gr-pdf';link.href=pdfBase.replace('ID',encodeURIComponent(button.dataset.id));link.target='_blank';link.rel='noopener';link.title='Ver PDF corporativo';link.innerHTML='<i class="fa fa-file-pdf-o"></i>';wrap.appendChild(link)});new MutationObserver(addPdfButtons).observe(body,{childList:true,subtree:true});addPdfButtons()})();</script>
+    <div class="gr-head">
+        <div class="gr-icon"><i class="fa fa-truck"></i></div>
+        <div>
+            <h1>Guías de recepción</h1>
+            <p>Ingresos de mercadería y productos registrados en NISIRA ERP.</p>
+        </div>
+    </div>
+    <div class="gr-card gr-filters">
+        <div><label class="gr-label">DESDE</label><input class="gr-input" type="date" id="gr-desde"></div>
+        <div><label class="gr-label">HASTA</label><input class="gr-input" type="date" id="gr-hasta"></div>
+        <div><label class="gr-label">PROVEEDOR / RUC</label><input class="gr-input" id="gr-proveedor"
+                placeholder="Buscar proveedor"></div>
+        <div><label class="gr-label">ALMACÉN</label><input class="gr-input" id="gr-almacen"
+                placeholder="Buscar almacén"></div>
+        <div><label class="gr-label">DOCUMENTO</label><input class="gr-input" id="gr-documento"
+                placeholder="Serie o número"></div>
+        <div>
+            <label class="gr-label">MOTIVO</label>
+            <select class="gr-input" id="gr-motivo" disabled>
+                <!-- <option value="">Todos los motivos</option> -->
+                {% for m in motivos %}
+                {% if m.id == 'I01' %}
+                <option value="{{ m.id }}" selected>{{ m.descripcion }}</option>
+                {% endif %}
+                {% endfor %}
+            </select>
+        </div><button class="gr-btn" id="gr-buscar"><i class="fa fa-search"></i> Consultar</button>
+    </div>
+    <div class="gr-kpis">
+        <div class="gr-card gr-kpi"><span>GUÍAS RECIBIDAS</span><strong id="gr-guias">0</strong><small
+                class="gr-muted">Documentos del periodo</small></div>
+        <div class="gr-card gr-kpi"><span>PROVEEDORES</span><strong id="gr-proveedores">0</strong><small
+                class="gr-muted">Proveedores distintos</small></div>
+        <div class="gr-card gr-kpi"><span>PRODUCTOS / ÍTEMS</span><strong id="gr-items">0</strong><small
+                class="gr-muted">Líneas recibidas</small></div>
+        <div class="gr-card gr-kpi"><span>PESO TOTAL</span><strong id="gr-peso">0.00 kg</strong><small
+                class="gr-muted">Peso registrado</small></div>
+        <div class="gr-card gr-kpi"><span>IMPORTE ACUMULADO</span><strong id="gr-total">S/ 0.00</strong><small
+                class="gr-muted">Valor referencial</small></div>
+    </div>
+    <div class="gr-card">
+        <div class="gr-title">
+            <div>
+                <h3>Detalle de recepciones</h3>
+                <p class="gr-muted">Selecciona una guía para revisar los productos recibidos.</p>
+            </div><span class="gr-chip" id="gr-count">0 registros</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table gr-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Documento</th>
+                        <th>Proveedor</th>
+                        <th>Almacén</th>
+                        <th>Motivo</th>
+                        <th>Origen / O.C.</th>
+                        <th>Estado</th>
+                        <th class="text-right">Peso</th>
+                        <th>Ítems</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="gr-body">
+                    <tr>
+                        <td colspan="10" class="gr-empty">Cargando información de NISIRA…</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="gr-modal">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="gr-modal-title">Detalle de recepción</h4><button type="button" class="close"
+                    data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table gr-table">
+                        <thead>
+                            <tr>
+                                <th>Ítem</th>
+                                <th>Código</th>
+                                <th>Descripción</th>
+                                <th>U.M.</th>
+                                <th>Lote</th>
+                                <th>Centro de costo</th>
+                                <th>Cantidad</th>
+                                <th>Recibido</th>
+                                <th>Peso</th>
+                                <th>Observación</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gr-detail"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>(function () {
+        const $ = id => document.getElementById(id), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), num = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), now = new Date(); $('gr-desde').value = `${now.getFullYear()}-01-01`; $('gr-hasta').value = now.toISOString().slice(0, 10);
+        async function load() {
+            const q = new URLSearchParams({ desde: $('gr-desde').value, hasta: $('gr-hasta').value, proveedor: $('gr-proveedor').value, almacen: $('gr-almacen').value, documento: $('gr-documento').value, motivo: $('gr-motivo').value }); $('gr-body').innerHTML = '<tr><td colspan="10" class="gr-empty"><i class="fa fa-spinner fa-spin"></i> Consultando NISIRA…</td></tr>'; try { const r = await fetch(`{% url 'api_almacen_guias_recepcion' %}?${q}`), x = await r.json(); if (!r.ok || !x.success) throw Error(x.message); const s = x.summary; $('gr-guias').textContent = s.guias; $('gr-proveedores').textContent = s.proveedores; $('gr-items').textContent = s.items; $('gr-peso').textContent = `${num.format(s.peso)} kg`; $('gr-total').textContent = `S/ ${num.format(s.total)}`; $('gr-count').textContent = `${x.data.length} registros${x.data.length === x.limit ? ' recientes' : ''}`; $('gr-body').innerHTML = x.data.length ? x.data.map(g => `<tr><td>${esc(g.fecha)}</td><td><strong>${esc(g.tipo_documento)} ${esc(g.documento)}</strong><br><small>${esc(g.documento_origen)}</small></td><td>${esc(g.proveedor) || '—'}<br><small>${esc(g.ruc)}</small></td><td>${esc(g.almacen) || '—'}</td><td>${esc(g.motivo) || '—'}</td><td>${esc(g.origen)}<br><small>${g.orden_compra ? 'O.C. ' + esc(g.orden_compra) : ''}</small></td><td><span class="label label-success">${esc(g.estado) || '—'}</span></td><td class="text-right">${num.format(g.peso)} kg</td><td>${g.items}</td><td><button class="gr-detail" data-id="${esc(g.id)}" data-doc="${esc(g.documento)}"><i class="fa fa-eye"></i></button></td></tr>`).join('') : '<tr><td colspan="10" class="gr-empty">No se encontraron guías.</td></tr>' } catch (e) { $('gr-body').innerHTML = `<tr><td colspan="10" class="gr-empty">${esc(e.message)}</td></tr>` }
+        }
+        async function detail(id, doc) { $('gr-modal-title').textContent = `Recepción ${doc}`; $('gr-detail').innerHTML = '<tr><td colspan="10" class="gr-empty"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>'; jQuery('#gr-modal').modal('show'); try { const u = `{% url 'api_almacen_guia_recepcion_detalle' 'ID' %}`.replace('ID', encodeURIComponent(id)), r = await fetch(u), x = await r.json(); if (!r.ok || !x.success) throw Error(x.message); $('gr-detail').innerHTML = x.data.length ? x.data.map(d => `<tr><td>${esc(d.item)}</td><td>${esc(d.codigo)}</td><td><strong>${esc(d.descripcion)}</strong></td><td>${esc(d.unidad)}</td><td>${esc(d.lote) || '—'}</td><td>${esc(d.centro_costo) || '—'}</td><td>${num.format(d.cantidad)}</td><td><strong>${num.format(d.recibido)}</strong></td><td>${num.format(d.peso)}</td><td>${esc(d.observacion) || '—'}</td></tr>`).join('') : '<tr><td colspan="10" class="gr-empty">La guía no contiene productos.</td></tr>' } catch (e) { $('gr-detail').innerHTML = `<tr><td colspan="10" class="gr-empty">${esc(e.message)}</td></tr>` } }
+        $('gr-buscar').onclick = load; $('gr-body').onclick = e => { const b = e.target.closest('.gr-detail'); if (b) detail(b.dataset.id, b.dataset.doc) }; load()
+    })();</script>
+<script>(function () { const body = document.getElementById('gr-body'), pdfBase = `{% url 'almacen_guia_recepcion_pdf' 'ID' %}`; if (!body) return; const addPdfButtons = () => body.querySelectorAll('.gr-detail').forEach(button => { if (button.parentElement.querySelector('.gr-pdf')) return; const wrap = document.createElement('div'); wrap.className = 'gr-actions'; button.parentNode.insertBefore(wrap, button); wrap.appendChild(button); const link = document.createElement('a'); link.className = 'gr-pdf'; link.href = pdfBase.replace('ID', encodeURIComponent(button.dataset.id)); link.target = '_blank'; link.rel = 'noopener'; link.title = 'Ver PDF corporativo'; link.innerHTML = '<i class="fas fa-file-pdf"></i>'; wrap.appendChild(link) }); new MutationObserver(addPdfButtons).observe(body, { childList: true, subtree: true }); addPdfButtons() })();</script>
 {% include 'base/footer.html' %}

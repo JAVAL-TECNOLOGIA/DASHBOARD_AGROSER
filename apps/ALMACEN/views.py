@@ -25,16 +25,7 @@ from io import BytesIO
 from pathlib import Path
 from html import escape
 
-
-
-
-
-
-
-
-
 # Create your views here.
-
 
 class OrdenCompraPermissionMixin(LoginRequiredMixin, PermissionRequiredMixin):
     """Restringe las órdenes de compra al permiso específico de Almacén."""
@@ -896,7 +887,8 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
                 source.save(prepared, format='PNG', optimize=True)
                 prepared.seek(0)
                 # Tamaño equivalente a un sello físico legible en impresión A4.
-                max_width, max_height = 54*mm, 19*mm
+                # max_width, max_height = 54*mm, 19*mm
+                max_width, max_height = 66*mm, 26*mm
                 ratio = min(max_width / source.width, max_height / source.height)
                 return Image(prepared, width=source.width*ratio, height=source.height*ratio)
             except Exception:
@@ -917,17 +909,21 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
         responsible_signature = corporate_signature(responsible_name)
         approver_signature = corporate_signature(approver_name)
         signature_title = ParagraphStyle('signature-title', parent=center, fontName='Helvetica-Bold', fontSize=7, leading=8.5, textColor=navy)
-        signature_name = ParagraphStyle('signature-name', parent=center, fontSize=6.4, leading=7.7, textColor=slate)
+        # signature_name = ParagraphStyle('signature-name', parent=center, fontSize=6.4, leading=7.7, textColor=slate)
+        signature_name = ParagraphStyle('signature-name', parent=center, fontName='Helvetica-Bold', fontSize=9, leading=10, textColor=navy)
         signatures = Table([
             [signature_image(header[30], responsible_signature), '', signature_image(header[28], approver_signature)],
             ['', '', ''],
-            [Paragraph(clean(responsible_name), signature_title), '', Paragraph(clean(approver_name), signature_title)],
-            [Paragraph('Elaborado / Responsable', signature_name), '', Paragraph('Aprobado por', signature_name)],
-        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[20*mm, 1*mm, 8*mm, 7*mm])
+            [Paragraph('Elaborado por', signature_name), '', Paragraph('Aprobado por', signature_name)],
+        ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[28*mm, 1*mm, 7*mm])
         signatures.setStyle(TableStyle([
-            ('ALIGN',(0,0),(-1,-1),'CENTER'), ('VALIGN',(0,0),(-1,-1),'BOTTOM'),
-            ('LINEABOVE',(0,2),(0,2),.6,slate), ('LINEABOVE',(2,2),(2,2),.6,slate),
-            ('LEFTPADDING',(0,0),(-1,-1),8), ('RIGHTPADDING',(0,0),(-1,-1),8),
+            ('ALIGN',(0,0),(-1,-1),'CENTER'), 
+            ('VALIGN', (0, 0), (-1, 0), 'BOTTOM'),
+            ('VALIGN', (0, 2), (-1, 2), 'MIDDLE'),
+            ('LINEABOVE',(0,2),(0,2),.6,slate), 
+            ('LINEABOVE',(2,2),(2,2),.6,slate),
+            ('LEFTPADDING',(0,0),(-1,-1),8), 
+            ('RIGHTPADDING',(0,0),(-1,-1),8),
         ]))
 
         story = [
@@ -1205,6 +1201,22 @@ class GuiaRecepcionView(OrdenCompraPermissionMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         context['disable_page_loader'] = True
         context['disable_external_assets'] = True
+        motivos = []
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT DISTINCT RTRIM(I.IDMOTIVO), RTRIM(MO.DESCRIPCION)
+                    FROM INGRESOSALIDAALM I WITH (NOLOCK)
+                    INNER JOIN MOTIVOS MO WITH (NOLOCK) ON MO.IDMOTIVO = I.IDMOTIVO
+                    WHERE I.IDEMPRESA = '001'
+                      AND I.IDOPERACION = 'IALM'
+                      AND RTRIM(ISNULL(MO.DESCRIPCION, '')) <> ''
+                    ORDER BY RTRIM(MO.DESCRIPCION)
+                """)
+                motivos = [{'id': r[0], 'descripcion': r[1]} for r in cursor.fetchall()]
+        except Exception:
+            motivos = []
+        context['motivos'] = motivos
         return context
 
 
@@ -1224,6 +1236,12 @@ class GuiaRecepcionDataView(OrdenCompraPermissionMixin, View):
             ('almacen', 'AL.DESCRIPCION LIKE ?'),
             ('documento', "CONCAT(RTRIM(ISNULL(I.SERIE,'')),'-',RTRIM(ISNULL(I.NUMERO,''))) LIKE ?"),
         ):
+            # motivo = request.GET.get('motivo', '').strip()
+            motivo = 'I01'
+            if motivo:
+                filtros.append('I.IDMOTIVO = ?')
+                params.append(motivo)
+            
             valor = request.GET.get(campo, '').strip()
             if valor:
                 filtros.append(sql)
@@ -1293,50 +1311,104 @@ class GuiaRecepcionDetalleView(OrdenCompraPermissionMixin, View):
 
 
 class GuiaRecepcionPdfView(OrdenCompraPdfView):
-    """PDF corporativo A4 de la guía de recepción registrada en NISIRA."""
+    """PDF corporativo A4 del ingreso a almacén registrado en NISIRA."""
 
-    PDF_TITLE = 'GUÍA DE RECEPCIÓN'
-    PDF_METADATA_TITLE = 'Guía de recepción'
+    PDF_TITLE = 'INGRESO A ALMACÉN'
+    PDF_METADATA_TITLE = 'Ingreso a almacén'
     DETAIL_SECTION = 'DETALLE DE PRODUCTOS RECIBIDOS'
     DETAIL_EMPTY = 'La guía no contiene productos recibidos.'
-    ORDER_LABEL_LOWER = 'guía de recepción'
-    ORDER_ABBR = 'G.R.'
     IS_RECEPTION = True
 
     def get(self, request, idingreso, *args, **kwargs):
         try:
             with connection_donluis.cursor() as cursor:
                 cursor.execute("""
-                    SELECT RTRIM(I.IDINGRESOSALIDAALM), I.FECHA,
-                           ISNULL(I.FECHATRASLADO,I.FECHA), RTRIM(ISNULL(I.SERIE,'')),
-                           RTRIM(ISNULL(I.NUMERO,'')), RTRIM(ISNULL(I.IDESTADO,'')),
-                           RTRIM(ISNULL(E.DESCRIPCION,'')), RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
-                           RTRIM(ISNULL(CP.RUC,'')), RTRIM(ISNULL(CP.DIRECCION,'')),
-                           RTRIM(ISNULL(NULLIF(I.DIRECLLEGADA,''),ISNULL(I.OTRADIRECCION,''))),
-                           RTRIM(ISNULL(S.DESCRIPCION,'')), RTRIM(ISNULL(AL.DESCRIPCION,'')),
-                           RTRIM(ISNULL(M.DESCRIPCION,'')), ISNULL(I.TCAMBIO,0),
-                           RTRIM(ISNULL(FP.DESCRIPCION,'')), RTRIM(ISNULL(R.NOMBRE,'')),
-                           RTRIM(ISNULL(A.DESCRIPCION,'')), RTRIM(ISNULL(I.GLOSA,'')),
-                           ISNULL(I.VVENTA,0), ISNULL(I.DESCUENTO,0), ISNULL(I.VVENTA,0),
-                           ISNULL(I.IMPUESTO,0), ISNULL(I.TOTAL,0),
-                           RTRIM(ISNULL(I.IDSUCURSAL,'')), RTRIM(ISNULL(I.IDALMACEN,'')),
-                           RTRIM(ISNULL(I.IDUSUARIO1,'')), RTRIM(ISNULL(U.USR_NOMBRES,'')), U.FIRMA,
-                           RTRIM(ISNULL(R.NOMBRE,'')), UR.FIRMA,
-                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')), RTRIM(ISNULL(EMP.RUC,'')),
+                    SELECT RTRIM(I.IDINGRESOSALIDAALM),
+                           I.FECHA,
+                           RTRIM(ISNULL(I.IDDOCUMENTO,'')),
+                           RTRIM(ISNULL(I.SERIE,'')),
+                           RTRIM(ISNULL(I.NUMERO,'')),
+                           RTRIM(ISNULL(I.IDESTADO,'')),
+                           RTRIM(ISNULL(E.DESCRIPCION,'')),
+                           RTRIM(ISNULL(I.IDSUCURSAL,'')),
+                           RTRIM(ISNULL(S.DESCRIPCION,'')),
+                           RTRIM(ISNULL(I.IDALMACEN,'')),
+                           RTRIM(ISNULL(AL.DESCRIPCION,'')),
+                           RTRIM(ISNULL(I.IDCLIEPROV,'')),
+                           RTRIM(ISNULL(CP.RUC,'')),
+                           RTRIM(ISNULL(CP.RAZON_SOCIAL,'')),
+                           RTRIM(ISNULL(I.OCCLIENTE,'')),
+                           RTRIM(ISNULL(MO.DESCRIPCION,'')),
+                           RTRIM(ISNULL(I.IDDOCORIGEN,'')),
+                           RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),
+                           RTRIM(ISNULL(I.NUMDOCORIGEN,'')),
+                           RTRIM(ISNULL(I.IDDOCORIGEN2,'')),
+                           RTRIM(ISNULL(I.SERIEDOCORIGEN2,'')),
+                           RTRIM(ISNULL(I.NUMDOCORIGEN2,'')),
+                           RTRIM(ISNULL(I.IDDOCORIGEN3,'')),
+                           RTRIM(ISNULL(I.SERIEDOCORIGEN3,'')),
+                           RTRIM(ISNULL(I.NUMDOCORIGEN3,'')),
+                           RTRIM(ISNULL(I.GLOSA,'')),
+                           RTRIM(ISNULL(EMP.RAZON_SOCIAL,'')),
+                           RTRIM(ISNULL(EMP.RUC,'')),
                            RTRIM(ISNULL(EMP.DIRECCION,'')),
-                           CONCAT(RTRIM(ISNULL(I.IDDOCORIGEN,'')),' ',RTRIM(ISNULL(I.SERIEDOCORIGEN,'')),'-',RTRIM(ISNULL(I.NUMDOCORIGEN,'')))
+                           RTRIM(ISNULL(UR.USR_NOMBRES,'')),
+                           RTRIM(ISNULL(R.NOMBRE,'')),
+                           UR.FIRMA,
+                           RTRIM(ISNULL(U1.USR_NOMBRES,'')),
+                           RTRIM(ISNULL(I.IDUSUARIO1,'')),
+                           U1.FIRMA,
+                           RTRIM(ISNULL(DOCREF.DOC_ORIGEN,'')),
+                           RTRIM(ISNULL(DOCREF.APROBADOR_NOMBRE,'')),
+                           DOCREF.APROBADOR_FIRMA,
+                           RTRIM(ISNULL(PROD.RAZON_SOCIAL,'')),
+                           I.FECHADOCORIGEN3,
+                           ISNULL(I.pesodocorigen3,0),
+                           RTRIM(ISNULL(NULLIF(RTRIM(ISNULL(I.PLACA,'')),''), ISNULL(I.IDVEHICULO,''))),
+                           RTRIM(ISNULL(I.HORA,'')),
+                        RTRIM(ISNULL(NULLIF(RTRIM(ISNULL(I.IDREFERENCIA_EXTERNO,'')),''), ISNULL(I.IDREFERENCIA1,''))),
+                           RTRIM(ISNULL(I.IDMOTIVO,''))
+
                     FROM INGRESOSALIDAALM I
                     LEFT JOIN CLIEPROV CP ON CP.IDEMPRESA=I.IDEMPRESA AND CP.IDCLIEPROV=I.IDCLIEPROV
+                    LEFT JOIN CLIEPROV PROD ON PROD.IDEMPRESA=I.IDEMPRESA AND PROD.IDCLIEPROV=I.IDCLIEPROVDEST
                     LEFT JOIN ESTADOS E ON E.IDESTADO=I.IDESTADO
                     LEFT JOIN SUCURSALES S ON S.IDEMPRESA=I.IDEMPRESA AND S.IDSUCURSAL=I.IDSUCURSAL
                     LEFT JOIN ALMACENES AL ON AL.IDEMPRESA=I.IDEMPRESA AND AL.IDSUCURSAL=I.IDSUCURSAL AND AL.IDALMACEN=I.IDALMACEN
-                    LEFT JOIN MONEDAS M ON M.IDMONEDA=I.IDMONEDA
-                    LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=I.IDFPAGO
+                    LEFT JOIN MOTIVOS MO ON MO.IDMOTIVO=I.IDMOTIVO
                     LEFT JOIN RESPONSABLE R ON R.IDRESPONSABLE=I.IDRESPONSABLE
-                    LEFT JOIN USUARIO U ON U.IDUSUARIO=I.IDUSUARIO1
                     LEFT JOIN USUARIO UR ON UR.IDUSUARIO=R.IDUSUARIO
-                    LEFT JOIN AREAS A ON A.IDAREA=I.IDAREA
+                    LEFT JOIN USUARIO U1 ON U1.IDUSUARIO=I.IDUSUARIO1
                     LEFT JOIN EMPRESAS EMP ON EMP.IDEMPRESA=I.IDEMPRESA
+                    OUTER APPLY (
+                        SELECT TOP 1
+                               CASE
+                                   WHEN RTRIM(ISNULL(DR.TABLAREF,''))='ORDENCOMPRA' AND OC.IDCOMPRA IS NOT NULL
+                                       THEN CONCAT(RTRIM(ISNULL(OC.IDDOCUMENTO,'')), ' ', RTRIM(ISNULL(OC.SERIE,'')), '-', RTRIM(ISNULL(OC.NUMERO,'')))
+                                   WHEN RTRIM(ISNULL(DR.TABLAREF,''))='INGRESOSALIDAALM' AND ALMREF.IDINGRESOSALIDAALM IS NOT NULL
+                                       THEN CONCAT(RTRIM(ISNULL(ALMREF.IDDOCUMENTO,'')), ' ', RTRIM(ISNULL(ALMREF.SERIE,'')), '-', RTRIM(ISNULL(ALMREF.NUMERO,'')))
+                                   WHEN RTRIM(ISNULL(DR.TABLAREF,''))='INGRESOSALIDAPROCESO' AND PROCREF.IDINGRESOSALIDAPROCESO IS NOT NULL
+                                       THEN CONCAT(RTRIM(ISNULL(PROCREF.IDDOCUMENTO,'')), ' ', RTRIM(ISNULL(PROCREF.SERIE,'')), '-', RTRIM(ISNULL(PROCREF.NUMERO,'')))
+                                   ELSE ''
+                               END AS DOC_ORIGEN,
+                               RTRIM(ISNULL(UA.USR_NOMBRES,'')) AS APROBADOR_NOMBRE,
+                               UA.FIRMA AS APROBADOR_FIRMA
+                        FROM DINGRESOSALIDAALM DR
+                        LEFT JOIN ORDENCOMPRA OC
+                          ON RTRIM(ISNULL(DR.TABLAREF,''))='ORDENCOMPRA'
+                         AND OC.IDEMPRESA=DR.IDEMPRESA AND OC.IDCOMPRA=DR.IDREFERENCIA
+                        LEFT JOIN USUARIO UA ON UA.IDUSUARIO=OC.NRSIDUSUARIO_AP
+                        LEFT JOIN INGRESOSALIDAALM ALMREF
+                          ON RTRIM(ISNULL(DR.TABLAREF,''))='INGRESOSALIDAALM'
+                         AND ALMREF.IDEMPRESA=DR.IDEMPRESA AND ALMREF.IDINGRESOSALIDAALM=DR.IDREFERENCIA
+                        LEFT JOIN INGRESOSALIDAPROCESO PROCREF
+                          ON RTRIM(ISNULL(DR.TABLAREF,''))='INGRESOSALIDAPROCESO'
+                         AND PROCREF.IDEMPRESA=DR.IDEMPRESA AND PROCREF.IDINGRESOSALIDAPROCESO=DR.IDREFERENCIA
+                        WHERE DR.IDEMPRESA=I.IDEMPRESA
+                          AND DR.IDINGRESOSALIDAALM=I.IDINGRESOSALIDAALM
+                          AND RTRIM(ISNULL(DR.IDREFERENCIA,''))<>''
+                        ORDER BY DR.ITEM
+                    ) DOCREF
                     WHERE I.IDEMPRESA='001' AND I.IDOPERACION='IALM' AND I.IDINGRESOSALIDAALM=?
                 """, [idingreso])
                 header = cursor.fetchone()
@@ -1344,14 +1416,20 @@ class GuiaRecepcionPdfView(OrdenCompraPdfView):
                     return HttpResponse('Guía de recepción no encontrada.', status=404, content_type='text/plain; charset=utf-8')
 
                 cursor.execute("""
-                    SELECT RTRIM(ISNULL(D.ITEM,'')), RTRIM(ISNULL(D.IDPRODUCTO,'')),
-                           RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
+                    SELECT RTRIM(ISNULL(D.ITEM,'')),
+                           RTRIM(ISNULL(D.IDPRODUCTO,'')),
+                           RTRIM(ISNULL(D.DESCRIPCION,'')),
+                           RTRIM(ISNULL(D.IDMEDIDA,'')),
                            RTRIM(ISNULL(D.IDLOTEP,'')),
-                           CONCAT(RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
-                             CASE WHEN C.DESCRIPCION IS NULL OR RTRIM(C.DESCRIPCION)='' THEN '' ELSE ' · '+RTRIM(C.DESCRIPCION) END),
-                           ISNULL(D.CANTIDAD,0), ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
-                           ISNULL(D.PESO,0), ISNULL(D.IMPORTE,0), ISNULL(D.IMPUESTO,0),
-                           ISNULL(D.IMPORTE,0)+ISNULL(D.IMPUESTO,0)
+                           RTRIM(ISNULL(D.IDCONSUMIDOR,'')),
+                           RTRIM(ISNULL(C.DESCRIPCION,'')),
+                           ISNULL(D.CANTIDAD,0),
+                           ISNULL(NULLIF(D.Cant_Recibida,0),D.CANTIDAD),
+                           ISNULL(D.PESO,0),
+                           RTRIM(ISNULL(D.HORA,'')),
+                           ISNULL(D.CANTEMPAQUE,0),
+                           ISNULL(D.TARA,0),
+                           ISNULL(D.TARA2,0)
                     FROM DINGRESOSALIDAALM D
                     LEFT JOIN CONSUMIDOR C ON C.IDEMPRESA=D.IDEMPRESA AND C.IDCONSUMIDOR=D.IDCONSUMIDOR
                     WHERE D.IDEMPRESA='001' AND D.IDINGRESOSALIDAALM=?
@@ -1371,6 +1449,656 @@ class GuiaRecepcionPdfView(OrdenCompraPdfView):
         response['Content-Disposition'] = 'inline; filename="guia-recepcion-{}.pdf"'.format(document.replace(' ', '-'))
         response['Cache-Control'] = 'no-store, max-age=0'
         return response
+
+    @staticmethod
+    def _make_numbered_canvas(line_color, slate_color):
+        from reportlab.lib.units import mm
+        from reportlab.pdfgen import canvas as pdfcanvas
+
+        class NumberedCanvas(pdfcanvas.Canvas):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self._saved_page_states = []
+
+            def showPage(self):
+                self._saved_page_states.append(dict(self.__dict__))
+                self._startPage()
+
+            def save(self):
+                total_pages = len(self._saved_page_states)
+                for state in self._saved_page_states:
+                    self.__dict__.update(state)
+                    self._draw_footer(total_pages)
+                    super().showPage()
+                super().save()
+
+            def _draw_footer(self, total_pages):
+                self.saveState()
+                self.setStrokeColor(line_color)
+                self.line(13*mm, 10*mm, 197*mm, 10*mm)
+                self.setFont('Helvetica', 6.5)
+                self.setFillColor(slate_color)
+                self.drawString(13*mm, 6.3*mm, 'Fuente: NISIRA ERP · Documento de consulta')
+                self.drawRightString(197*mm, 6.3*mm, 'Página {} de {}'.format(self._pageNumber, total_pages))
+                self.restoreState()
+
+        return NumberedCanvas
+
+    def _format_doc_ref(self, doc_id, serie, numero):
+        parts = [p for p in (self._texto(doc_id), self._texto(serie), self._texto(numero)) if p]
+        return ' '.join(parts)
+
+    def _corporate_signature(self, name):
+        signature_dir = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'signatures'
+        normalized = self._texto(name).upper()
+        if 'PALACIOS' in normalized and 'GLADYS' in normalized:
+            return signature_dir / 'gladys-palacios.png'
+        if 'PAREDES' in normalized and 'SILDIA' in normalized:
+            return signature_dir / 'sildia-paredes.png'
+        if 'MEJIAS' in normalized and 'GABRIEL' in normalized:
+            candidate = signature_dir / 'gabriel-mejias.png'
+            if candidate.exists():
+                return candidate
+        return None
+
+    @staticmethod
+    def _build_signature_image(blob=None, image_path=None, max_width_mm=66, max_height_mm=26):
+        from reportlab.lib.units import mm
+        from reportlab.platypus import Image, Spacer
+
+        if not blob and not image_path:
+            return Spacer(1, 14*mm)
+        try:
+            from PIL import Image as PillowImage, ImageChops
+
+            if image_path:
+                source = PillowImage.open(str(image_path)).convert('RGBA')
+                white = PillowImage.new('RGBA', source.size, (255, 255, 255, 255))
+                white.alpha_composite(source)
+                source = white.convert('RGB')
+            else:
+                raw = bytes(blob)
+                bitmap_start = raw.find(b'BM')
+                if bitmap_start >= 0:
+                    raw = raw[bitmap_start:]
+                source = PillowImage.open(BytesIO(raw)).convert('RGB')
+            background = PillowImage.new('RGB', source.size, source.getpixel((0, 0)))
+            content_box = ImageChops.difference(source, background).getbbox()
+            if content_box:
+                margin = max(4, int(min(source.size) * .015))
+                left = max(0, content_box[0] - margin)
+                top = max(0, content_box[1] - margin)
+                right_edge = min(source.width, content_box[2] + margin)
+                bottom_edge = min(source.height, content_box[3] + margin)
+                source = source.crop((left, top, right_edge, bottom_edge))
+            prepared = BytesIO()
+            source.save(prepared, format='PNG', optimize=True)
+            prepared.seek(0)
+            max_width, max_height = max_width_mm*mm, max_height_mm*mm
+            ratio = min(max_width / source.width, max_height / source.height)
+            return Image(prepared, width=source.width*ratio, height=source.height*ratio)
+        except Exception:
+            return Spacer(1, 14*mm)
+
+    def _build_pdf(self, header, detail):
+        doc_type = self._texto(header[2]).upper()
+        if doc_type == 'GRP':
+            return self._build_recepcion_planta_pdf(header, detail)
+        return self._build_ingreso_almacen_pdf(header, detail)
+
+    def _build_ingreso_almacen_pdf(self, header, detail):
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether
+
+        navy = colors.HexColor('#12334B')
+        green = colors.HexColor('#087B58')
+        pale_green = colors.HexColor('#EAF5F1')
+        slate = colors.HexColor('#5D7080')
+        line = colors.HexColor('#DDE5EA')
+        paper = colors.HexColor('#F5F8FA')
+        amber = colors.HexColor('#F2A900')
+
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(
+            buffer, pagesize=A4, rightMargin=13*mm, leftMargin=13*mm,
+            topMargin=12*mm, bottomMargin=15*mm, title=self.PDF_METADATA_TITLE,
+            author='AGROSERVICE SAC',
+        )
+        styles = getSampleStyleSheet()
+        normal = ParagraphStyle('gr-normal', parent=styles['BodyText'], fontName='Helvetica', fontSize=7.4, leading=9.3, textColor=navy)
+        small = ParagraphStyle('gr-small', parent=normal, fontSize=6.5, leading=8, textColor=slate)
+        label = ParagraphStyle('gr-label', parent=small, fontName='Helvetica-Bold', fontSize=6.2, leading=7.5, textColor=slate, spaceAfter=2)
+        value = ParagraphStyle('gr-value', parent=normal, fontName='Helvetica-Bold', fontSize=8, leading=10)
+        right = ParagraphStyle('gr-right', parent=normal, alignment=TA_RIGHT)
+        right_bold = ParagraphStyle('gr-right-bold', parent=right, fontName='Helvetica-Bold')
+        center = ParagraphStyle('gr-center', parent=normal, alignment=TA_CENTER)
+        title = ParagraphStyle('gr-title', parent=styles['Title'], fontName='Helvetica-Bold', fontSize=17, leading=20, textColor=navy, alignment=TA_RIGHT)
+        subtitle = ParagraphStyle('gr-subtitle', parent=normal, fontSize=8, textColor=slate, alignment=TA_RIGHT)
+        section = ParagraphStyle('gr-section', parent=normal, fontName='Helvetica-Bold', fontSize=7.2, leading=9, textColor=green, spaceBefore=1, spaceAfter=4)
+
+        clean = lambda val: escape(self._texto(val))
+        qty3 = lambda val: '{:,.3f}'.format(Decimal(str(val or 0)))
+        fecha_hora = lambda val: val.strftime('%d/%m/%Y %H:%M:%S') if val else ''
+
+        doc_type = self._texto(header[2])
+        doc_number = '{}-{}'.format(self._texto(header[3]), self._texto(header[4])).strip('-')
+        document = '{} {}'.format(doc_type, doc_number).strip()
+        state_code = self._texto(header[5])
+        state = self.ESTADOS.get(state_code, self._texto(header[6]) or state_code)
+        company_name = self._texto(header[26]) or 'AGROSERVICE ICA SUR S.A.C.'
+        company_address = self._texto(header[28])
+
+        sucursal_text = ' · '.join(p for p in (self._texto(header[7]), self._texto(header[8])) if p)
+        almacen_text = ' · '.join(p for p in (self._texto(header[9]), self._texto(header[10])) if p)
+        proveedor_ruc = self._texto(header[12]) or self._texto(header[11])
+        proveedor_name = self._texto(header[13])
+        ord_cliente = self._texto(header[14])
+        motivo_text = self._texto(header[15])
+        doc_origen = self._texto(header[35]).strip(' -') or self._format_doc_ref(header[16], header[17], header[18])
+        doc_proveedor = self._format_doc_ref(header[19], header[20], header[21])
+        grem_proveedor = self._format_doc_ref(header[22], header[23], header[24])
+        glosa_text = self._texto(header[25])
+
+        emitido_name = self._texto(header[29]) or self._texto(header[30])
+        aprobado_name = self._texto(header[32]) or self._texto(header[33]) or self._texto(header[36])
+        emitido_blob = header[31]
+        aprobado_blob = header[34] or header[37]
+
+        logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice-corporativo.png'
+        if not logo_path.exists():
+            logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice.png'
+        logo = Image(str(logo_path), width=47*mm, height=15*mm, kind='proportional') if logo_path.exists() else Paragraph('<b>{}</b>'.format(escape(company_name)), value)
+
+        company_html = escape(company_name)
+        if company_address:
+            company_html += '<br/><font color="#5D7080">{}</font>'.format(escape(company_address))
+
+        heading = Table([
+            [logo, Paragraph(self.PDF_TITLE, title)],
+            [Paragraph(company_html, normal),
+             Paragraph('<b>{}</b><br/><font size="8">Emisión: {}</font>'.format(clean(document), fecha_hora(header[1])), subtitle)],
+        ], colWidths=[78*mm, 106*mm])
+        heading.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            ('LINEBELOW', (0, -1), (-1, -1), 1.5, green),
+            ('BOTTOMPADDING', (0, -1), (-1, -1), 7),
+        ]))
+
+        state_color = green if state_code in ('AP', 'AT', 'TP') else amber if state_code in ('PE', 'V1') else colors.HexColor('#C64545')
+        status = Table([
+            [Paragraph('DOCUMENTO', label), Paragraph('FECHA DE EMISIÓN', label), Paragraph('RESPONSABLE', label), Paragraph('ESTADO', label)],
+            [Paragraph(clean(document), value), Paragraph(fecha_hora(header[1]), value), Paragraph(clean(emitido_name), value), Paragraph('<b>{}</b>'.format(clean(state)), center)],
+        ], colWidths=[45*mm, 43*mm, 51*mm, 45*mm], rowHeights=[7*mm, 10*mm])
+        status.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('BACKGROUND', (-1, 1), (-1, 1), state_color),
+            ('TEXTCOLOR', (-1, 1), (-1, 1), colors.white),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (-1, 0), (-1, -1), 'CENTER'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+        ]))
+
+        provider = Table([
+            [Paragraph('PROVEEDOR', label), Paragraph('RUC', label), Paragraph('MOTIVO', label), ''],
+            [Paragraph(clean(proveedor_name), value), Paragraph(clean(proveedor_ruc), value), Paragraph(clean(motivo_text), value), ''],
+            [Paragraph('DOCUMENTO ORIGEN', label), Paragraph('DOC. PROVEEDOR', label), Paragraph('G.REM PROVEEDOR', label), Paragraph('ORD. CLIENTE', label)],
+            [Paragraph(clean(doc_origen), value), Paragraph(clean(doc_proveedor), value), Paragraph(clean(grem_proveedor), value), Paragraph(clean(ord_cliente), normal)],
+        ], colWidths=[64*mm, 34*mm, 48*mm, 38*mm])
+        provider.setStyle(TableStyle([
+            ('SPAN', (2, 0), (3, 0)),
+            ('SPAN', (2, 1), (3, 1)),
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('BACKGROUND', (0, 2), (-1, 2), paper),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+
+        meta = Table([
+            [Paragraph('SUCURSAL DESTINO', label), Paragraph('ALMACÉN DESTINO', label)],
+            [Paragraph(clean(sucursal_text), value), Paragraph(clean(almacen_text), value)],
+        ], colWidths=[92*mm, 92*mm])
+        meta.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+
+        has_lote = any(self._texto(r[4]) for r in detail)
+        total_label_style = ParagraphStyle('gr-total-label', parent=normal, fontName='Helvetica-Bold', fontSize=7.6, leading=9.5, textColor=navy)
+        total_qty_style = ParagraphStyle('gr-total-qty', parent=right_bold, fontSize=7.6, leading=9.5, textColor=navy)
+
+        detail_headers = ('ÍTEM', 'CÓDIGO', 'DESCRIPCIÓN', 'U.M.', 'LOTE / CONSUMIDOR' if has_lote else 'CONSUMIDOR', 'CANTIDAD')
+        rows = [[
+            Paragraph(
+                v,
+                ParagraphStyle('gr-th-' + str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.8, leading=7, textColor=colors.white),
+            )
+            for i, v in enumerate(detail_headers)
+        ]]
+        total_cant = Decimal('0')
+        for row in detail:
+            cant = Decimal(str(row[7] or 0))
+            total_cant += cant
+            if has_lote:
+                lote_or_consumer = ' · '.join(p for p in (self._texto(row[4]), self._texto(row[5])) if p)
+                col5 = Paragraph(clean(lote_or_consumer), small)
+            else:
+                col5 = Paragraph(clean(row[5]), center)
+            rows.append([
+                Paragraph(clean(row[0]), center),
+                Paragraph(clean(row[1]), small),
+                Paragraph(clean(row[2]), normal),
+                Paragraph(clean(row[3]), center),
+                col5,
+                Paragraph(qty3(cant), right_bold),
+            ])
+        if len(rows) == 1:
+            rows.append(['', '', Paragraph(self.DETAIL_EMPTY, center), '', '', ''])
+        rows.append([
+            Paragraph('Total Recepción', total_label_style), '', '', '', '',
+            Paragraph(qty3(total_cant), total_qty_style),
+        ])
+        item_widths = [10*mm, 27*mm, 65*mm, 12*mm, 46*mm, 24*mm] if has_lote else [11*mm, 29*mm, 78*mm, 14*mm, 28*mm, 24*mm]
+
+        items = Table(rows, colWidths=item_widths, repeatRows=1)
+        items.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), navy),
+            ('GRID', (0, 0), (-1, -2), .35, line),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -2), [colors.white, colors.HexColor('#F8FAFB')]),
+            ('SPAN', (0, -1), (4, -1)),
+            ('BACKGROUND', (0, -1), (-1, -1), pale_green),
+            ('LINEABOVE', (0, -1), (-1, -1), 1.0, green),
+            ('BOX', (0, -1), (-1, -1), .45, line),
+            ('VALIGN', (0, -1), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 3.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
+        ]))
+
+        obs_style = ParagraphStyle('gr-obs', parent=normal, fontSize=7.2, leading=9.2, textColor=navy)
+        obs_html = '<b>OBSERVACIONES:</b> {}'.format(escape(glosa_text)) if glosa_text else '<b>OBSERVACIONES:</b>'
+        obs_box = Table([[Paragraph(obs_html, obs_style)]], colWidths=[184*mm])
+        obs_box.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('BOX', (0, 0), (-1, -1), .5, line),
+            ('BACKGROUND', (0, 0), (-1, -1), pale_green),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+
+        # emitido_signature = self._corporate_signature(emitido_name)
+        # aprobado_signature = self._corporate_signature(aprobado_name)
+
+        # signature_label = ParagraphStyle('gr-sig-label', parent=center, fontName='Helvetica-Bold', fontSize=8, leading=10, textColor=navy)
+        # signatures = Table([
+        #     [self._build_signature_image(emitido_blob, emitido_signature), '', self._build_signature_image(aprobado_blob, aprobado_signature)],
+        #     ['', '', ''],
+        #     [Paragraph('Emitido por:', signature_label), '', Paragraph('Aprobado por:', signature_label)],
+        # ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[28*mm, 1*mm, 7*mm])
+        # signatures.setStyle(TableStyle([
+        #     ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        #     ('VALIGN', (0, 0), (-1, 0), 'BOTTOM'),
+        #     ('VALIGN', (0, 2), (-1, 2), 'MIDDLE'),
+        #     ('LINEABOVE', (0, 2), (0, 2), .6, slate),
+        #     ('LINEABOVE', (2, 2), (2, 2), .6, slate),
+        #     ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        #     ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        # ]))
+        motivo_id = self._texto(header[44]).upper()  # o: is_compra_oc = 'INGRESO POR COMPRA CON O.C. (KARDEX IMP. Y CNT.)' in motivo_text.upper()
+        is_compra_oc = motivo_id == 'I01'
+
+        signature_label = ParagraphStyle('gr-sig-label', parent=center, fontName='Helvetica-Bold', fontSize=8, leading=10, textColor=navy)
+
+        if is_compra_oc:
+            emitido_signature = self._corporate_signature('PALACIOS GLADYS')
+            signatures = Table([
+                [self._build_signature_image(None, emitido_signature), '', ''],
+                ['', '', ''],
+                [Paragraph('Emitido por:', signature_label), '', ''],
+            ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[28*mm, 1*mm, 7*mm])
+            signatures.setStyle(TableStyle([
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('VALIGN', (0, 0), (-1, 0), 'BOTTOM'),
+                ('VALIGN', (0, 2), (-1, 2), 'MIDDLE'),
+                ('LINEABOVE', (0, 2), (0, 2), .6, slate),
+                ('LEFTPADDING', (0, 0), (-1, -1), 8),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ]))
+        else:
+            emitido_signature = self._corporate_signature(emitido_name)
+            aprobado_signature = self._corporate_signature(aprobado_name)
+            signatures = Table([
+                [self._build_signature_image(emitido_blob, emitido_signature), '', self._build_signature_image(aprobado_blob, aprobado_signature)],
+                ['', '', ''],
+                [Paragraph('Emitido por:', signature_label), '', Paragraph('Aprobado por:', signature_label)],
+            ], colWidths=[82*mm, 20*mm, 82*mm], rowHeights=[28*mm, 1*mm, 7*mm])
+            signatures.setStyle(TableStyle([
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('VALIGN', (0, 0), (-1, 0), 'BOTTOM'),
+                ('VALIGN', (0, 2), (-1, 2), 'MIDDLE'),
+                ('LINEABOVE', (0, 2), (0, 2), .6, slate),
+                ('LINEABOVE', (2, 2), (2, 2), .6, slate),
+                ('LEFTPADDING', (0, 0), (-1, -1), 8),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ]))
+
+        story = [
+            heading, Spacer(1, 3*mm),
+            status, Spacer(1, 3*mm),
+            Paragraph('INFORMACIÓN DEL INGRESO', section), provider, Spacer(1, 2*mm), meta, Spacer(1, 3*mm),
+            Paragraph(self.DETAIL_SECTION, section), items, Spacer(1, 3*mm),
+            KeepTogether(obs_box), Spacer(1, 4*mm),
+            Paragraph('AUTORIZACIONES', section), KeepTogether(signatures),
+        ]
+
+        doc.build(story, canvasmaker=self._make_numbered_canvas(line, slate))
+        return buffer.getvalue()
+
+    def _build_recepcion_planta_pdf(self, header, detail):
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether
+
+        navy = colors.HexColor('#12334B')
+        green = colors.HexColor('#087B58')
+        pale_green = colors.HexColor('#EAF5F1')
+        slate = colors.HexColor('#5D7080')
+        line = colors.HexColor('#DDE5EA')
+        paper = colors.HexColor('#F5F8FA')
+        amber = colors.HexColor('#F2A900')
+
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(
+            buffer, pagesize=A4, rightMargin=13*mm, leftMargin=13*mm,
+            topMargin=12*mm, bottomMargin=15*mm, title='Recepción en planta',
+            author='AGROSERVICE SAC',
+        )
+        styles = getSampleStyleSheet()
+        normal = ParagraphStyle('grp-normal', parent=styles['BodyText'], fontName='Helvetica', fontSize=7.4, leading=9.3, textColor=navy)
+        small = ParagraphStyle('grp-small', parent=normal, fontSize=6.5, leading=8, textColor=slate)
+        label = ParagraphStyle('grp-label', parent=small, fontName='Helvetica-Bold', fontSize=6.2, leading=7.5, textColor=slate, spaceAfter=2)
+        value = ParagraphStyle('grp-value', parent=normal, fontName='Helvetica-Bold', fontSize=8, leading=10)
+        right = ParagraphStyle('grp-right', parent=normal, alignment=TA_RIGHT)
+        right_bold = ParagraphStyle('grp-right-bold', parent=right, fontName='Helvetica-Bold')
+        center = ParagraphStyle('grp-center', parent=normal, alignment=TA_CENTER)
+        title = ParagraphStyle('grp-title', parent=styles['Title'], fontName='Helvetica-Bold', fontSize=17, leading=20, textColor=navy, alignment=TA_RIGHT)
+        subtitle = ParagraphStyle('grp-subtitle', parent=normal, fontSize=8, textColor=slate, alignment=TA_RIGHT)
+        section = ParagraphStyle('grp-section', parent=normal, fontName='Helvetica-Bold', fontSize=7.2, leading=9, textColor=green, spaceBefore=1, spaceAfter=4)
+
+        clean = lambda val: escape(self._texto(val))
+        qty2 = lambda val: '{:,.2f}'.format(Decimal(str(val or 0)))
+        quantity = lambda val: '{:,.3f}'.format(Decimal(str(val or 0))).rstrip('0').rstrip('.') or '0'
+        fecha_hora = lambda val: val.strftime('%d/%m/%Y %H:%M:%S') if val else ''
+
+        doc_type = self._texto(header[2]) or 'GRP'
+        doc_number = '{}-{}'.format(self._texto(header[3]), self._texto(header[4])).strip('-')
+        document = '{} {}'.format(doc_type, doc_number).strip()
+        state_code = self._texto(header[5])
+        state = self.ESTADOS.get(state_code, self._texto(header[6]) or state_code)
+        company_name = self._texto(header[26]) or 'AGROSERVICE ICA SUR S.A.C.'
+        company_ruc = self._texto(header[27])
+        company_address = self._texto(header[28])
+
+        almacen_text = ' · '.join(p for p in (self._texto(header[9]), self._texto(header[10])) if p)
+        proveedor_ruc = self._texto(header[12]) or self._texto(header[11])
+        proveedor_name = self._texto(header[13])
+        productor_name = self._texto(header[38]) or proveedor_name
+        motivo_text = self._texto(header[15])
+        glosa_text = self._texto(header[25])
+
+        grem_num = self._format_doc_ref(header[22], header[23], header[24])
+        grem_fecha = header[39]
+        if grem_num and grem_fecha and getattr(grem_fecha, 'year', 1900) > 1900:
+            grem_text = '{} del {}'.format(grem_num, grem_fecha.strftime('%d/%m/%Y'))
+        else:
+            grem_text = grem_num
+
+        peso_guia = Decimal(str(header[40] or 0))
+        placa_veh = self._texto(header[41])
+        doc_origen = self._texto(header[35]).strip(' -') or self._format_doc_ref(header[16], header[17], header[18])
+        referencia = self._texto(header[43]) or doc_origen
+
+        hora_cabecera = self._texto(header[42])
+        if not hora_cabecera and header[1]:
+            hora_cabecera = header[1].strftime('%H:%M')
+        fecha_y_hora = '{} {}'.format(header[1].strftime('%d/%m/%Y'), hora_cabecera).strip() if header[1] else hora_cabecera
+
+        emitido_name = self._texto(header[29]) or self._texto(header[30])
+        emitido_blob = header[31]
+
+        logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice-corporativo.png'
+        if not logo_path.exists():
+            logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice.png'
+        logo = Image(str(logo_path), width=47*mm, height=15*mm, kind='proportional') if logo_path.exists() else Paragraph('<b>{}</b>'.format(escape(company_name)), value)
+
+        company_lines = ['<b>{}</b>'.format(escape(company_name))]
+        if company_ruc:
+            company_lines.append('<font color="#5D7080">RUC: {}</font>'.format(escape(company_ruc)))
+        if company_address:
+            company_lines.append('<font color="#5D7080">{}</font>'.format(escape(company_address)))
+
+        heading = Table([
+            [logo, Paragraph('RECEPCIÓN EN PLANTA', title)],
+            [Paragraph('<br/>'.join(company_lines), normal),
+             Paragraph('<b>{}</b><br/><font size="8">Emisión: {}</font>'.format(clean(document), fecha_hora(header[1])), subtitle)],
+        ], colWidths=[78*mm, 106*mm])
+        heading.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            ('LINEBELOW', (0, -1), (-1, -1), 1.5, green),
+            ('BOTTOMPADDING', (0, -1), (-1, -1), 7),
+        ]))
+
+        state_color = green if state_code in ('AP', 'AT', 'TP') else amber if state_code in ('PE', 'V1') else colors.HexColor('#C64545')
+        status = Table([
+            [Paragraph('DOCUMENTO', label), Paragraph('FECHA Y HORA', label), Paragraph('ALMACÉN', label), Paragraph('ESTADO', label)],
+            [Paragraph(clean(document), value), Paragraph(clean(fecha_y_hora), value), Paragraph(clean(almacen_text), value), Paragraph('<b>{}</b>'.format(clean(state)), center)],
+        ], colWidths=[44*mm, 40*mm, 62*mm, 38*mm], rowHeights=[7*mm, 10*mm])
+        status.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('BACKGROUND', (-1, 1), (-1, 1), state_color),
+            ('TEXTCOLOR', (-1, 1), (-1, 1), colors.white),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (-1, 0), (-1, -1), 'CENTER'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+        ]))
+
+        info_card = Table([
+            [Paragraph('PROVEEDOR', label), '', Paragraph('MOTIVO', label), ''],
+            [Paragraph(clean(proveedor_name), value), '', Paragraph(clean(motivo_text), value), ''],
+            [Paragraph('PRODUCTOR', label), '', Paragraph('GUÍA REMISIÓN', label), Paragraph('PESO EN GUÍA', label)],
+            [Paragraph(clean(productor_name), value), '', Paragraph(clean(grem_text), value), Paragraph('{} kg'.format(qty2(peso_guia)), value)],
+            [Paragraph('RUC', label), Paragraph('PLACA VEH.', label), Paragraph('REFERENCIA', label), Paragraph('HORA RECEPCIÓN', label)],
+            [Paragraph(clean(proveedor_ruc), value), Paragraph(clean(placa_veh), normal), Paragraph(clean(referencia), normal), Paragraph(clean(hora_cabecera), normal)],
+        ], colWidths=[54*mm, 44*mm, 46*mm, 40*mm])
+        info_card.setStyle(TableStyle([
+            ('SPAN', (0, 0), (1, 0)),
+            ('SPAN', (0, 1), (1, 1)),
+            ('SPAN', (2, 0), (3, 0)),
+            ('SPAN', (2, 1), (3, 1)),
+            ('SPAN', (0, 2), (1, 2)),
+            ('SPAN', (0, 3), (1, 3)),
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('BACKGROUND', (0, 2), (-1, 2), paper),
+            ('BACKGROUND', (0, 4), (-1, 4), paper),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 4.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4.5),
+        ]))
+
+        detail_headers = (
+            'ÍTEM', 'HORA', 'PRODUCTO', 'U.M.', 'LOTE RECEPCIÓN',
+            'NRO BIN / JABA', 'PESO BRUTO', 'TARA JABA', 'TARA PALLET', 'PESO NETO',
+        )
+        rows = [[
+            Paragraph(
+                v,
+                ParagraphStyle('grp-th-' + str(i), parent=center, fontName='Helvetica-Bold', fontSize=5.5, leading=6.8, textColor=colors.white),
+            )
+            for i, v in enumerate(detail_headers)
+        ]]
+        total_jabas = Decimal('0')
+        total_bruto = Decimal('0')
+        total_tara_jaba = Decimal('0')
+        total_tara_pallet = Decimal('0')
+        total_neto = Decimal('0')
+        for row in detail:
+            item_hora = self._texto(row[10]) or hora_cabecera
+            jabas = Decimal(str(row[11] or 0))
+            bruto = Decimal(str(row[9] or 0))
+            tara_jaba = Decimal(str(row[12] or 0))
+            tara_pallet = Decimal(str(row[13] or 0))
+            neto = Decimal(str(row[7] or 0))
+            total_jabas += jabas
+            total_bruto += bruto
+            total_tara_jaba += tara_jaba
+            total_tara_pallet += tara_pallet
+            total_neto += neto
+            rows.append([
+                Paragraph(clean(row[0]), center),
+                Paragraph(clean(item_hora), center),
+                Paragraph(clean(row[2]), normal),
+                Paragraph(clean(row[3]), center),
+                Paragraph(clean(row[4]), small),
+                Paragraph(quantity(jabas), right),
+                Paragraph(qty2(bruto), right),
+                Paragraph(qty2(tara_jaba), right),
+                Paragraph(qty2(tara_pallet), right),
+                Paragraph(qty2(neto), right_bold),
+            ])
+        if len(rows) == 1:
+            rows.append(['', '', Paragraph(self.DETAIL_EMPTY, center), '', '', '', '', '', '', ''])
+
+        total_label_style = ParagraphStyle('grp-total-label', parent=normal, fontName='Helvetica-Bold', fontSize=7.4, leading=9.2, textColor=navy)
+        total_qty_style = ParagraphStyle('grp-total-qty', parent=right_bold, fontSize=7.3, leading=9.2, textColor=navy)
+        rows.append([
+            Paragraph('TOTALES', total_label_style), '', '', '', '',
+            Paragraph(quantity(total_jabas), total_qty_style),
+            Paragraph(qty2(total_bruto), total_qty_style),
+            Paragraph(qty2(total_tara_jaba), total_qty_style),
+            Paragraph(qty2(total_tara_pallet), total_qty_style),
+            Paragraph(qty2(total_neto), total_qty_style),
+        ])
+
+        items = Table(
+            rows,
+            colWidths=[9*mm, 11*mm, 46*mm, 10*mm, 26*mm, 15*mm, 17*mm, 16*mm, 16*mm, 18*mm],
+            repeatRows=1,
+        )
+        items.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), navy),
+            ('GRID', (0, 0), (-1, -2), .35, line),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -2), [colors.white, colors.HexColor('#F8FAFB')]),
+            ('SPAN', (0, -1), (4, -1)),
+            ('BACKGROUND', (0, -1), (-1, -1), pale_green),
+            ('LINEABOVE', (0, -1), (-1, -1), 1.0, green),
+            ('BOX', (0, -1), (-1, -1), .45, line),
+            ('LEFTPADDING', (0, 0), (-1, -1), 3.5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 3.5),
+            ('TOPPADDING', (0, 0), (-1, -1), 3.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3.5),
+        ]))
+
+        avg_per_jaba = (total_neto / total_jabas) if total_jabas > 0 else Decimal('0')
+        diff_kg = total_neto - peso_guia
+        if peso_guia > 0:
+            diff_pct = (diff_kg / peso_guia) * Decimal('100')
+            diff_text = '{} kg ({}%)'.format(qty2(diff_kg), qty2(diff_pct))
+        else:
+            diff_text = '{} kg'.format(qty2(diff_kg))
+
+        kpi_table = Table([
+            [Paragraph('PESO PROMEDIO POR JABA', label), Paragraph('PESO EN GUÍA', label), Paragraph('DIFERENCIA (NETO - GUÍA)', label)],
+            [Paragraph('{:,.4f} kg'.format(avg_per_jaba), value), Paragraph('{} kg'.format(qty2(peso_guia)), value), Paragraph(diff_text, value)],
+        ], colWidths=[62*mm, 56*mm, 66*mm])
+        kpi_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), paper),
+            ('GRID', (0, 0), (-1, -1), .45, line),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+
+        obs_style = ParagraphStyle('grp-obs', parent=normal, fontSize=7.2, leading=9.2, textColor=navy)
+        obs_html = '<b>OBSERVACIONES:</b> {}'.format(escape(glosa_text)) if glosa_text else '<b>OBSERVACIONES:</b>'
+        obs_box = Table([[Paragraph(obs_html, obs_style)]], colWidths=[100*mm], rowHeights=[33*mm])
+        obs_box.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('BOX', (0, 0), (-1, -1), .5, line),
+            ('BACKGROUND', (0, 0), (-1, -1), pale_green),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ]))
+
+        emitido_signature = self._corporate_signature(emitido_name)
+        signature_label = ParagraphStyle('grp-sig-label', parent=center, fontName='Helvetica-Bold', fontSize=8, leading=10, textColor=navy)
+        sign_box = Table([
+            [self._build_signature_image(emitido_blob, emitido_signature, max_width_mm=66, max_height_mm=24)],
+            [''],
+            [Paragraph('Vo.Bo. RESPONSABLE', signature_label)],
+        ], colWidths=[80*mm], rowHeights=[25*mm, 1*mm, 7*mm])
+        sign_box.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (0, 0), 'BOTTOM'),
+            ('VALIGN', (0, 2), (0, 2), 'MIDDLE'),
+            ('LINEABOVE', (0, 2), (0, 2), .6, slate),
+            ('LEFTPADDING', (0, 0), (-1, -1), 6),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ]))
+
+        footer_row = Table([[obs_box, sign_box]], colWidths=[100*mm, 84*mm])
+        footer_row.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+
+        story = [
+            heading, Spacer(1, 3*mm),
+            status, Spacer(1, 3*mm),
+            Paragraph('INFORMACIÓN DE RECEPCIÓN', section), info_card, Spacer(1, 3*mm),
+            Paragraph('DETALLE DE PESADAS EN PLANTA', section), items, Spacer(1, 2.5*mm),
+            kpi_table, Spacer(1, 3.5*mm),
+            KeepTogether(footer_row),
+        ]
+
+        doc.build(story, canvasmaker=self._make_numbered_canvas(line, slate))
+        return buffer.getvalue()
 
 #=================================================================================================================
 #MODULO PRESUPUESTOS
@@ -21367,5 +22095,4 @@ class DetallesEvaluacionFinalModalView(View):
         finally:
             if cursor:
                 cursor.close()
-
 
