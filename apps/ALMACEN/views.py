@@ -737,13 +737,18 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
         currency_name = self._texto(header[13])
         currency = 'US$' if ('DOL' in currency_name.upper() or 'US' in currency_name.upper()) else 'S/'
 
+        company_name = self._texto(header[31]) or 'AGROSERVICE ICA SUR S.A.C.'
+        company_address = self._texto(header[33])
         logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice-corporativo.png'
         if not logo_path.exists():
             logo_path = Path(settings.BASE_DIR) / 'static' / 'assets' / 'img' / 'logo' / 'agroservice.png'
-        logo = Image(str(logo_path), width=47*mm, height=15*mm, kind='proportional') if logo_path.exists() else Paragraph('<b>AGROSERVICE SAC</b>', value)
+        logo = Image(str(logo_path), width=47*mm, height=15*mm, kind='proportional') if logo_path.exists() else Paragraph('<b>{}</b>'.format(escape(company_name)), value)
+        company_html = escape(company_name)
+        if company_address:
+            company_html += '<br/><font color="#5D7080">{}</font>'.format(escape(company_address))
         heading = Table([
             [logo, Paragraph(self.PDF_TITLE, title)],
-            [Paragraph('AGROSERVICE SAC<br/><font color="#5D7080">Documento generado desde NISIRA ERP</font>', normal),
+            [Paragraph(company_html, normal),
              Paragraph('<b>{}</b><br/><font size="8">Emisión: {}</font>'.format(clean(document), fecha(header[1])), subtitle)],
         ], colWidths=[78*mm, 106*mm])
         heading.setStyle(TableStyle([
