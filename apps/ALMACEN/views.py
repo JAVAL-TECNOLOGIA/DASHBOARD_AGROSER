@@ -615,6 +615,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
     ORDER_LABEL_LOWER = 'orden de compra'
     ORDER_ABBR = 'O.C.'
     IS_RECEPTION = False
+    IS_SERVICE_ORDER = False
 
     @staticmethod
     def _texto(valor):
@@ -768,11 +769,14 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7),
         ]))
 
+        commercial_address_label = 'DIRECCIÓN DEL PROVEEDOR' if self.IS_SERVICE_ORDER else 'DIRECCIÓN / LUGAR DE ENTREGA'
+        commercial_address = header[9] if self.IS_SERVICE_ORDER else (header[10] or header[9])
+        delivery_address = header[10] if self.IS_SERVICE_ORDER else (header[10] or header[9])
         provider = Table([
             [Paragraph('PROVEEDOR', label), Paragraph('RUC', label), Paragraph('CONDICIÓN DE PAGO', label), Paragraph('MONEDA / T.C.', label)],
             [Paragraph(clean(header[7]), value), Paragraph(clean(header[8]), value), Paragraph(clean(header[15]), value), Paragraph('{} / {}'.format(clean(currency_name), money(header[14])), value)],
-            [Paragraph('DIRECCIÓN / LUGAR DE ENTREGA', label), '', Paragraph('RESPONSABLE', label), Paragraph('ÁREA', label)],
-            [Paragraph(clean(header[10] or header[9]), normal), '', Paragraph(clean(header[16]), value), Paragraph(clean(header[17]), value)],
+            [Paragraph(commercial_address_label, label), '', Paragraph('RESPONSABLE', label), Paragraph('ÁREA', label)],
+            [Paragraph(clean(commercial_address), normal), '', Paragraph(clean(header[16]), value), Paragraph(clean(header[17]), value)],
         ], colWidths=[72*mm, 33*mm, 46*mm, 33*mm])
         provider.setStyle(TableStyle([
             ('SPAN',(0,2),(1,2)), ('SPAN',(0,3),(1,3)), ('BACKGROUND',(0,0),(-1,0),paper), ('BACKGROUND',(0,2),(-1,2),paper),
@@ -852,7 +856,7 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             '&nbsp;&nbsp;&nbsp;b) Aprobación del área correspondiente.<br/>'
             '&nbsp;&nbsp;&nbsp;c) Tiempo de entrega.'.format(
                 billing_name, billing_ruc, billing_address, purchase_note,
-                clean(header[17]), fecha(header[2]), clean(header[10] or header[9]), purchase_reference,
+                clean(header[17]), fecha(header[2]), clean(delivery_address), purchase_reference,
                 self.ORDER_LABEL_LOWER, self.ORDER_ABBR,
             ),
             ParagraphStyle('oc-note', parent=normal, fontSize=6.8, leading=8.5),
@@ -1130,6 +1134,7 @@ class OrdenServicioPdfView(OrdenCompraPdfView):
     DETAIL_EMPTY = 'La orden no contiene servicios.'
     ORDER_LABEL_LOWER = 'orden de servicio'
     ORDER_ABBR = 'O.S.'
+    IS_SERVICE_ORDER = True
 
     def get(self, request, idservicio, *args, **kwargs):
         try:
