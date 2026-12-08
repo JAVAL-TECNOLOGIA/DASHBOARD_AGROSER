@@ -8,7 +8,10 @@
     <title>Escáner de Marcaciones</title>
     <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    {% if camera_scanner %}<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>{% endif %}
+    {% if camera_scanner %}
+    <script src="/static/core/js/quagga.min.js"></script>
+    <script src="/static/core/js/zxing.min.js"></script>
+    {% endif %}
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap');
 
@@ -717,6 +720,7 @@ $(document).ready(function() {
     let cameraFacingMode = 'environment';
     let barcodeDetector = null;
     let zxingReader = null;
+    let quaggaBusy = false;
     let scanScheduled = false;
     let lastFallbackScanAt = 0;
 
@@ -760,8 +764,38 @@ $(document).ready(function() {
     }
 
     function barcodePersonalCode(rawValue) {
-        const match = String(rawValue || '').match(/(?:^|\D)(\d{8})(?:\D|$)/);
-        return match ? match[1] : '';
+        const value = String(rawValue || '').trim();
+        const exact = value.match(/^\d{8}$/);
+        if (exact) {
+            return exact[0];
+        }
+        const groups = value.match(/\d{8}/g);
+        return groups && groups.length ? groups[groups.length - 1] : '';
+    }
+
+    function decodeWithQuagga() {
+        if (!window.Quagga || quaggaBusy) {
+            return Promise.resolve('');
+        }
+        quaggaBusy = true;
+        return new Promise(function(resolve) {
+            window.Quagga.decodeSingle({
+                src: cameraCanvas.toDataURL('image/jpeg', 0.86),
+                numOfWorkers: Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)),
+                locate: true,
+                locator: {patchSize: 'medium', halfSample: true},
+                decoder: {
+                    readers: [
+                        'code_128_reader', 'code_39_reader', 'code_93_reader',
+                        'codabar_reader', 'i2of5_reader', 'ean_reader', 'ean_8_reader'
+                    ],
+                    multiple: false
+                }
+            }, function(result) {
+                quaggaBusy = false;
+                resolve(result && result.codeResult ? result.codeResult.code : '');
+            });
+        });
     }
 
     function stopCamera() {
@@ -783,12 +817,8 @@ $(document).ready(function() {
             return codes.length ? codes[0].rawValue : '';
         }
 
-        if (!zxingReader) {
-            return '';
-        }
-
         const now = performance.now();
-        if (now - lastFallbackScanAt < 65) {
+        if (now - lastFallbackScanAt < 85) {
             return '';
         }
         lastFallbackScanAt = now;
@@ -797,10 +827,10 @@ $(document).ready(function() {
         const sourceWidth = cameraVideo.videoWidth;
         const sourceHeight = cameraVideo.videoHeight;
         const cropWidth = Math.max(1, Math.round(sourceWidth * 0.92));
-        const cropHeight = Math.max(1, Math.round(sourceHeight * 0.56));
+        const cropHeight = Math.max(1, Math.round(sourceHeight * 0.42));
         const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
         const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
-        const targetWidth = Math.min(720, cropWidth);
+        const targetWidth = Math.min(960, cropWidth);
         const targetHeight = Math.max(1, Math.round(cropHeight * (targetWidth / cropWidth)));
         cameraCanvas.width = targetWidth;
         cameraCanvas.height = targetHeight;
@@ -809,6 +839,13 @@ $(document).ready(function() {
             cropX, cropY, cropWidth, cropHeight,
             0, 0, targetWidth, targetHeight
         );
+        const quaggaValue = await decodeWithQuagga();
+        if (quaggaValue) {
+            return quaggaValue;
+        }
+        if (!zxingReader) {
+            return '';
+        }
         const result = zxingReader.decodeFromCanvas(cameraCanvas);
         return result ? result.getText() : '';
     }
@@ -878,12 +915,15 @@ $(document).ready(function() {
                 if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
                     advanced.push({focusMode: 'continuous'});
                 }
+                if (capabilities.zoom && Number(capabilities.zoom.max) > 1) {
+                    advanced.push({zoom: Math.min(2, Number(capabilities.zoom.max))});
+                }
                 if (advanced.length) {
                     videoTrack.applyConstraints({advanced: advanced}).catch(function() {});
                 }
             }
             cameraRunning = true;
-            $('#cameraStatus').text(barcodeDetector ? 'Lector rápido activo' : 'Lector compatible activo');
+            $('#cameraStatus').text('Lector rápido activo · acerque el código al recuadro');
             scheduleNextScan();
         } catch (error) {
             cameraRunning = false;
