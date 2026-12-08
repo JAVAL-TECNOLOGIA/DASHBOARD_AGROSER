@@ -8,6 +8,7 @@
     <title>Escáner de Marcaciones</title>
     <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    {% if camera_scanner %}<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>{% endif %}
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap');
 
@@ -209,6 +210,78 @@
 
         .scanner-input::placeholder { color: #9aabb7; font-weight: 500; letter-spacing: .04em; }
 
+        .camera-reader {
+            background: #091d2a;
+            border-radius: 18px;
+            display: none;
+            margin-bottom: 18px;
+            min-height: 280px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .camera-reader.active { display: block; }
+        .camera-reader video { display: block; height: 100%; min-height: 280px; object-fit: cover; width: 100%; }
+        .camera-reader canvas { display: none; }
+
+        .camera-frame {
+            border: 3px solid rgba(255,255,255,.92);
+            border-radius: 18px;
+            box-shadow: 0 0 0 999px rgba(5,22,31,.34), 0 0 24px rgba(7,133,99,.55);
+            height: 178px;
+            left: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 178px;
+        }
+
+        .camera-frame::after {
+            animation: qr-scan-line 1.65s ease-in-out infinite;
+            background: #35e5a7;
+            box-shadow: 0 0 12px #35e5a7;
+            content: '';
+            height: 3px;
+            left: 10px;
+            position: absolute;
+            right: 10px;
+            top: 14px;
+        }
+
+        @keyframes qr-scan-line {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(142px); }
+        }
+
+        .camera-status {
+            background: rgba(5,22,31,.78);
+            border-radius: 999px;
+            bottom: 12px;
+            color: #fff;
+            font-size: .84rem;
+            font-weight: 700;
+            left: 50%;
+            padding: 7px 12px;
+            position: absolute;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        .camera-actions { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+        .camera-action {
+            border: 0;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: .95rem;
+            font-weight: 700;
+            min-height: 46px;
+            padding: 10px 14px;
+        }
+        .camera-action-primary { background: var(--brand); color: #fff; }
+        .camera-action-secondary { background: #e9eff2; color: var(--navy); }
+        .manual-label { color: var(--muted); display: block; font-size: .83rem; font-weight: 700; margin: 0 0 8px; text-align: left; }
+
         .message-box {
             border: 1px solid var(--line);
             border-radius: 14px;
@@ -355,6 +428,9 @@
             .digital-clock { font-size: 3.2rem; }
             .attendance-link { grid-template-columns: 1fr; }
             .scanner-input { font-size: 1.3rem; }
+            .camera-reader, .camera-reader video { min-height: 245px; }
+            .camera-frame { height: 158px; width: 158px; }
+            @keyframes qr-scan-line { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(122px); } }
         }
     </style>
 </head>
@@ -387,12 +463,25 @@
             </article>
 
             <article class="scanner-section">
-                <div class="scanner-icon"><i class="fas fa-barcode"></i></div>
-                <h2>Escanea tu código</h2>
-                <p class="scanner-help">Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.</p>
+                <div class="scanner-icon"><i class="fas {% if camera_scanner %}fa-qrcode{% else %}fa-barcode{% endif %}"></i></div>
+                <h2>{% if camera_scanner %}Escanea el QR del trabajador{% else %}Escanea tu código{% endif %}</h2>
+                <p class="scanner-help">{% if camera_scanner %}Apunta la cámara al código QR. La lectura y el registro son automáticos.{% else %}Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.{% endif %}</p>
                 <div id="connectionStatus" class="connection-status status-checking">
                     <span>Verificando</span>
                 </div>
+                {% if camera_scanner %}
+                <div id="cameraReader" class="camera-reader" aria-label="Lector QR por cámara">
+                    <video id="cameraVideo" playsinline muted></video>
+                    <canvas id="cameraCanvas"></canvas>
+                    <div class="camera-frame" aria-hidden="true"></div>
+                    <div id="cameraStatus" class="camera-status">Preparando cámara…</div>
+                </div>
+                <div class="camera-actions">
+                    <button type="button" id="startCamera" class="camera-action camera-action-primary"><i class="fas fa-camera"></i> Activar cámara</button>
+                    <button type="button" id="switchCamera" class="camera-action camera-action-secondary"><i class="fas fa-sync-alt"></i> Cambiar cámara</button>
+                </div>
+                <span class="manual-label">Ingreso manual de respaldo</span>
+                {% endif %}
                 <form id="scannerForm">
                     {% csrf_token %}
                     <input
@@ -441,11 +530,15 @@ $(document).ready(function() {
     }
 
     const scannerInput = $('#scannerInput');
+    const cameraScanner = {{ camera_scanner|yesno:"true,false" }};
     const heartbeatInterval = 30000;
     const heartbeatFailureLimit = 3;
     let heartbeatFailures = 0;
     let heartbeatInProgress = false;
     let lastHeartbeatAt = 0;
+    let markInFlight = false;
+    let lastAcceptedCode = '';
+    let lastAcceptedAt = 0;
 
     const connectionStates = {
         checking: 'Verificando',
@@ -539,13 +632,26 @@ $(document).ready(function() {
         }
     });
     
-    $('#scannerForm').on('submit', function(e) {
-        e.preventDefault();
-        const codigo = $('#scannerInput').val().trim();
+    function submitAttendanceCode(codigo, source) {
+        codigo = String(codigo || '').trim();
         if(!/^\d{8}$/.test(codigo)) {
             showMessage('Por favor ingrese o escanee el código personal', 'error');
             return;
         }
+
+        const now = Date.now();
+        if(markInFlight || (codigo === lastAcceptedCode && now - lastAcceptedAt < 6000)) {
+            return;
+        }
+
+        markInFlight = true;
+        lastAcceptedCode = codigo;
+        lastAcceptedAt = now;
+        scannerInput.prop('disabled', true);
+        if(cameraScanner) {
+            $('#cameraStatus').text('Registrando marcación…');
+        }
+
         $.ajax({
             url: '{% url "procesar_marcacion" %}',
             method: 'POST',
@@ -563,7 +669,6 @@ $(document).ready(function() {
                     showMessage(response.message, 'error');
                 }
                 scannerInput.val('');
-                focusScanner();
             },
             error: function(xhr) {
                 let message = 'Error al procesar la marcación';
@@ -581,10 +686,150 @@ $(document).ready(function() {
                 }
                 showMessage(message, messageType);
                 scannerInput.val('');
-                focusScanner();
+            },
+            complete: function() {
+                window.setTimeout(function() {
+                    markInFlight = false;
+                    scannerInput.prop('disabled', false);
+                    if(cameraScanner) {
+                        $('#cameraStatus').text('Buscando código QR…');
+                    }
+                    focusScanner();
+                }, source === 'camera' ? 1600 : 250);
             }
         });
+    }
+
+    $('#scannerForm').on('submit', function(e) {
+        e.preventDefault();
+        submitAttendanceCode(scannerInput.val(), 'manual');
     });
+
+    {% if camera_scanner %}
+    const cameraVideo = document.getElementById('cameraVideo');
+    const cameraCanvas = document.getElementById('cameraCanvas');
+    const cameraContext = cameraCanvas.getContext('2d', {willReadFrequently: true});
+    let cameraStream = null;
+    let cameraRunning = false;
+    let cameraFacingMode = 'environment';
+    let qrDetector = null;
+
+    if ('BarcodeDetector' in window) {
+        try {
+            qrDetector = new BarcodeDetector({formats: ['qr_code']});
+        } catch (error) {
+            qrDetector = null;
+        }
+    }
+
+    function qrPersonalCode(rawValue) {
+        const match = String(rawValue || '').match(/(?:^|\D)(\d{8})(?:\D|$)/);
+        return match ? match[1] : '';
+    }
+
+    function stopCamera() {
+        cameraRunning = false;
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(function(track) { track.stop(); });
+            cameraStream = null;
+        }
+    }
+
+    async function detectQrValue() {
+        if (cameraVideo.readyState < 2) {
+            return '';
+        }
+
+        if (qrDetector) {
+            const codes = await qrDetector.detect(cameraVideo);
+            return codes.length ? codes[0].rawValue : '';
+        }
+
+        if (!window.jsQR) {
+            return '';
+        }
+
+        const sourceWidth = cameraVideo.videoWidth;
+        const sourceHeight = cameraVideo.videoHeight;
+        const scale = Math.min(1, 640 / sourceWidth);
+        cameraCanvas.width = Math.max(1, Math.round(sourceWidth * scale));
+        cameraCanvas.height = Math.max(1, Math.round(sourceHeight * scale));
+        cameraContext.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+        const pixels = cameraContext.getImageData(0, 0, cameraCanvas.width, cameraCanvas.height);
+        const result = window.jsQR(pixels.data, pixels.width, pixels.height, {inversionAttempts: 'dontInvert'});
+        return result ? result.data : '';
+    }
+
+    async function cameraScanLoop() {
+        if (!cameraRunning) {
+            return;
+        }
+
+        if (!markInFlight) {
+            try {
+                const rawValue = await detectQrValue();
+                const personalCode = qrPersonalCode(rawValue);
+                if (personalCode) {
+                    if (navigator.vibrate) {
+                        navigator.vibrate(80);
+                    }
+                    submitAttendanceCode(personalCode, 'camera');
+                }
+            } catch (error) {
+                // Una imagen intermedia inválida no debe detener el lector continuo.
+            }
+        }
+
+        window.setTimeout(cameraScanLoop, 90);
+    }
+
+    async function startCamera() {
+        stopCamera();
+        $('#cameraReader').addClass('active');
+        $('#cameraStatus').text('Solicitando cámara…');
+
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {
+                    facingMode: {ideal: cameraFacingMode},
+                    width: {ideal: 1280},
+                    height: {ideal: 720},
+                    frameRate: {ideal: 30, max: 30}
+                }
+            });
+            cameraVideo.srcObject = cameraStream;
+            await cameraVideo.play();
+            cameraRunning = true;
+            $('#cameraStatus').text('Buscando código QR…');
+            cameraScanLoop();
+        } catch (error) {
+            cameraRunning = false;
+            $('#cameraStatus').text('No se pudo abrir la cámara');
+            showMessage('Habilite el permiso de cámara o use el ingreso manual.', 'warning');
+        }
+    }
+
+    $('#startCamera').on('click', startCamera);
+    $('#switchCamera').on('click', function() {
+        cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+        startCamera();
+    });
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') {
+            stopCamera();
+        }
+    });
+    window.addEventListener('beforeunload', stopCamera);
+
+    // En móviles se intenta iniciar de inmediato; el botón permanece como respaldo.
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        startCamera();
+    } else {
+        $('#cameraStatus').text('Cámara no compatible');
+        showMessage('Este navegador no permite lectura QR por cámara.', 'warning');
+    }
+    {% endif %}
     
     
     function showMessage(message, type) {

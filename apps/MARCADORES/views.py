@@ -36,6 +36,9 @@ MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
 MARKER_GENERAL_PAYROLL_CODE = 'ERG'
 MARKER_GENERAL_PAYROLL_CACHE_KEY = 'marcadores:planilla:erg:codigos:v1'
 MARKER_ALLOWED_COMPANY = 'AGROSERVICE ICA SUR S.A.C.'
+TRANSPORT_SITE_ID = 2
+TRANSPORT_SITE_NAME = 'CONTROL DE TRANSPORTE'
+TRANSPORT_SITE_COMPANY_ID = 1
 MAX_OVERNIGHT_SHIFT_HOURS = 16
 OVERNIGHT_EXIT_CUTOFF = datetime.strptime('06:00:00', '%H:%M:%S').time()
 
@@ -387,12 +390,15 @@ def _is_christmas_theme(current_date=None):
 def marcador_escaner(request, id_sede):
     """Vista del escáner para una sede específica"""
     try:
+        site_id = int(id_sede)
+        if site_id == TRANSPORT_SITE_ID:
+            _ensure_transport_marker_site()
         cursor = _get_portalaei_cursor(ensure_alive=True)
         cursor.execute("""
             SELECT ID_SEDE, NOMBRE_SEDE, IDEMPRESA
             FROM SEDES_MARCACIONES
             WHERE ID_SEDE = ?
-        """, [id_sede])
+        """, [site_id])
         
         sede = cursor.fetchone()
         cursor.close()
@@ -405,6 +411,7 @@ def marcador_escaner(request, id_sede):
             'sede_nombre': sede[1],
             'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa',
             'christmas_theme': _is_christmas_theme(),
+            'camera_scanner': site_id == TRANSPORT_SITE_ID,
         }
         
         return render(request, 'MARCADORES/escaner.html', context)
@@ -715,6 +722,49 @@ def marcadores_health(request):
                 pass
 
 
+def _ensure_transport_marker_site():
+    """Crea de forma idempotente la sede móvil de control de transporte."""
+    def ensure_site(cursor):
+        cursor.execute(
+            "SELECT ID_SEDE FROM SEDES_MARCACIONES WHERE ID_SEDE = ?",
+            [TRANSPORT_SITE_ID],
+        )
+        exists = cursor.fetchone()
+
+        if exists:
+            cursor.execute(
+                """
+                UPDATE SEDES_MARCACIONES
+                SET NOMBRE_SEDE = ?, IDEMPRESA = ?
+                WHERE ID_SEDE = ?
+                """,
+                [TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID, TRANSPORT_SITE_ID],
+            )
+        else:
+            cursor.execute("""
+                IF COLUMNPROPERTY(OBJECT_ID('SEDES_MARCACIONES'), 'ID_SEDE', 'IsIdentity') = 1
+                BEGIN
+                    SET IDENTITY_INSERT SEDES_MARCACIONES ON;
+                    INSERT INTO SEDES_MARCACIONES (ID_SEDE, NOMBRE_SEDE, IDEMPRESA)
+                    VALUES (?, ?, ?);
+                    SET IDENTITY_INSERT SEDES_MARCACIONES OFF;
+                END
+                ELSE
+                BEGIN
+                    INSERT INTO SEDES_MARCACIONES (ID_SEDE, NOMBRE_SEDE, IDEMPRESA)
+                    VALUES (?, ?, ?);
+                END
+            """, [
+                TRANSPORT_SITE_ID, TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID,
+                TRANSPORT_SITE_ID, TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID,
+            ])
+
+        cursor.connection.commit()
+        return TRANSPORT_SITE_ID
+
+    return _run_portalaei_query(ensure_site)
+
+
 
 # ===============================
 # Vista principal: Mostrar sedes en cards
@@ -726,6 +776,7 @@ class marcadores(TemplateView):
         context = super().get_context_data(**kwargs)
         
         try:
+            _ensure_transport_marker_site()
             exclusion_sql, exclusion_params = _marker_payroll_exclusion(self.request.user)
 
             def load_data(cursor):
