@@ -201,7 +201,7 @@
                 <!--RECUSOS HUMANOS-->
                 <!--=============================================================-->
 
-                {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or perms.boletas.ver_marcaciones or perms.contratos.gestionar_contratos or perms.MARCACIONES_RRHH.rrhh_marcaciones or perms.RRHH.ver_reportes_rrhh or perms.rrhh.ver_reportes_rrhh or user.admin %}
+                {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or perms.contratos.gestionar_contratos or perms.MARCACIONES_RRHH.rrhh_marcaciones or perms.RRHH.ver_reportes_rrhh or perms.rrhh.ver_reportes_rrhh or user.admin %}
                 <li class="has-sub {% if request.path|slice:':9' == '/boletas/' or request.path|slice:':11' == '/contratos/' or request.resolver_match.url_name == 'marcadores' or request.resolver_match.url_name == 'administracion_marcadores' or request.resolver_match.url_name == 'rrhh_reportes' or request.resolver_match.url_name == 'rrhh_reporte_liquidaciones' %}active{% endif %}">
                     <a href="javascript:;">
                         <b class="caret"></b>
@@ -214,14 +214,6 @@
                             <a class="rrhh-menu-link" href="{% url 'boletas:index' %}">
                                 <i class="fa fa-file-invoice-dollar rrhh-menu-icon"></i>
                                 <span>Visualización de boletas</span>
-                            </a>
-                        </li>
-                        {% endif %}
-                        {% if perms.boletas.ver_marcaciones or perms.boletas.administrar_boletas or user.admin %}
-                        <li class="{% if request.path|slice:':21' == '/boletas/marcaciones/' %}active{% endif %}">
-                            <a class="rrhh-menu-link" href="{% url 'boletas:attendance' %}">
-                                <i class="fa fa-barcode rrhh-menu-icon"></i>
-                                <span>Marcaciones</span>
                             </a>
                         </li>
                         {% endif %}
