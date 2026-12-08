@@ -539,6 +539,7 @@ $(document).ready(function() {
     let markInFlight = false;
     let lastAcceptedCode = '';
     let lastAcceptedAt = 0;
+    const duplicateLockMs = 3500;
 
     const connectionStates = {
         checking: 'Verificando',
@@ -640,7 +641,7 @@ $(document).ready(function() {
         }
 
         const now = Date.now();
-        if(markInFlight || (codigo === lastAcceptedCode && now - lastAcceptedAt < 6000)) {
+        if(markInFlight || (codigo === lastAcceptedCode && now - lastAcceptedAt < duplicateLockMs)) {
             return;
         }
 
@@ -660,6 +661,7 @@ $(document).ready(function() {
                 codigo_personal: codigo,
                 id_sede: {{ id_sede }}
             }),
+            timeout: 6000,
             success: function(response) {
                 heartbeatFailures = 0;
                 setConnectionStatus('connected');
@@ -695,7 +697,7 @@ $(document).ready(function() {
                         $('#cameraStatus').text('Buscando código QR…');
                     }
                     focusScanner();
-                }, source === 'camera' ? 1600 : 250);
+                }, source === 'camera' ? 80 : 180);
             }
         });
     }
@@ -713,6 +715,8 @@ $(document).ready(function() {
     let cameraRunning = false;
     let cameraFacingMode = 'environment';
     let qrDetector = null;
+    let scanScheduled = false;
+    let lastFallbackScanAt = 0;
 
     if ('BarcodeDetector' in window) {
         try {
@@ -729,6 +733,7 @@ $(document).ready(function() {
 
     function stopCamera() {
         cameraRunning = false;
+        scanScheduled = false;
         if (cameraStream) {
             cameraStream.getTracks().forEach(function(track) { track.stop(); });
             cameraStream = null;
@@ -749,15 +754,45 @@ $(document).ready(function() {
             return '';
         }
 
+        const now = performance.now();
+        if (now - lastFallbackScanAt < 65) {
+            return '';
+        }
+        lastFallbackScanAt = now;
+
+        // jsQR procesa únicamente el centro de la imagen para reducir memoria y CPU.
         const sourceWidth = cameraVideo.videoWidth;
         const sourceHeight = cameraVideo.videoHeight;
-        const scale = Math.min(1, 640 / sourceWidth);
-        cameraCanvas.width = Math.max(1, Math.round(sourceWidth * scale));
-        cameraCanvas.height = Math.max(1, Math.round(sourceHeight * scale));
-        cameraContext.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+        const cropSize = Math.max(1, Math.round(Math.min(sourceWidth, sourceHeight) * 0.82));
+        const cropX = Math.max(0, Math.round((sourceWidth - cropSize) / 2));
+        const cropY = Math.max(0, Math.round((sourceHeight - cropSize) / 2));
+        const targetSize = Math.min(560, cropSize);
+        cameraCanvas.width = targetSize;
+        cameraCanvas.height = targetSize;
+        cameraContext.drawImage(
+            cameraVideo,
+            cropX, cropY, cropSize, cropSize,
+            0, 0, targetSize, targetSize
+        );
         const pixels = cameraContext.getImageData(0, 0, cameraCanvas.width, cameraCanvas.height);
         const result = window.jsQR(pixels.data, pixels.width, pixels.height, {inversionAttempts: 'dontInvert'});
         return result ? result.data : '';
+    }
+
+    function scheduleNextScan() {
+        if (!cameraRunning || scanScheduled) {
+            return;
+        }
+        scanScheduled = true;
+        const run = function() {
+            scanScheduled = false;
+            cameraScanLoop();
+        };
+        if (typeof cameraVideo.requestVideoFrameCallback === 'function') {
+            cameraVideo.requestVideoFrameCallback(run);
+        } else {
+            window.requestAnimationFrame(run);
+        }
     }
 
     async function cameraScanLoop() {
@@ -780,7 +815,7 @@ $(document).ready(function() {
             }
         }
 
-        window.setTimeout(cameraScanLoop, 90);
+        scheduleNextScan();
     }
 
     async function startCamera() {
@@ -795,14 +830,27 @@ $(document).ready(function() {
                     facingMode: {ideal: cameraFacingMode},
                     width: {ideal: 1280},
                     height: {ideal: 720},
-                    frameRate: {ideal: 30, max: 30}
+                    frameRate: {ideal: 45, min: 24, max: 60}
                 }
             });
             cameraVideo.srcObject = cameraStream;
             await cameraVideo.play();
+            const videoTrack = cameraStream.getVideoTracks()[0];
+            if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+                const capabilities = typeof videoTrack.getCapabilities === 'function'
+                    ? videoTrack.getCapabilities()
+                    : {};
+                const advanced = [];
+                if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+                    advanced.push({focusMode: 'continuous'});
+                }
+                if (advanced.length) {
+                    videoTrack.applyConstraints({advanced: advanced}).catch(function() {});
+                }
+            }
             cameraRunning = true;
-            $('#cameraStatus').text('Buscando código QR…');
-            cameraScanLoop();
+            $('#cameraStatus').text(qrDetector ? 'Lector rápido activo' : 'Lector compatible activo');
+            scheduleNextScan();
         } catch (error) {
             cameraRunning = false;
             $('#cameraStatus').text('No se pudo abrir la cámara');
