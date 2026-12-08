@@ -32,8 +32,9 @@
         .content {
             align-items: center;
             background:
-                linear-gradient(135deg, rgba(7,133,99,.08), rgba(23,50,77,.03)),
-                url('/static/assets/css/transparent/images/fondo-marcador2.png') center/520px repeat;
+                radial-gradient(circle at 18% 22%, rgba(7,133,99,.08), transparent 28%),
+                radial-gradient(circle at 82% 78%, rgba(23,50,77,.07), transparent 30%),
+                linear-gradient(135deg, #f4f8f9, #e8f0f2);
             display: flex;
             justify-content: center;
             min-height: 100vh;
@@ -265,6 +266,60 @@
             top: 24px;
         }
 
+        .season-brand {
+            align-items: center;
+            display: none;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 26px;
+            position: relative;
+            z-index: 3;
+        }
+
+        .season-brand img {
+            height: 48px;
+            max-width: 220px;
+            object-fit: contain;
+            object-position: left center;
+            width: auto;
+        }
+
+        .asparagus-accent {
+            border-radius: 999px 0 20px 0;
+            bottom: 0;
+            display: none;
+            height: 142px;
+            object-fit: cover;
+            opacity: .13;
+            pointer-events: none;
+            position: absolute;
+            right: 0;
+            width: 225px;
+        }
+
+        .snowfall {
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            position: fixed;
+            z-index: 1;
+        }
+
+        .snowflake {
+            animation: snow-fall linear infinite;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 6px rgba(255,255,255,.7);
+            position: absolute;
+            top: -20px;
+        }
+
+        @keyframes snow-fall {
+            0% { transform: translate3d(0, -30px, 0) rotate(0deg); }
+            50% { transform: translate3d(28px, 50vh, 0) rotate(180deg); }
+            100% { transform: translate3d(-18px, 105vh, 0) rotate(360deg); }
+        }
+
         .christmas-theme .content {
             background:
                 radial-gradient(circle at 15% 15%, rgba(255,255,255,.95) 0 2px, transparent 3px) 0 0/42px 42px,
@@ -273,6 +328,8 @@
         }
 
         .christmas-theme .holiday-badge { display: inline-flex; }
+        .christmas-theme .season-brand { display: flex; }
+        .christmas-theme .asparagus-accent { display: block; }
         .christmas-theme .station-panel { border-top: 6px solid #ba1d2b; }
         .christmas-theme .scanner-section { border-top: 6px solid #078563; }
         .christmas-theme .station-icon { background: #ba1d2b; }
@@ -286,6 +343,9 @@
             .digital-clock { font-size: 4.4rem; }
             .scanner-section { padding: 28px; }
             .holiday-badge { position: static; margin-bottom: 18px; width: max-content; }
+            .season-brand { align-items: flex-start; flex-direction: column; }
+            .season-brand .holiday-badge { margin-bottom: 0; }
+            .season-brand img { height: 42px; max-width: 190px; }
         }
 
         @media (max-width: 480px) {
@@ -299,12 +359,17 @@
     </style>
 </head>
 <body class="{% if christmas_theme %}christmas-theme{% endif %}">
+    {% if christmas_theme %}<div class="snowfall" id="snowfall" aria-hidden="true"></div>{% endif %}
     <main class="content">
         <section class="scanner-shell" aria-label="Control de asistencia">
             <article class="station-panel">
                 <div>
                     {% if christmas_theme %}
-                    <div class="holiday-badge"><i class="fas fa-gift"></i> Navidad Agroservice · hasta el 25 de diciembre</div>
+                    <div class="season-brand">
+                        <img src="/static/assets/img/logo/agroservice-corporativo.png" alt="Agroservice">
+                        <div class="holiday-badge"><i class="fas fa-gift"></i> Navidad Agroservice · hasta el 25 de diciembre</div>
+                    </div>
+                    <img class="asparagus-accent" src="/static/assets/img/logo/fondo-esp.jpg" alt="">
                     {% endif %}
                     <div class="eyebrow"><i class="fas fa-user-clock"></i> Control de asistencia</div>
                     <h1>Registra tu ingreso o salida</h1>
@@ -359,6 +424,22 @@
 
 <script>
 $(document).ready(function() {
+    const snowfall = document.getElementById('snowfall');
+    if (snowfall) {
+        for (let i = 0; i < 42; i += 1) {
+            const flake = document.createElement('span');
+            const size = 3 + Math.random() * 7;
+            flake.className = 'snowflake';
+            flake.style.left = `${Math.random() * 100}%`;
+            flake.style.height = `${size}px`;
+            flake.style.width = `${size}px`;
+            flake.style.opacity = `${0.35 + Math.random() * 0.55}`;
+            flake.style.animationDelay = `${-Math.random() * 12}s`;
+            flake.style.animationDuration = `${8 + Math.random() * 10}s`;
+            snowfall.appendChild(flake);
+        }
+    }
+
     const scannerInput = $('#scannerInput');
     const heartbeatInterval = 30000;
     const heartbeatFailureLimit = 3;
