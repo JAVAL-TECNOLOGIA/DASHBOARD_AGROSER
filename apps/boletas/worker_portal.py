@@ -140,7 +140,7 @@ def split_worker_documents(slips):
 
 class WorkerIdentityService:
     def get_active_worker(self, document):
-        if getattr(settings, "LOCAL_DEVELOPMENT", False) and str(document) == "99999999":
+        if getattr(settings, "WORKER_PORTAL_DEMO_ENABLED", False) and str(document) == "99999999":
             user = User.objects.filter(username=document).first()
             if user:
                 return {
@@ -690,6 +690,11 @@ class WorkerMealsView(WorkerPortalMixin, View):
         eligibility = WorkerAttendanceService().meal_eligibility(
             request.user.username, selected_date
         )
+        if (
+            getattr(settings, "WORKER_PORTAL_DEMO_ENABLED", False)
+            and request.user.username == "99999999"
+        ):
+            eligibility["LUNCH"] = True
         vouchers = MealVoucher.objects.filter(
             worker_document=request.user.username,
             service_date=selected_date,

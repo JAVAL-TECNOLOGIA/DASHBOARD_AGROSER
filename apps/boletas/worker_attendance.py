@@ -59,7 +59,7 @@ class WorkerAttendanceService:
     @staticmethod
     def _is_local_demo(document):
         try:
-            return bool(settings.LOCAL_DEVELOPMENT and document == "99999999")
+            return bool(settings.WORKER_PORTAL_DEMO_ENABLED and document == "99999999")
         except ImproperlyConfigured:
             return False
 
