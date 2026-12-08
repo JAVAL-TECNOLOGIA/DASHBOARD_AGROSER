@@ -721,12 +721,14 @@ $(document).ready(function() {
     let barcodeDetector = null;
     let zxingReader = null;
     let quaggaBusy = false;
+    let barcodeCandidate = '';
+    let barcodeCandidateCount = 0;
+    let barcodeCandidateAt = 0;
     let scanScheduled = false;
     let lastFallbackScanAt = 0;
 
     const linearBarcodeFormats = [
-        'code_128', 'code_39', 'code_93', 'codabar',
-        'ean_13', 'ean_8', 'itf', 'upc_a', 'upc_e'
+        'code_128', 'code_39', 'code_93'
     ];
 
     if ('BarcodeDetector' in window && typeof BarcodeDetector.getSupportedFormats === 'function') {
@@ -748,13 +750,7 @@ $(document).ready(function() {
             const formats = [
                 window.ZXing.BarcodeFormat.CODE_128,
                 window.ZXing.BarcodeFormat.CODE_39,
-                window.ZXing.BarcodeFormat.CODE_93,
-                window.ZXing.BarcodeFormat.CODABAR,
-                window.ZXing.BarcodeFormat.EAN_13,
-                window.ZXing.BarcodeFormat.EAN_8,
-                window.ZXing.BarcodeFormat.ITF,
-                window.ZXing.BarcodeFormat.UPC_A,
-                window.ZXing.BarcodeFormat.UPC_E
+                window.ZXing.BarcodeFormat.CODE_93
             ];
             hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
             zxingReader = new window.ZXing.BrowserMultiFormatReader(hints);
@@ -769,8 +765,8 @@ $(document).ready(function() {
         if (exact) {
             return exact[0];
         }
-        const groups = value.match(/\d{8}/g);
-        return groups && groups.length ? groups[groups.length - 1] : '';
+        const embedded = value.match(/(?:^|\D)(\d{8})(?:\D|$)/);
+        return embedded ? embedded[1] : '';
     }
 
     function decodeWithQuagga() {
@@ -786,8 +782,7 @@ $(document).ready(function() {
                 locator: {patchSize: 'medium', halfSample: true},
                 decoder: {
                     readers: [
-                        'code_128_reader', 'code_39_reader', 'code_93_reader',
-                        'codabar_reader', 'i2of5_reader', 'ean_reader', 'ean_8_reader'
+                        'code_128_reader', 'code_39_reader', 'code_93_reader'
                     ],
                     multiple: false
                 }
@@ -876,6 +871,23 @@ $(document).ready(function() {
                 const rawValue = await detectQrValue();
                 const personalCode = barcodePersonalCode(rawValue);
                 if (personalCode) {
+                    const now = Date.now();
+                    if (personalCode !== barcodeCandidate || now - barcodeCandidateAt > 1600) {
+                        barcodeCandidate = personalCode;
+                        barcodeCandidateCount = 1;
+                        barcodeCandidateAt = now;
+                        $('#cameraStatus').text('DNI detectado · confirmando lectura…');
+                        scheduleNextScan();
+                        return;
+                    }
+                    barcodeCandidateCount += 1;
+                    barcodeCandidateAt = now;
+                    if (barcodeCandidateCount < 2) {
+                        scheduleNextScan();
+                        return;
+                    }
+                    barcodeCandidate = '';
+                    barcodeCandidateCount = 0;
                     if (navigator.vibrate) {
                         navigator.vibrate(80);
                     }

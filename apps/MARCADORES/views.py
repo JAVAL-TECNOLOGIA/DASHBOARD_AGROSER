@@ -412,6 +412,7 @@ def marcador_escaner(request, id_sede):
             'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa',
             'christmas_theme': _is_christmas_theme(),
             'camera_scanner': site_id == TRANSPORT_SITE_ID,
+            'alimentacion_habilitada': site_id != TRANSPORT_SITE_ID,
         }
         
         return render(request, 'MARCADORES/escaner.html', context)
@@ -430,7 +431,7 @@ def procesar_marcacion(request):
         try:
             data = json.loads(request.body)
             codigo_personal = data.get('codigo_personal', '').strip()
-            id_sede = data.get('id_sede', 1)
+            id_sede = int(data.get('id_sede', 1) or 1)
             
             if not codigo_personal:
                 return JsonResponse({
@@ -456,6 +457,13 @@ def procesar_marcacion(request):
             
             if not personal:
                 nisira_person = _lookup_nisira_person(codigo_personal)
+                if id_sede == TRANSPORT_SITE_ID and not nisira_person:
+                    cursor.close()
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'El código leído no corresponde a un DNI registrado. Acerque nuevamente el fotocheck.',
+                        'tipo': 'danger'
+                    }, status=404)
                 nombres = nisira_person['nombres'] if nisira_person else 'SIN NOMBRE'
                 apellidos = nisira_person['apellidos'] if nisira_person else 'SIN APELLIDO'
                 genero = 'Masculino'
@@ -837,6 +845,7 @@ class marcaciones_sede(TemplateView):
         context['puede_ver_historial'] = _can_view_marker_history(self.request.user)
         context['puede_sincronizar_erp'] = _can_sync_marker_erp(self.request.user)
         id_sede = self.kwargs.get('id_sede')
+        context['alimentacion_habilitada'] = id_sede != TRANSPORT_SITE_ID
         
         try:
             def load_data(cursor):
@@ -1030,6 +1039,7 @@ def obtener_asistencias(request):
 
                 row_date = row[5].date() if isinstance(row[5], datetime) else row[5]
                 is_today = row_date == today
+                meal_enabled = int(row[2] or 0) != TRANSPORT_SITE_ID
                 asistencias.append({
                     'ID_ASISTENCIA': row[0],
                     'ID_PERSONAL': row[1],
@@ -1052,9 +1062,10 @@ def obtener_asistencias(request):
                     'EMPRESA_NOMBRE': row[11],
                     'SEDE_NOMBRE': row[12]
                     ,'ES_TURNO_NOCTURNO': es_turno_nocturno
-                    ,'ALMUERZO_ELEGIBLE': bool(is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
+                    ,'ALIMENTACION_HABILITADA': meal_enabled
+                    ,'ALMUERZO_ELEGIBLE': bool(meal_enabled and is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
                     ,'CENA_ELEGIBLE': bool(
-                        is_today and row[3] and row[4] and (
+                        meal_enabled and is_today and row[3] and row[4] and (
                             row[4] >= datetime.strptime('19:00:00', '%H:%M:%S').time()
                             or row[4] < row[3]
                         )
@@ -1079,6 +1090,8 @@ def generar_qr_alimentacion(request):
     document = str(request.POST.get('document') or '').strip()
     meal_type = str(request.POST.get('meal_type') or '').strip().upper()
     service_date_raw = str(request.POST.get('service_date') or '').strip()
+    if int(request.POST.get('sede') or 0) == TRANSPORT_SITE_ID:
+        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
     if not document or meal_type not in {'LUNCH', 'DINNER'}:
         return JsonResponse({'status': 'error', 'message': 'Trabajador o tipo de alimentación inválido.'}, status=400)
     try:
@@ -1143,6 +1156,8 @@ def generar_qr_alimentacion_masivo(request):
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
     meal_type = str(payload.get('meal_type') or '').strip().upper()
+    if int(payload.get('sede') or 0) == TRANSPORT_SITE_ID:
+        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
     items = payload.get('items') or []
     if meal_type not in {'LUNCH', 'DINNER'} or not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'message': 'Seleccione trabajadores y tipo de alimentación.'}, status=400)
