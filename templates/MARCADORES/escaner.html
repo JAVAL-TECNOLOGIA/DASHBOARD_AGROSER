@@ -9,192 +9,165 @@
     <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap');
+
+        :root {
+            --brand: #078563;
+            --brand-dark: #075a48;
+            --navy: #17324d;
+            --muted: #68798a;
+            --line: #dfe7ec;
+            --surface: #ffffff;
+            --page: #edf3f5;
         }
-        
-        body, html {
-            height: 100vh;
-            width: 100vw;
-            overflow: hidden;
+
+        * { box-sizing: border-box; }
+        html, body { min-height: 100%; margin: 0; }
+        body {
+            background: var(--page);
+            color: var(--navy);
             font-family: 'Rajdhani', sans-serif;
         }
-        
+
         .content {
-            min-height: 100vh;
-            max-height: 100vh;
-            display: flex;
             align-items: center;
+            background:
+                linear-gradient(135deg, rgba(7,133,99,.08), rgba(23,50,77,.03)),
+                url('/static/assets/css/transparent/images/fondo-marcador2.png') center/520px repeat;
+            display: flex;
             justify-content: center;
-            padding: 0 !important;
-            margin: 0 !important;
-            margin-left: 0 !important;
-            
-  background-image: url("/static/assets/css/transparent/images/fondo-marcador2.png");
-    background-size: contain;
-    background-repeat: repeat;
-    background-position: center;            
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            overflow: hidden;
-            z-index: 1000;
-        }
-        
-        #content.content::before {
-            display: none;
-        }
-        
-        .clock-container {
-            text-align: center;
-            width: 100%;
-            max-width: 1200px;
-            margin-bottom: 150px;
-            padding: 10px;
+            min-height: 100vh;
+            overflow: auto;
+            padding: 28px;
             position: relative;
-            z-index: 1;
         }
-        
-        .clock-container h1 {
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1.3em;
-            font-weight: 700;
-            color: #222;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 10px;
-            text-shadow: none;
-            animation: none;
-        }
-        
-        .analog-clock {
-            margin: 8px auto;
-            border: 6px solid #00d4ff;
-            border-radius: 50%;
-            box-shadow: 
-                0 0 25px rgba(0, 212, 255, 0.6),
-                inset 0 0 25px rgba(0, 212, 255, 0.2);
-            background: rgba(15, 32, 39, 0.8);
-            backdrop-filter: blur(10px);
-        }
-        
-        .digital-clock {
-            font-family: 'Rajdhani', monospace;
-            font-size: 2.5em;
-            font-weight: 700;
-            color: #222;
-            background: #fff;
-            border-radius: 8px;
-            padding: 10px 30px;
-            margin: 18px 0 18px 0;
-            letter-spacing: 4px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-            border: 1px solid #e0e0e0;
-            display: inline-block;
-        }
-        
-        .scanner-section {
-            max-width: 400px;
-            margin: 10px auto;
-            background: #fff;
-            padding: 24px 18px 18px 18px;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-            border: 1px solid #e0e0e0;
-        }
-        
-        .scanner-section h3 {
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1.1em;
-            font-weight: 600;
-            color: #222;
-            margin-bottom: 12px;
-            letter-spacing: 1px;
-        }
-        
-        .scanner-input {
+
+        .scanner-shell {
+            display: grid;
+            gap: 22px;
+            grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+            margin: auto;
+            max-width: 1080px;
+            position: relative;
             width: 100%;
-            padding: 12px;
-            font-size: 1.2em;
-            font-family: 'Rajdhani', sans-serif;
-            font-weight: 600;
+            z-index: 2;
+        }
+
+        .station-panel,
+        .scanner-section {
+            background: rgba(255,255,255,.96);
+            border: 1px solid rgba(213,225,231,.95);
+            border-radius: 22px;
+            box-shadow: 0 18px 55px rgba(23,50,77,.13);
+        }
+
+        .station-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 470px;
+            overflow: hidden;
+            padding: 38px;
+            position: relative;
+        }
+
+        .eyebrow {
+            color: var(--brand);
+            font-size: .82rem;
+            font-weight: 700;
+            letter-spacing: .15em;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .station-panel h1 {
+            font-size: clamp(2rem, 4vw, 3.35rem);
+            line-height: .98;
+            margin: 0;
+            max-width: 630px;
+        }
+
+        .station-description {
+            color: var(--muted);
+            font-size: 1.05rem;
+            line-height: 1.45;
+            margin: 18px 0 0;
+            max-width: 570px;
+        }
+
+        .station-card {
+            align-items: center;
+            background: #f5f9fa;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            display: grid;
+            gap: 14px;
+            grid-template-columns: 48px 1fr;
+            margin-top: 30px;
+            padding: 18px;
+        }
+
+        .station-icon {
+            align-items: center;
+            background: var(--brand);
+            border-radius: 14px;
+            color: #fff;
+            display: flex;
+            font-size: 1.2rem;
+            height: 48px;
+            justify-content: center;
+            width: 48px;
+        }
+
+        .station-card strong { display: block; font-size: 1.18rem; }
+        .station-card span { color: var(--muted); font-size: .92rem; }
+
+        .digital-clock {
+            color: var(--navy);
+            font-size: clamp(3.2rem, 8vw, 6.4rem);
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+            letter-spacing: .04em;
+            line-height: 1;
+            margin-top: 30px;
+        }
+
+        .scanner-section {
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 34px;
             text-align: center;
-            border: 1.5px solid #bbb;
-            border-radius: 8px;
-            background: #fafafa;
-            color: #222;
-            letter-spacing: 2px;
-            transition: border-color 0.2s;
         }
 
-        .scanner-input:focus {
-            outline: none;
-            border-color: #888;
-            box-shadow: 0 0 0 2px #e0e0e0;
-            transform: none;
-        }
-        
-        .scanner-input::placeholder {
-            color: #aaa;
-            font-weight: 400;
-        }
-        
         .scanner-icon {
-            font-size: 2.2em;
-            color: #888;
-            margin-bottom: 10px;
-            filter: none;
-            animation: none;
-        }
-        
-        .message-box {
-            margin-top: 12px;
-            padding: 12px;
-            border-radius: 8px;
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1em;
-            font-weight: 600;
-            display: none;
-            background: #f2f2f2;
-            color: #222;
-            border: 1px solid #e0e0e0;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+            align-items: center;
+            background: rgba(7,133,99,.11);
+            border-radius: 20px;
+            color: var(--brand);
+            display: flex;
+            font-size: 2rem;
+            height: 72px;
+            justify-content: center;
+            margin: 0 auto 18px;
+            width: 72px;
         }
 
-        .message-success {
-            background: #e6f4ea;
-            color: #1a4d2e;
-            border: 1px solid #b7e4c7;
-        }
-
-        .message-error {
-            background: #fbeaea;
-            color: #a94442;
-            border: 1px solid #f5c6cb;
-        }
-
-        .message-warning {
-            background: #fff8e1;
-            color: #8a6d1d;
-            border: 1px solid #ffe082;
-        }
+        .scanner-section h2 { font-size: 1.65rem; margin: 0 0 7px; }
+        .scanner-help { color: var(--muted); line-height: 1.4; margin: 0 auto 18px; max-width: 330px; }
 
         .connection-status {
             align-items: center;
-            border-radius: 20px;
+            align-self: center;
+            border-radius: 999px;
             display: inline-flex;
-            font-size: 0.9em;
+            font-size: .86rem;
             font-weight: 700;
-            gap: 7px;
+            gap: 8px;
             justify-content: center;
-            margin-bottom: 14px;
-            padding: 6px 12px;
+            margin-bottom: 18px;
+            padding: 7px 13px;
         }
 
         .connection-status::before {
@@ -205,92 +178,164 @@
             width: 8px;
         }
 
-        .status-checking {
-            background: #eef2f7;
-            color: #5f6b7a;
-        }
+        .status-checking { background: #eef2f7; color: #5f6b7a; }
+        .status-connected { background: #e6f4ea; color: #1a6b3c; }
+        .status-reconnecting { background: #fff8e1; color: #8a6d1d; }
+        .status-offline, .status-unavailable { background: #fbeaea; color: #a94442; }
 
-        .status-connected {
-            background: #e6f4ea;
-            color: #1a6b3c;
-        }
-
-        .status-reconnecting {
-            background: #fff8e1;
-            color: #8a6d1d;
-        }
-
-        .status-offline,
-        .status-unavailable {
-            background: #fbeaea;
-            color: #a94442;
-        }
-        
-        .attendance-link {
-            margin-top: 12px;
-            text-align: center;
-        }
-        
-        .attendance-link a {
+        .scanner-input {
+            background: #f8fafb;
+            border: 2px solid #cbd8df;
+            border-radius: 14px;
+            color: var(--navy);
             font-family: 'Rajdhani', sans-serif;
-            font-size: 0.95em;
-            font-weight: 600;
-            color: #444;
-            text-decoration: none;
-            padding: 10px 25px;
-            border: 1.5px solid #bbb;
-            border-radius: 30px;
-            transition: background 0.2s, color 0.2s;
-            display: inline-block;
-            letter-spacing: 1px;
-            background: #fafafa;
+            font-size: 1.55rem;
+            font-weight: 700;
+            height: 64px;
+            letter-spacing: .16em;
+            padding: 0 18px;
+            text-align: center;
+            transition: border-color .2s, box-shadow .2s, background .2s;
+            width: 100%;
         }
 
-        .attendance-link a:hover {
-            background: #e0e0e0;
-            color: #111;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-            border-color: #888;
+        .scanner-input:focus {
+            background: #fff;
+            border-color: var(--brand);
+            box-shadow: 0 0 0 4px rgba(7,133,99,.13);
+            outline: none;
         }
-        
-        .attendance-link a i {
-            margin-right: 10px;
+
+        .scanner-input::placeholder { color: #9aabb7; font-weight: 500; letter-spacing: .04em; }
+
+        .message-box {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            display: none;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-top: 16px;
+            min-height: 52px;
+            padding: 14px;
+        }
+
+        .message-success { background: #e6f4ea; border-color: #b7e4c7; color: #1a4d2e; }
+        .message-error { background: #fbeaea; border-color: #f5c6cb; color: #a94442; }
+        .message-warning { background: #fff8e1; border-color: #ffe082; color: #8a6d1d; }
+
+        .attendance-link {
+            display: grid;
+            gap: 10px;
+            grid-template-columns: 1fr 1fr;
+            margin-top: 22px;
+        }
+
+        .attendance-link a {
+            align-items: center;
+            background: #fff;
+            border: 1px solid #cad6dc;
+            border-radius: 12px;
+            color: var(--navy);
+            display: flex;
+            font-size: .9rem;
+            font-weight: 700;
+            gap: 8px;
+            justify-content: center;
+            min-height: 44px;
+            padding: 9px 12px;
+            text-decoration: none;
+            transition: .2s ease;
+        }
+
+        .attendance-link a:hover { border-color: var(--brand); color: var(--brand); transform: translateY(-1px); }
+
+        .holiday-badge {
+            align-items: center;
+            background: #fff;
+            border: 1px solid rgba(255,255,255,.5);
+            border-radius: 999px;
+            color: #a31323;
+            display: none;
+            font-size: .82rem;
+            font-weight: 700;
+            gap: 7px;
+            padding: 7px 13px;
+            position: absolute;
+            right: 24px;
+            top: 24px;
+        }
+
+        .christmas-theme .content {
+            background:
+                radial-gradient(circle at 15% 15%, rgba(255,255,255,.95) 0 2px, transparent 3px) 0 0/42px 42px,
+                radial-gradient(circle at 80% 40%, rgba(255,255,255,.75) 0 2px, transparent 3px) 0 0/58px 58px,
+                linear-gradient(135deg, #0b573f 0%, #06392d 48%, #7e141d 100%);
+        }
+
+        .christmas-theme .holiday-badge { display: inline-flex; }
+        .christmas-theme .station-panel { border-top: 6px solid #ba1d2b; }
+        .christmas-theme .scanner-section { border-top: 6px solid #078563; }
+        .christmas-theme .station-icon { background: #ba1d2b; }
+        .christmas-theme .eyebrow { color: #a31323; }
+        .christmas-theme .scanner-icon { background: rgba(186,29,43,.10); color: #a31323; }
+
+        @media (max-width: 850px) {
+            .content { align-items: flex-start; padding: 18px; }
+            .scanner-shell { grid-template-columns: 1fr; max-width: 600px; }
+            .station-panel { min-height: auto; padding: 28px; }
+            .digital-clock { font-size: 4.4rem; }
+            .scanner-section { padding: 28px; }
+            .holiday-badge { position: static; margin-bottom: 18px; width: max-content; }
+        }
+
+        @media (max-width: 480px) {
+            .content { padding: 10px; }
+            .station-panel, .scanner-section { border-radius: 16px; padding: 22px; }
+            .station-panel h1 { font-size: 2rem; }
+            .digital-clock { font-size: 3.2rem; }
+            .attendance-link { grid-template-columns: 1fr; }
+            .scanner-input { font-size: 1.3rem; }
         }
     </style>
 </head>
-<body>
-    <div class="content">
-        <div class="container-fluid">
-        <div class="clock-container">
-            <h1 style="color: #000000ff; margin-bottom: 10px;">
-                <i class="fas fa-clock"></i> SISTEMA DE CONTROL DE ASISTENCIA
-            </h1>
-            <div style="background: #fff; padding: 12px 25px; border-radius: 8px; margin-bottom: 20px; display: inline-block; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <h2 style="margin: 0; color: #00d4ff; font-size: 1.3em; font-weight: 600;">
-                    <i class="fas fa-map-marker-alt"></i> {{ sede_nombre }}
-                </h2>
-                <p style="margin: 5px 0 0 0; color: #666; font-size: 0.95em;">
-                    <i class="fas fa-location-arrow"></i> {{ sede_ubicacion }}
-                </p>
-            </div>
-            
-            <div class="digital-clock" id="digitalClock">00:00:00</div>
-            
-            <div class="scanner-section">
-                <div class="scanner-icon">
-                    <i class="fas fa-barcode"></i>
+<body class="{% if christmas_theme %}christmas-theme{% endif %}">
+    <main class="content">
+        <section class="scanner-shell" aria-label="Control de asistencia">
+            <article class="station-panel">
+                <div>
+                    {% if christmas_theme %}
+                    <div class="holiday-badge"><i class="fas fa-gift"></i> Navidad Agroservice · hasta el 25 de diciembre</div>
+                    {% endif %}
+                    <div class="eyebrow"><i class="fas fa-user-clock"></i> Control de asistencia</div>
+                    <h1>Registra tu ingreso o salida</h1>
+                    <p class="station-description">Acerca tu fotocheck al lector. La confirmación aparecerá inmediatamente en pantalla.</p>
+
+                    <div class="station-card">
+                        <div class="station-icon"><i class="fas fa-map-marker-alt"></i></div>
+                        <div>
+                            <strong>{{ sede_nombre }}</strong>
+                            <span>{{ sede_ubicacion }}</span>
+                        </div>
+                    </div>
                 </div>
-                <h3 style="color: #00d4ff; margin-bottom: 20px;">Escanee su código de barras</h3>
+                <div class="digital-clock" id="digitalClock" aria-label="Hora actual">00:00:00</div>
+            </article>
+
+            <article class="scanner-section">
+                <div class="scanner-icon"><i class="fas fa-barcode"></i></div>
+                <h2>Escanea tu código</h2>
+                <p class="scanner-help">Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.</p>
                 <div id="connectionStatus" class="connection-status status-checking">
                     <span>Verificando</span>
                 </div>
                 <form id="scannerForm">
                     {% csrf_token %}
-                    <input 
-                        type="text" 
-                        id="scannerInput" 
-                        class="scanner-input" 
-                        placeholder="Código de barras"
+                    <input
+                        type="text"
+                        id="scannerInput"
+                        class="scanner-input"
+                        placeholder="Código personal"
+                        aria-label="Código personal de ocho dígitos"
                         autofocus
                         autocomplete="off"
                         maxlength="8"
@@ -298,21 +343,19 @@
                         inputmode="numeric"
                     >
                 </form>
-                
-                <div id="messageBox" class="message-box"></div>
-            </div>
-            
-            <div class="attendance-link">
-                <a href="{% url 'marcaciones_sede' id_sede %}">
-                    <i class="fas fa-list"></i> Ver Marcaciones de esta Sede
-                </a>
-                <a href="{% url 'marcadores' %}" style="margin-left: 10px;">
-                    <i class="fas fa-arrow-left"></i> Volver a Sedes
-                </a>
-            </div>
-        </div>
-    </div>
-    </div>
+                <div id="messageBox" class="message-box" role="status" aria-live="polite"></div>
+
+                <nav class="attendance-link" aria-label="Acciones del escáner">
+                    <a href="{% url 'marcaciones_sede' id_sede %}">
+                        <i class="fas fa-list"></i> Ver marcaciones
+                    </a>
+                    <a href="{% url 'marcadores' %}">
+                        <i class="fas fa-arrow-left"></i> Volver a sedes
+                    </a>
+                </nav>
+            </article>
+        </section>
+    </main>
 
 <script>
 $(document).ready(function() {
