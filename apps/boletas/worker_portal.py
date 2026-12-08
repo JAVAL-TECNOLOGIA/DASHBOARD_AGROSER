@@ -685,11 +685,8 @@ class WorkerMealsView(WorkerPortalMixin, View):
     template_name = "boletas/worker/meals.html"
 
     def get(self, request):
-        selected_date_raw = str(request.GET.get("date") or "").strip()
-        try:
-            selected_date = date.fromisoformat(selected_date_raw)
-        except ValueError:
-            selected_date = timezone.localdate()
+        selected_date = timezone.localdate()
+        MealVoucher.cleanup_expired(selected_date)
         eligibility = WorkerAttendanceService().meal_eligibility(
             request.user.username, selected_date
         )
@@ -710,9 +707,12 @@ class WorkerMealsView(WorkerPortalMixin, View):
 
 class WorkerMealQrSvgView(WorkerPortalMixin, View):
     def get(self, request, token):
+        today = timezone.localdate()
+        MealVoucher.cleanup_expired(today)
         voucher = MealVoucher.objects.filter(
             token=token,
             worker_document=request.user.username,
+            service_date=today,
             active=True,
         ).first()
         if not voucher:

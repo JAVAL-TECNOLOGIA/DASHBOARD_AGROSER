@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 import uuid
 
 
@@ -35,6 +36,19 @@ class MealVoucher(models.Model):
         on_delete=models.PROTECT,
         related_name="generated_meal_vouchers",
     )
+
+    @classmethod
+    def cleanup_expired(cls, today=None):
+        """Retira QR antiguos sin perder consumos ya registrados."""
+        current_date = today or timezone.localdate()
+        expired = cls.objects.filter(service_date__lt=current_date)
+        deactivated = expired.filter(consumption__isnull=False, active=True).update(active=False)
+        deleted, unused_details = expired.filter(consumption__isnull=True).delete()
+        return {
+            "deleted": deleted,
+            "deactivated": deactivated,
+            "details": unused_details,
+        }
 
     class Meta:
         ordering = ("-service_date", "meal_type")

@@ -5,6 +5,7 @@ import pyodbc
 from datetime import datetime, date, timedelta
 from django.db import transaction
 from django.core.cache import cache
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -890,11 +891,13 @@ def obtener_asistencias(request):
                 row[5].date() if isinstance(row[5], datetime) else row[5]
                 for row in rows if row[5]
             }
+            today = timezone.localdate()
+            MealVoucher.cleanup_expired(today)
             generated_meals = set()
-            if worker_documents and row_dates:
+            if worker_documents and today in row_dates:
                 generated_meals = set(MealVoucher.objects.filter(
                     worker_document__in=worker_documents,
-                    service_date__range=(min(row_dates), max(row_dates)),
+                    service_date=today,
                     active=True,
                 ).values_list('worker_document', 'service_date', 'meal_type'))
             fecha_unica = None
@@ -967,6 +970,8 @@ def obtener_asistencias(request):
                         fecha_ingreso_vista = None
                         tipo_movimiento_vista = 'SALIDA'
 
+                row_date = row[5].date() if isinstance(row[5], datetime) else row[5]
+                is_today = row_date == today
                 asistencias.append({
                     'ID_ASISTENCIA': row[0],
                     'ID_PERSONAL': row[1],
@@ -989,9 +994,9 @@ def obtener_asistencias(request):
                     'EMPRESA_NOMBRE': row[11],
                     'SEDE_NOMBRE': row[12]
                     ,'ES_TURNO_NOCTURNO': es_turno_nocturno
-                    ,'ALMUERZO_ELEGIBLE': bool(row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
+                    ,'ALMUERZO_ELEGIBLE': bool(is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
                     ,'CENA_ELEGIBLE': bool(
-                        row[3] and row[4] and (
+                        is_today and row[3] and row[4] and (
                             row[4] >= datetime.strptime('19:00:00', '%H:%M:%S').time()
                             or row[4] < row[3]
                         )
@@ -1022,6 +1027,10 @@ def generar_qr_alimentacion(request):
         service_date = date.fromisoformat(service_date_raw)
     except ValueError:
         return JsonResponse({'status': 'error', 'message': 'Seleccione una fecha válida.'}, status=400)
+    today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
+    if service_date != today:
+        return JsonResponse({'status': 'error', 'message': 'Los QR solo pueden generarse para el día actual.'}, status=409)
 
     try:
         row = _run_portalaei_query(lambda cursor: (
@@ -1080,6 +1089,8 @@ def generar_qr_alimentacion_masivo(request):
     if meal_type not in {'LUNCH', 'DINNER'} or not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'message': 'Seleccione trabajadores y tipo de alimentación.'}, status=400)
 
+    today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
     created_count = skipped_count = rejected_count = 0
     details = []
     for item in items[:500]:
@@ -1087,6 +1098,9 @@ def generar_qr_alimentacion_masivo(request):
         try:
             service_date = date.fromisoformat(str(item.get('service_date') or '').strip())
         except ValueError:
+            rejected_count += 1
+            continue
+        if service_date != today:
             rejected_count += 1
             continue
         if MealVoucher.objects.filter(worker_document=document, meal_type=meal_type, service_date=service_date).exists():

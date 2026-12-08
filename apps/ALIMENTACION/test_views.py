@@ -33,8 +33,9 @@ class AlimentacionViewsTests(TestCase):
         self.voucher.service_date = timezone.localdate() - timedelta(days=1)
         self.voucher.save(update_fields=["service_date"])
         response = self.client.post(reverse("alimentacion_scan"), {"code": str(self.voucher.token)})
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 404)
         self.assertEqual(MealConsumption.objects.count(), 0)
+        self.assertFalse(MealVoucher.objects.filter(pk=self.voucher.pk).exists())
 
     def test_dashboard_shows_consolidated_consumption(self):
         MealConsumption.objects.create(voucher=self.voucher, scanned_by=self.user)

@@ -51,6 +51,7 @@ def dashboard(request):
             "Solicite al administrador el acceso de concesionario."
         )
     today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
     # El concesionario opera y consolida únicamente el servicio del día actual.
     # No se acepta un rango enviado manualmente por URL.
     date_from = today
@@ -86,6 +87,7 @@ def scan_voucher(request):
     if not _allowed(request.user):
         return JsonResponse({"ok": False, "message": "No tiene permiso para registrar consumos."}, status=403)
     raw = (request.POST.get("code") or "").strip()
+    MealVoucher.cleanup_expired(timezone.localdate())
     parts = raw.split("|")
     token_text = parts[-1].strip() if parts else raw
     try:
