@@ -468,8 +468,8 @@
 
             <article class="scanner-section">
                 <div class="scanner-icon"><i class="fas fa-barcode"></i></div>
-                <h2>{% if camera_scanner %}Escanea el código de barras{% else %}Escanea tu código{% endif %}</h2>
-                <p class="scanner-help">{% if camera_scanner %}Coloca horizontalmente el código de barras del trabajador dentro del recuadro. El registro es automático.{% else %}Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.{% endif %}</p>
+                <h2>{% if pda_scanner %}Pistolea el código de barras{% elif camera_scanner %}Escanea el código de barras{% else %}Escanea tu código{% endif %}</h2>
+                <p class="scanner-help">{% if pda_scanner %}Use la pistola del PDA sobre el código de barras del DNI. La marcación se registra automáticamente.{% elif camera_scanner %}Coloca horizontalmente el código de barras del trabajador dentro del recuadro. El registro es automático.{% else %}Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.{% endif %}</p>
                 <div id="connectionStatus" class="connection-status status-checking">
                     <span>Verificando</span>
                 </div>
@@ -492,13 +492,14 @@
                         type="text"
                         id="scannerInput"
                         class="scanner-input"
-                        placeholder="Código personal"
+                        placeholder="{% if pda_scanner %}Esperando lectura del PDA…{% else %}Código personal{% endif %}"
                         aria-label="Código personal de ocho dígitos"
                         autofocus
                         autocomplete="off"
-                        maxlength="8"
+                        maxlength="{% if pda_scanner %}32{% else %}8{% endif %}"
                         pattern="\d{8}"
                         inputmode="numeric"
+                        enterkeyhint="done"
                     >
                 </form>
                 <div id="messageBox" class="message-box" role="status" aria-live="polite"></div>
@@ -535,6 +536,7 @@ $(document).ready(function() {
 
     const scannerInput = $('#scannerInput');
     const cameraScanner = {{ camera_scanner|yesno:"true,false" }};
+    const pdaScanner = {{ pda_scanner|yesno:"true,false" }};
     const heartbeatInterval = 30000;
     const heartbeatFailureLimit = 3;
     let heartbeatFailures = 0;
@@ -543,6 +545,7 @@ $(document).ready(function() {
     let markInFlight = false;
     let lastAcceptedCode = '';
     let lastAcceptedAt = 0;
+    let pdaSubmitTimer = null;
     const duplicateLockMs = 3500;
 
     const connectionStates = {
@@ -708,8 +711,25 @@ $(document).ready(function() {
 
     $('#scannerForm').on('submit', function(e) {
         e.preventDefault();
-        submitAttendanceCode(scannerInput.val(), 'manual');
+        window.clearTimeout(pdaSubmitTimer);
+        submitAttendanceCode(scannerInput.val(), pdaScanner ? 'pda' : 'manual');
     });
+
+    if (pdaScanner) {
+        scannerInput.on('input', function() {
+            const code = String(scannerInput.val() || '').replace(/\D/g, '');
+            scannerInput.val(code);
+            window.clearTimeout(pdaSubmitTimer);
+            if (code.length === 8) {
+                pdaSubmitTimer = window.setTimeout(function() {
+                    submitAttendanceCode(code, 'pda');
+                }, 45);
+            } else if (code.length > 8) {
+                scannerInput.val('');
+                showMessage('El código leído no corresponde a un DNI de 8 dígitos.', 'error');
+            }
+        });
+    }
 
     {% if camera_scanner %}
     const cameraVideo = document.getElementById('cameraVideo');

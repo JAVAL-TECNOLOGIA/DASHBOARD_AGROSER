@@ -411,7 +411,8 @@ def marcador_escaner(request, id_sede):
             'sede_nombre': sede[1],
             'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa',
             'christmas_theme': _is_christmas_theme(),
-            'camera_scanner': site_id == TRANSPORT_SITE_ID,
+            'camera_scanner': False,
+            'pda_scanner': site_id == TRANSPORT_SITE_ID,
             'alimentacion_habilitada': site_id != TRANSPORT_SITE_ID,
         }
         
