@@ -725,13 +725,11 @@ class WorkerMealQrSvgView(WorkerPortalMixin, View):
         from reportlab.graphics.barcode import createBarcodeDrawing
         from reportlab.graphics import renderSVG
 
-        payload = "AGROSERVICE|{}|{}|{}|{}".format(
-            voucher.meal_type,
-            voucher.service_date.isoformat(),
-            voucher.worker_document,
-            voucher.token,
-        )
-        drawing = createBarcodeDrawing("QR", value=payload, width=260, height=260)
+        # El endpoint de consumo resuelve trabajador, fecha y servicio desde el
+        # token. Codificar solo el UUID produce un QR menos denso y mucho más
+        # rápido de enfocar y leer desde la cámara de otro celular.
+        payload = str(voucher.token)
+        drawing = createBarcodeDrawing("QR", value=payload, width=320, height=320)
         response = HttpResponse(renderSVG.drawToString(drawing), content_type="image/svg+xml")
         response["Cache-Control"] = "private, no-store"
         return response
