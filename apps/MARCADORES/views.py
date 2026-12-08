@@ -378,6 +378,12 @@ def _is_portalaei_connection_error(error):
 # ===============================
 from django.shortcuts import render
 
+
+def _is_christmas_theme(current_date=None):
+    current_date = current_date or timezone.localdate()
+    return current_date.month == 12 and current_date.day <= 25
+
+
 def marcador_escaner(request, id_sede):
     """Vista del escáner para una sede específica"""
     try:
@@ -397,7 +403,8 @@ def marcador_escaner(request, id_sede):
         context = {
             'id_sede': sede[0],
             'sede_nombre': sede[1],
-            'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa'
+            'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa',
+            'christmas_theme': _is_christmas_theme(),
         }
         
         return render(request, 'MARCADORES/escaner.html', context)

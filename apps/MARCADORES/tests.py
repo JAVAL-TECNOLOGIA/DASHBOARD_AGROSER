@@ -228,6 +228,11 @@ class AttendanceEditingTests(SimpleTestCase):
         self.assertEqual(sql, '')
         self.assertEqual(params, [])
 
+    def test_scanner_christmas_theme_ends_after_december_25(self):
+        self.assertTrue(views._is_christmas_theme(date(2026, 12, 25)))
+        self.assertFalse(views._is_christmas_theme(date(2026, 12, 26)))
+        self.assertFalse(views._is_christmas_theme(date(2027, 1, 1)))
+
     def test_authorized_sync_uses_selected_period(self):
         request = self.factory.post(
             '/marcadores/api/asistencias/sincronizar-nisira/',
@@ -306,11 +311,14 @@ class AttendanceEditingTests(SimpleTestCase):
             '/marcadores/api/asistencias/',
             {'fecha_inicio': '2026-11-24', 'fecha_fin': '2026-11-25', 'sede': '1'},
         )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
         overnight_row = (
             91, 10, 1, time(21, 0), time(1, 0), date(2026, 11, 24), 2,
             '12345678', 'ANA', 'PRUEBA', '001', 'AGROSERVICE', 'PLANTA',
         )
-        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]):
+        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]), patch.object(
+            views.MealVoucher, 'cleanup_expired', return_value={}
+        ):
             response = views.obtener_asistencias(request)
 
         self.assertEqual(response.status_code, 200)
@@ -324,12 +332,15 @@ class AttendanceEditingTests(SimpleTestCase):
             '/marcadores/api/asistencias/',
             {'fecha_inicio': '2026-11-27', 'fecha_fin': '2026-11-27', 'sede': '1'},
         )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
         overnight_row = (
             92, 10, 1, time(21, 0), time(1, 0), date(2026, 11, 26), 2,
             '02598724', 'GABRIEL DAVID', 'MEJIAS ESTRANO', '001',
             'AGROSERVICE', 'PLANTA',
         )
-        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]):
+        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]), patch.object(
+            views.MealVoucher, 'cleanup_expired', return_value={}
+        ):
             response = views.obtener_asistencias(request)
 
         payload = json.loads(response.content)['data'][0]
@@ -345,12 +356,15 @@ class AttendanceEditingTests(SimpleTestCase):
             '/marcadores/api/asistencias/',
             {'fecha_inicio': '2026-11-26', 'fecha_fin': '2026-11-26', 'sede': '1'},
         )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
         overnight_row = (
             92, 10, 1, time(21, 0), time(1, 0), date(2026, 11, 26), 2,
             '02598724', 'GABRIEL DAVID', 'MEJIAS ESTRANO', '001',
             'AGROSERVICE', 'PLANTA',
         )
-        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]):
+        with patch.object(views, '_run_portalaei_query', return_value=[overnight_row]), patch.object(
+            views.MealVoucher, 'cleanup_expired', return_value={}
+        ):
             response = views.obtener_asistencias(request)
 
         payload = json.loads(response.content)['data'][0]
