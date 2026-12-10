@@ -125,7 +125,7 @@ class OrdenCompraDataView(OrdenCompraPermissionMixin, View):
             GROUP BY OC.IDCOMPRA, OC.FECHA, OC.SERIE, OC.NUMERO,
                 CP.RAZON_SOCIAL, CP.RUC, A.DESCRIPCION, M.DESCRIPCION,
                 OC.TOTAL, OC.IDESTADO, E.DESCRIPCION, FP.DESCRIPCION, R.NOMBRE
-            ORDER BY OC.FECHA DESC, OC.IDCOMPRA DESC
+            ORDER BY OC.SERIE DESC, TRY_CAST(OC.NUMERO AS BIGINT) DESC, OC.NUMERO DESC
         """
         try:
             with connection_donluis.cursor() as cursor:
@@ -1050,7 +1050,7 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
                 CP.RAZON_SOCIAL, CP.RUC, A.DESCRIPCION, M.DESCRIPCION,
                 OS.TOTAL, OS.IDESTADO, E.DESCRIPCION, FP.DESCRIPCION,
                 OS.SOLICITADO, OS.FECHAINICIO, OS.FECHAFIN
-            ORDER BY OS.FECHA DESC, OS.IDSERVICIO DESC
+            ORDER BY OS.SERIE DESC, TRY_CAST(OS.NUMERO AS BIGINT) DESC, OS.NUMERO DESC
         """
         try:
             with connection_donluis.cursor() as cursor:
@@ -1309,7 +1309,7 @@ class GuiaRecepcionDataView(OrdenCompraPermissionMixin, View):
             GROUP BY I.IDINGRESOSALIDAALM,I.FECHA,I.IDDOCUMENTO,I.SERIE,I.NUMERO,CP.RAZON_SOCIAL,CP.RUC,
               AL.DESCRIPCION,MO.DESCRIPCION,I.IDESTADO,E.DESCRIPCION,I.GLOSA,I.TOTAL,I.PESO_TOTAL,
               I.IDCOMPRA,I.SERIEDOCORIGEN,I.NUMDOCORIGEN,I.VENTANA
-            ORDER BY I.FECHA DESC,I.IDINGRESOSALIDAALM DESC
+            ORDER BY TRY_CAST(I.NUMERO AS BIGINT) DESC, I.NUMERO DESC, I.SERIE DESC
         """
         try:
             with connection_donluis.cursor() as cursor:
