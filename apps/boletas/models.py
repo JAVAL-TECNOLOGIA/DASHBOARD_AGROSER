@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 import uuid
 
 
@@ -36,6 +37,19 @@ class MealVoucher(models.Model):
         related_name="generated_meal_vouchers",
     )
 
+    @classmethod
+    def cleanup_expired(cls, today=None):
+        """Retira QR antiguos sin perder consumos ya registrados."""
+        current_date = today or timezone.localdate()
+        expired = cls.objects.filter(service_date__lt=current_date)
+        deactivated = expired.filter(consumption__isnull=False, active=True).update(active=False)
+        deleted, unused_details = expired.filter(consumption__isnull=True).delete()
+        return {
+            "deleted": deleted,
+            "deactivated": deactivated,
+            "details": unused_details,
+        }
+
     class Meta:
         ordering = ("-service_date", "meal_type")
         constraints = [
@@ -48,7 +62,29 @@ class MealVoucher(models.Model):
         verbose_name_plural = "QR de alimentación"
 
 
+class FoodConcessionaire(models.Model):
+    ruc = models.CharField(max_length=11, unique=True, db_index=True)
+    business_name = models.CharField(max_length=180)
+    active = models.BooleanField(default=True, db_index=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="food_concessionaire",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("business_name",)
+        verbose_name = "Concesionario de alimentación"
+        verbose_name_plural = "Concesionarios de alimentación"
+
+    def __str__(self):
+        return "%s - %s" % (self.ruc, self.business_name)
+
+
 class MealConsumption(models.Model):
+    id = models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")
     voucher = models.OneToOneField(
         MealVoucher,
         on_delete=models.PROTECT,
@@ -59,6 +95,13 @@ class MealConsumption(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="meal_consumptions",
+    )
+    concessionaire = models.ForeignKey(
+        FoodConcessionaire,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="consumptions",
     )
     scanner_ip = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=300, blank=True)

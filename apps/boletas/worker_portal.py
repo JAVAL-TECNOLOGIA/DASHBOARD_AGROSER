@@ -140,7 +140,7 @@ def split_worker_documents(slips):
 
 class WorkerIdentityService:
     def get_active_worker(self, document):
-        if getattr(settings, "LOCAL_DEVELOPMENT", False) and str(document) == "99999999":
+        if getattr(settings, "WORKER_PORTAL_DEMO_ENABLED", False) and str(document) == "99999999":
             user = User.objects.filter(username=document).first()
             if user:
                 return {
@@ -685,14 +685,16 @@ class WorkerMealsView(WorkerPortalMixin, View):
     template_name = "boletas/worker/meals.html"
 
     def get(self, request):
-        selected_date_raw = str(request.GET.get("date") or "").strip()
-        try:
-            selected_date = date.fromisoformat(selected_date_raw)
-        except ValueError:
-            selected_date = timezone.localdate()
+        selected_date = timezone.localdate()
+        MealVoucher.cleanup_expired(selected_date)
         eligibility = WorkerAttendanceService().meal_eligibility(
             request.user.username, selected_date
         )
+        if (
+            getattr(settings, "WORKER_PORTAL_DEMO_ENABLED", False)
+            and request.user.username == "99999999"
+        ):
+            eligibility["LUNCH"] = True
         vouchers = MealVoucher.objects.filter(
             worker_document=request.user.username,
             service_date=selected_date,
@@ -710,9 +712,12 @@ class WorkerMealsView(WorkerPortalMixin, View):
 
 class WorkerMealQrSvgView(WorkerPortalMixin, View):
     def get(self, request, token):
+        today = timezone.localdate()
+        MealVoucher.cleanup_expired(today)
         voucher = MealVoucher.objects.filter(
             token=token,
             worker_document=request.user.username,
+            service_date=today,
             active=True,
         ).first()
         if not voucher:
@@ -720,13 +725,11 @@ class WorkerMealQrSvgView(WorkerPortalMixin, View):
         from reportlab.graphics.barcode import createBarcodeDrawing
         from reportlab.graphics import renderSVG
 
-        payload = "AGROSERVICE|{}|{}|{}|{}".format(
-            voucher.meal_type,
-            voucher.service_date.isoformat(),
-            voucher.worker_document,
-            voucher.token,
-        )
-        drawing = createBarcodeDrawing("QR", value=payload, width=260, height=260)
+        # El endpoint de consumo resuelve trabajador, fecha y servicio desde el
+        # token. Codificar solo el UUID produce un QR menos denso y mucho más
+        # rápido de enfocar y leer desde la cámara de otro celular.
+        payload = str(voucher.token)
+        drawing = createBarcodeDrawing("QR", value=payload, width=320, height=320)
         response = HttpResponse(renderSVG.drawToString(drawing), content_type="image/svg+xml")
         response["Cache-Control"] = "private, no-store"
         return response

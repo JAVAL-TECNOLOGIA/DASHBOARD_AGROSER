@@ -5,6 +5,7 @@ import pyodbc
 from datetime import datetime, date, timedelta
 from django.db import transaction
 from django.core.cache import cache
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -35,6 +36,9 @@ MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
 MARKER_GENERAL_PAYROLL_CODE = 'ERG'
 MARKER_GENERAL_PAYROLL_CACHE_KEY = 'marcadores:planilla:erg:codigos:v1'
 MARKER_ALLOWED_COMPANY = 'AGROSERVICE ICA SUR S.A.C.'
+TRANSPORT_SITE_ID = 2
+TRANSPORT_SITE_NAME = 'CONTROL DE TRANSPORTE'
+TRANSPORT_SITE_COMPANY_ID = 1
 MAX_OVERNIGHT_SHIFT_HOURS = 16
 OVERNIGHT_EXIT_CUTOFF = datetime.strptime('06:00:00', '%H:%M:%S').time()
 
@@ -377,15 +381,24 @@ def _is_portalaei_connection_error(error):
 # ===============================
 from django.shortcuts import render
 
+
+def _is_christmas_theme(current_date=None):
+    current_date = current_date or timezone.localdate()
+    return current_date.month == 12 and current_date.day <= 25
+
+
 def marcador_escaner(request, id_sede):
     """Vista del escáner para una sede específica"""
     try:
+        site_id = int(id_sede)
+        if site_id == TRANSPORT_SITE_ID:
+            _ensure_transport_marker_site()
         cursor = _get_portalaei_cursor(ensure_alive=True)
         cursor.execute("""
             SELECT ID_SEDE, NOMBRE_SEDE, IDEMPRESA
             FROM SEDES_MARCACIONES
             WHERE ID_SEDE = ?
-        """, [id_sede])
+        """, [site_id])
         
         sede = cursor.fetchone()
         cursor.close()
@@ -396,7 +409,11 @@ def marcador_escaner(request, id_sede):
         context = {
             'id_sede': sede[0],
             'sede_nombre': sede[1],
-            'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa'
+            'sede_ubicacion': f'Empresa: {sede[2]}' if sede[2] else 'Sin empresa',
+            'christmas_theme': _is_christmas_theme(),
+            'camera_scanner': False,
+            'pda_scanner': site_id == TRANSPORT_SITE_ID,
+            'alimentacion_habilitada': site_id != TRANSPORT_SITE_ID,
         }
         
         return render(request, 'MARCADORES/escaner.html', context)
@@ -415,7 +432,7 @@ def procesar_marcacion(request):
         try:
             data = json.loads(request.body)
             codigo_personal = data.get('codigo_personal', '').strip()
-            id_sede = data.get('id_sede', 1)
+            id_sede = int(data.get('id_sede', 1) or 1)
             
             if not codigo_personal:
                 return JsonResponse({
@@ -441,6 +458,13 @@ def procesar_marcacion(request):
             
             if not personal:
                 nisira_person = _lookup_nisira_person(codigo_personal)
+                if id_sede == TRANSPORT_SITE_ID and not nisira_person:
+                    cursor.close()
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'El código leído no corresponde a un DNI registrado. Acerque nuevamente el fotocheck.',
+                        'tipo': 'danger'
+                    }, status=404)
                 nombres = nisira_person['nombres'] if nisira_person else 'SIN NOMBRE'
                 apellidos = nisira_person['apellidos'] if nisira_person else 'SIN APELLIDO'
                 genero = 'Masculino'
@@ -707,6 +731,49 @@ def marcadores_health(request):
                 pass
 
 
+def _ensure_transport_marker_site():
+    """Crea de forma idempotente la sede móvil de control de transporte."""
+    def ensure_site(cursor):
+        cursor.execute(
+            "SELECT ID_SEDE FROM SEDES_MARCACIONES WHERE ID_SEDE = ?",
+            [TRANSPORT_SITE_ID],
+        )
+        exists = cursor.fetchone()
+
+        if exists:
+            cursor.execute(
+                """
+                UPDATE SEDES_MARCACIONES
+                SET NOMBRE_SEDE = ?, IDEMPRESA = ?
+                WHERE ID_SEDE = ?
+                """,
+                [TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID, TRANSPORT_SITE_ID],
+            )
+        else:
+            cursor.execute("""
+                IF COLUMNPROPERTY(OBJECT_ID('SEDES_MARCACIONES'), 'ID_SEDE', 'IsIdentity') = 1
+                BEGIN
+                    SET IDENTITY_INSERT SEDES_MARCACIONES ON;
+                    INSERT INTO SEDES_MARCACIONES (ID_SEDE, NOMBRE_SEDE, IDEMPRESA)
+                    VALUES (?, ?, ?);
+                    SET IDENTITY_INSERT SEDES_MARCACIONES OFF;
+                END
+                ELSE
+                BEGIN
+                    INSERT INTO SEDES_MARCACIONES (ID_SEDE, NOMBRE_SEDE, IDEMPRESA)
+                    VALUES (?, ?, ?);
+                END
+            """, [
+                TRANSPORT_SITE_ID, TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID,
+                TRANSPORT_SITE_ID, TRANSPORT_SITE_NAME, TRANSPORT_SITE_COMPANY_ID,
+            ])
+
+        cursor.connection.commit()
+        return TRANSPORT_SITE_ID
+
+    return _run_portalaei_query(ensure_site)
+
+
 
 # ===============================
 # Vista principal: Mostrar sedes en cards
@@ -718,6 +785,7 @@ class marcadores(TemplateView):
         context = super().get_context_data(**kwargs)
         
         try:
+            _ensure_transport_marker_site()
             exclusion_sql, exclusion_params = _marker_payroll_exclusion(self.request.user)
 
             def load_data(cursor):
@@ -778,6 +846,7 @@ class marcaciones_sede(TemplateView):
         context['puede_ver_historial'] = _can_view_marker_history(self.request.user)
         context['puede_sincronizar_erp'] = _can_sync_marker_erp(self.request.user)
         id_sede = self.kwargs.get('id_sede')
+        context['alimentacion_habilitada'] = id_sede != TRANSPORT_SITE_ID
         
         try:
             def load_data(cursor):
@@ -890,11 +959,13 @@ def obtener_asistencias(request):
                 row[5].date() if isinstance(row[5], datetime) else row[5]
                 for row in rows if row[5]
             }
+            today = timezone.localdate()
+            MealVoucher.cleanup_expired(today)
             generated_meals = set()
-            if worker_documents and row_dates:
+            if worker_documents and today in row_dates:
                 generated_meals = set(MealVoucher.objects.filter(
                     worker_document__in=worker_documents,
-                    service_date__range=(min(row_dates), max(row_dates)),
+                    service_date=today,
                     active=True,
                 ).values_list('worker_document', 'service_date', 'meal_type'))
             fecha_unica = None
@@ -967,6 +1038,9 @@ def obtener_asistencias(request):
                         fecha_ingreso_vista = None
                         tipo_movimiento_vista = 'SALIDA'
 
+                row_date = row[5].date() if isinstance(row[5], datetime) else row[5]
+                is_today = row_date == today
+                meal_enabled = int(row[2] or 0) != TRANSPORT_SITE_ID
                 asistencias.append({
                     'ID_ASISTENCIA': row[0],
                     'ID_PERSONAL': row[1],
@@ -989,9 +1063,10 @@ def obtener_asistencias(request):
                     'EMPRESA_NOMBRE': row[11],
                     'SEDE_NOMBRE': row[12]
                     ,'ES_TURNO_NOCTURNO': es_turno_nocturno
-                    ,'ALMUERZO_ELEGIBLE': bool(row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
+                    ,'ALIMENTACION_HABILITADA': meal_enabled
+                    ,'ALMUERZO_ELEGIBLE': bool(meal_enabled and is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
                     ,'CENA_ELEGIBLE': bool(
-                        row[3] and row[4] and (
+                        meal_enabled and is_today and row[3] and row[4] and (
                             row[4] >= datetime.strptime('19:00:00', '%H:%M:%S').time()
                             or row[4] < row[3]
                         )
@@ -1016,12 +1091,18 @@ def generar_qr_alimentacion(request):
     document = str(request.POST.get('document') or '').strip()
     meal_type = str(request.POST.get('meal_type') or '').strip().upper()
     service_date_raw = str(request.POST.get('service_date') or '').strip()
+    if int(request.POST.get('sede') or 0) == TRANSPORT_SITE_ID:
+        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
     if not document or meal_type not in {'LUNCH', 'DINNER'}:
         return JsonResponse({'status': 'error', 'message': 'Trabajador o tipo de alimentación inválido.'}, status=400)
     try:
         service_date = date.fromisoformat(service_date_raw)
     except ValueError:
         return JsonResponse({'status': 'error', 'message': 'Seleccione una fecha válida.'}, status=400)
+    today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
+    if service_date != today:
+        return JsonResponse({'status': 'error', 'message': 'Los QR solo pueden generarse para el día actual.'}, status=409)
 
     try:
         row = _run_portalaei_query(lambda cursor: (
@@ -1076,10 +1157,14 @@ def generar_qr_alimentacion_masivo(request):
     except (ValueError, UnicodeDecodeError):
         return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
     meal_type = str(payload.get('meal_type') or '').strip().upper()
+    if int(payload.get('sede') or 0) == TRANSPORT_SITE_ID:
+        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
     items = payload.get('items') or []
     if meal_type not in {'LUNCH', 'DINNER'} or not isinstance(items, list) or not items:
         return JsonResponse({'status': 'error', 'message': 'Seleccione trabajadores y tipo de alimentación.'}, status=400)
 
+    today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
     created_count = skipped_count = rejected_count = 0
     details = []
     for item in items[:500]:
@@ -1087,6 +1172,9 @@ def generar_qr_alimentacion_masivo(request):
         try:
             service_date = date.fromisoformat(str(item.get('service_date') or '').strip())
         except ValueError:
+            rejected_count += 1
+            continue
+        if service_date != today:
             rejected_count += 1
             continue
         if MealVoucher.objects.filter(worker_document=document, meal_type=meal_type, service_date=service_date).exists():

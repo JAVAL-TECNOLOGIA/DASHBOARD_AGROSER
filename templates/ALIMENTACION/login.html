@@ -26,14 +26,16 @@
     <h1>ALIMENTACIÓN</h1>
     <div class="subtitle">Acceso para el concesionario</div>
   </div>
-  <div class="security"><i class="fa fa-shield-alt mr-1"></i>Ingrese con el usuario autorizado para pistolear los QR de almuerzo y cena.</div>
+  <div class="security"><i class="fa fa-shield-alt mr-1"></i>Ingrese el RUC del concesionario autorizado para leer los QR de almuerzo y cena.</div>
   <form method="post" autocomplete="off">
     {% csrf_token %}
-    <div class="form-group">{{ form.username }}</div>
-    <div class="form-group">{{ form.password }}</div>
+    <div class="form-group">
+      <label for="id_ruc" class="font-weight-bold">RUC DEL CONCESIONARIO</label>
+      {{ form.ruc }}
+    </div>
     {% if form.errors %}
       <div class="alert alert-danger">
-        {% if form.non_field_errors %}{{ form.non_field_errors|striptags }}{% else %}Usuario o contraseña incorrectos.{% endif %}
+        {% if form.non_field_errors %}{{ form.non_field_errors|striptags }}{% else %}Ingrese un RUC válido de 11 dígitos.{% endif %}
       </div>
     {% endif %}
     <button class="btn btn-success btn-block enter" type="submit"><i class="fa fa-sign-in-alt mr-2"></i>INGRESAR A ALIMENTACIÓN</button>

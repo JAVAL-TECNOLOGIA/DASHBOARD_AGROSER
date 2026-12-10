@@ -6,6 +6,10 @@ from apps.connection.odbc_config import get_django_db_options
 # Define la ruta base del proyecto
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Cuenta técnica aislada para demostraciones del portal del trabajador.
+# No concede permisos administrativos ni escribe personal ficticio en NISIRA.
+WORKER_PORTAL_DEMO_ENABLED = True
+
 # En el servidor NISIRA está compartido desde D:\NISIRA. Leer el disco local
 # evita depender de una sesión SMB para generar los PDF en producción.
 # Desde otros equipos se conserva el acceso por la VPN a la carpeta compartida.

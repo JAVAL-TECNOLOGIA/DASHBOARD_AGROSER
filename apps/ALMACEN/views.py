@@ -786,9 +786,9 @@ class OrdenCompraPdfView(OrdenCompraPermissionMixin, View):
             ('LEFTPADDING',(0,0),(-1,-1),7), ('RIGHTPADDING',(0,0),(-1,-1),7),
         ]))
 
-        commercial_address_label = 'DIRECCIÓN DEL PROVEEDOR' if self.IS_SERVICE_ORDER else 'DIRECCIÓN / LUGAR DE ENTREGA'
-        commercial_address = header[9] if self.IS_SERVICE_ORDER else (header[10] or header[9])
-        delivery_address = header[10] if self.IS_SERVICE_ORDER else (header[10] or header[9])
+        commercial_address_label = 'DIRECCIÓN DEL PROVEEDOR' if self.IS_SERVICE_ORDER else 'DIRECCIÓN'
+        commercial_address = header[9]
+        delivery_address = header[10]
         provider = Table([
             [Paragraph('PROVEEDOR', label), Paragraph('RUC', label), Paragraph('CONDICIÓN DE PAGO', label), Paragraph('MONEDA / T.C.', label)],
             [Paragraph(clean(header[7]), value), Paragraph(clean(header[8]), value), Paragraph(clean(header[15]), value), Paragraph('{} / {}'.format(clean(currency_name), money(header[14])), value)],

@@ -8,193 +8,171 @@
     <title>Escáner de Marcaciones</title>
     <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    {% if camera_scanner %}
+    <script src="/static/core/js/quagga.min.js"></script>
+    <script src="/static/core/js/zxing.min.js"></script>
+    {% endif %}
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap');
+
+        :root {
+            --brand: #078563;
+            --brand-dark: #075a48;
+            --navy: #17324d;
+            --muted: #68798a;
+            --line: #dfe7ec;
+            --surface: #ffffff;
+            --page: #edf3f5;
         }
-        
-        body, html {
-            height: 100vh;
-            width: 100vw;
-            overflow: hidden;
+
+        * { box-sizing: border-box; }
+        html, body { min-height: 100%; margin: 0; }
+        body {
+            background: var(--page);
+            color: var(--navy);
             font-family: 'Rajdhani', sans-serif;
         }
-        
+
         .content {
-            min-height: 100vh;
-            max-height: 100vh;
-            display: flex;
             align-items: center;
+            background:
+                radial-gradient(circle at 18% 22%, rgba(7,133,99,.08), transparent 28%),
+                radial-gradient(circle at 82% 78%, rgba(23,50,77,.07), transparent 30%),
+                linear-gradient(135deg, #f4f8f9, #e8f0f2);
+            display: flex;
             justify-content: center;
-            padding: 0 !important;
-            margin: 0 !important;
-            margin-left: 0 !important;
-            
-  background-image: url("/static/assets/css/transparent/images/fondo-marcador2.png");
-    background-size: contain;
-    background-repeat: repeat;
-    background-position: center;            
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            overflow: hidden;
-            z-index: 1000;
-        }
-        
-        #content.content::before {
-            display: none;
-        }
-        
-        .clock-container {
-            text-align: center;
-            width: 100%;
-            max-width: 1200px;
-            margin-bottom: 150px;
-            padding: 10px;
+            min-height: 100vh;
+            overflow: auto;
+            padding: 28px;
             position: relative;
-            z-index: 1;
         }
-        
-        .clock-container h1 {
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1.3em;
-            font-weight: 700;
-            color: #222;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 10px;
-            text-shadow: none;
-            animation: none;
-        }
-        
-        .analog-clock {
-            margin: 8px auto;
-            border: 6px solid #00d4ff;
-            border-radius: 50%;
-            box-shadow: 
-                0 0 25px rgba(0, 212, 255, 0.6),
-                inset 0 0 25px rgba(0, 212, 255, 0.2);
-            background: rgba(15, 32, 39, 0.8);
-            backdrop-filter: blur(10px);
-        }
-        
-        .digital-clock {
-            font-family: 'Rajdhani', monospace;
-            font-size: 2.5em;
-            font-weight: 700;
-            color: #222;
-            background: #fff;
-            border-radius: 8px;
-            padding: 10px 30px;
-            margin: 18px 0 18px 0;
-            letter-spacing: 4px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-            border: 1px solid #e0e0e0;
-            display: inline-block;
-        }
-        
-        .scanner-section {
-            max-width: 400px;
-            margin: 10px auto;
-            background: #fff;
-            padding: 24px 18px 18px 18px;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-            border: 1px solid #e0e0e0;
-        }
-        
-        .scanner-section h3 {
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1.1em;
-            font-weight: 600;
-            color: #222;
-            margin-bottom: 12px;
-            letter-spacing: 1px;
-        }
-        
-        .scanner-input {
+
+        .scanner-shell {
+            display: grid;
+            gap: 22px;
+            grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+            margin: auto;
+            max-width: 1080px;
+            position: relative;
             width: 100%;
-            padding: 12px;
-            font-size: 1.2em;
-            font-family: 'Rajdhani', sans-serif;
-            font-weight: 600;
+            z-index: 2;
+        }
+
+        .station-panel,
+        .scanner-section {
+            background: rgba(255,255,255,.96);
+            border: 1px solid rgba(213,225,231,.95);
+            border-radius: 22px;
+            box-shadow: 0 18px 55px rgba(23,50,77,.13);
+        }
+
+        .station-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 470px;
+            overflow: hidden;
+            padding: 38px;
+            position: relative;
+        }
+
+        .eyebrow {
+            color: var(--brand);
+            font-size: .82rem;
+            font-weight: 700;
+            letter-spacing: .15em;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .station-panel h1 {
+            font-size: clamp(2rem, 4vw, 3.35rem);
+            line-height: .98;
+            margin: 0;
+            max-width: 630px;
+        }
+
+        .station-description {
+            color: var(--muted);
+            font-size: 1.05rem;
+            line-height: 1.45;
+            margin: 18px 0 0;
+            max-width: 570px;
+        }
+
+        .station-card {
+            align-items: center;
+            background: #f5f9fa;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            display: grid;
+            gap: 14px;
+            grid-template-columns: 48px 1fr;
+            margin-top: 30px;
+            padding: 18px;
+        }
+
+        .station-icon {
+            align-items: center;
+            background: var(--brand);
+            border-radius: 14px;
+            color: #fff;
+            display: flex;
+            font-size: 1.2rem;
+            height: 48px;
+            justify-content: center;
+            width: 48px;
+        }
+
+        .station-card strong { display: block; font-size: 1.18rem; }
+        .station-card span { color: var(--muted); font-size: .92rem; }
+
+        .digital-clock {
+            color: var(--navy);
+            font-size: clamp(3.2rem, 8vw, 6.4rem);
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+            letter-spacing: .04em;
+            line-height: 1;
+            margin-top: 30px;
+        }
+
+        .scanner-section {
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 34px;
             text-align: center;
-            border: 1.5px solid #bbb;
-            border-radius: 8px;
-            background: #fafafa;
-            color: #222;
-            letter-spacing: 2px;
-            transition: border-color 0.2s;
         }
 
-        .scanner-input:focus {
-            outline: none;
-            border-color: #888;
-            box-shadow: 0 0 0 2px #e0e0e0;
-            transform: none;
-        }
-        
-        .scanner-input::placeholder {
-            color: #aaa;
-            font-weight: 400;
-        }
-        
         .scanner-icon {
-            font-size: 2.2em;
-            color: #888;
-            margin-bottom: 10px;
-            filter: none;
-            animation: none;
-        }
-        
-        .message-box {
-            margin-top: 12px;
-            padding: 12px;
-            border-radius: 8px;
-            font-family: 'Rajdhani', sans-serif;
-            font-size: 1em;
-            font-weight: 600;
-            display: none;
-            background: #f2f2f2;
-            color: #222;
-            border: 1px solid #e0e0e0;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+            align-items: center;
+            background: rgba(7,133,99,.11);
+            border-radius: 20px;
+            color: var(--brand);
+            display: flex;
+            font-size: 2rem;
+            height: 72px;
+            justify-content: center;
+            margin: 0 auto 18px;
+            width: 72px;
         }
 
-        .message-success {
-            background: #e6f4ea;
-            color: #1a4d2e;
-            border: 1px solid #b7e4c7;
-        }
-
-        .message-error {
-            background: #fbeaea;
-            color: #a94442;
-            border: 1px solid #f5c6cb;
-        }
-
-        .message-warning {
-            background: #fff8e1;
-            color: #8a6d1d;
-            border: 1px solid #ffe082;
-        }
+        .scanner-section h2 { font-size: 1.65rem; margin: 0 0 7px; }
+        .scanner-help { color: var(--muted); line-height: 1.4; margin: 0 auto 18px; max-width: 330px; }
 
         .connection-status {
             align-items: center;
-            border-radius: 20px;
+            align-self: center;
+            border-radius: 999px;
             display: inline-flex;
-            font-size: 0.9em;
+            font-size: .86rem;
             font-weight: 700;
-            gap: 7px;
+            gap: 8px;
             justify-content: center;
-            margin-bottom: 14px;
-            padding: 6px 12px;
+            margin-bottom: 18px;
+            padding: 7px 13px;
         }
 
         .connection-status::before {
@@ -205,123 +183,370 @@
             width: 8px;
         }
 
-        .status-checking {
-            background: #eef2f7;
-            color: #5f6b7a;
-        }
+        .status-checking { background: #eef2f7; color: #5f6b7a; }
+        .status-connected { background: #e6f4ea; color: #1a6b3c; }
+        .status-reconnecting { background: #fff8e1; color: #8a6d1d; }
+        .status-offline, .status-unavailable { background: #fbeaea; color: #a94442; }
 
-        .status-connected {
-            background: #e6f4ea;
-            color: #1a6b3c;
-        }
-
-        .status-reconnecting {
-            background: #fff8e1;
-            color: #8a6d1d;
-        }
-
-        .status-offline,
-        .status-unavailable {
-            background: #fbeaea;
-            color: #a94442;
-        }
-        
-        .attendance-link {
-            margin-top: 12px;
-            text-align: center;
-        }
-        
-        .attendance-link a {
+        .scanner-input {
+            background: #f8fafb;
+            border: 2px solid #cbd8df;
+            border-radius: 14px;
+            color: var(--navy);
             font-family: 'Rajdhani', sans-serif;
-            font-size: 0.95em;
-            font-weight: 600;
-            color: #444;
-            text-decoration: none;
-            padding: 10px 25px;
-            border: 1.5px solid #bbb;
-            border-radius: 30px;
-            transition: background 0.2s, color 0.2s;
-            display: inline-block;
-            letter-spacing: 1px;
-            background: #fafafa;
+            font-size: 1.55rem;
+            font-weight: 700;
+            height: 64px;
+            letter-spacing: .16em;
+            padding: 0 18px;
+            text-align: center;
+            transition: border-color .2s, box-shadow .2s, background .2s;
+            width: 100%;
         }
 
-        .attendance-link a:hover {
-            background: #e0e0e0;
-            color: #111;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-            border-color: #888;
+        .scanner-input:focus {
+            background: #fff;
+            border-color: var(--brand);
+            box-shadow: 0 0 0 4px rgba(7,133,99,.13);
+            outline: none;
         }
-        
-        .attendance-link a i {
-            margin-right: 10px;
+
+        .scanner-input::placeholder { color: #9aabb7; font-weight: 500; letter-spacing: .04em; }
+
+        .camera-reader {
+            background: #091d2a;
+            border-radius: 18px;
+            display: none;
+            margin-bottom: 18px;
+            min-height: 280px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .camera-reader.active { display: block; }
+        .camera-reader video { display: block; height: 100%; min-height: 280px; object-fit: cover; width: 100%; }
+        .camera-reader canvas { display: none; }
+
+        .camera-frame {
+            border: 3px solid rgba(255,255,255,.92);
+            border-radius: 18px;
+            box-shadow: 0 0 0 999px rgba(5,22,31,.34), 0 0 24px rgba(7,133,99,.55);
+            height: 130px;
+            left: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 390px;
+            width: 84%;
+        }
+
+        .camera-frame::after {
+            animation: qr-scan-line 1.65s ease-in-out infinite;
+            background: #35e5a7;
+            box-shadow: 0 0 12px #35e5a7;
+            content: '';
+            height: 3px;
+            left: 10px;
+            position: absolute;
+            right: 10px;
+            top: 14px;
+        }
+
+        @keyframes qr-scan-line {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(94px); }
+        }
+
+        .camera-status {
+            background: rgba(5,22,31,.78);
+            border-radius: 999px;
+            bottom: 12px;
+            color: #fff;
+            font-size: .84rem;
+            font-weight: 700;
+            left: 50%;
+            padding: 7px 12px;
+            position: absolute;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        .camera-actions { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+        .camera-action {
+            border: 0;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: .95rem;
+            font-weight: 700;
+            min-height: 46px;
+            padding: 10px 14px;
+        }
+        .camera-action-primary { background: var(--brand); color: #fff; }
+        .camera-action-secondary { background: #e9eff2; color: var(--navy); }
+        .manual-label { color: var(--muted); display: block; font-size: .83rem; font-weight: 700; margin: 0 0 8px; text-align: left; }
+
+        .message-box {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            display: none;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-top: 16px;
+            min-height: 52px;
+            padding: 14px;
+        }
+
+        .message-success { background: #e6f4ea; border-color: #b7e4c7; color: #1a4d2e; }
+        .message-error { background: #fbeaea; border-color: #f5c6cb; color: #a94442; }
+        .message-warning { background: #fff8e1; border-color: #ffe082; color: #8a6d1d; }
+
+        .attendance-link {
+            display: grid;
+            gap: 10px;
+            grid-template-columns: 1fr 1fr;
+            margin-top: 22px;
+        }
+
+        .attendance-link a {
+            align-items: center;
+            background: #fff;
+            border: 1px solid #cad6dc;
+            border-radius: 12px;
+            color: var(--navy);
+            display: flex;
+            font-size: .9rem;
+            font-weight: 700;
+            gap: 8px;
+            justify-content: center;
+            min-height: 44px;
+            padding: 9px 12px;
+            text-decoration: none;
+            transition: .2s ease;
+        }
+
+        .attendance-link a:hover { border-color: var(--brand); color: var(--brand); transform: translateY(-1px); }
+
+        .holiday-badge {
+            align-items: center;
+            background: #fff;
+            border: 1px solid rgba(255,255,255,.5);
+            border-radius: 999px;
+            color: #a31323;
+            display: none;
+            font-size: .82rem;
+            font-weight: 700;
+            gap: 7px;
+            padding: 7px 13px;
+            position: absolute;
+            right: 24px;
+            top: 24px;
+        }
+
+        .season-brand {
+            align-items: center;
+            display: none;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 26px;
+            position: relative;
+            z-index: 3;
+        }
+
+        .season-brand img {
+            height: 48px;
+            max-width: 220px;
+            object-fit: contain;
+            object-position: left center;
+            width: auto;
+        }
+
+        .asparagus-accent {
+            border-radius: 999px 0 20px 0;
+            bottom: 0;
+            display: none;
+            height: 142px;
+            object-fit: cover;
+            opacity: .13;
+            pointer-events: none;
+            position: absolute;
+            right: 0;
+            width: 225px;
+        }
+
+        .snowfall {
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            position: fixed;
+            z-index: 1;
+        }
+
+        .snowflake {
+            animation: snow-fall linear infinite;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 6px rgba(255,255,255,.7);
+            position: absolute;
+            top: -20px;
+        }
+
+        @keyframes snow-fall {
+            0% { transform: translate3d(0, -30px, 0) rotate(0deg); }
+            50% { transform: translate3d(28px, 50vh, 0) rotate(180deg); }
+            100% { transform: translate3d(-18px, 105vh, 0) rotate(360deg); }
+        }
+
+        .christmas-theme .content {
+            background:
+                radial-gradient(circle at 15% 15%, rgba(255,255,255,.95) 0 2px, transparent 3px) 0 0/42px 42px,
+                radial-gradient(circle at 80% 40%, rgba(255,255,255,.75) 0 2px, transparent 3px) 0 0/58px 58px,
+                linear-gradient(135deg, #0b573f 0%, #06392d 48%, #7e141d 100%);
+        }
+
+        .christmas-theme .holiday-badge { display: inline-flex; }
+        .christmas-theme .season-brand { display: flex; }
+        .christmas-theme .asparagus-accent { display: block; }
+        .christmas-theme .station-panel { border-top: 6px solid #ba1d2b; }
+        .christmas-theme .scanner-section { border-top: 6px solid #078563; }
+        .christmas-theme .station-icon { background: #ba1d2b; }
+        .christmas-theme .eyebrow { color: #a31323; }
+        .christmas-theme .scanner-icon { background: rgba(186,29,43,.10); color: #a31323; }
+
+        @media (max-width: 850px) {
+            .content { align-items: flex-start; padding: 18px; }
+            .scanner-shell { grid-template-columns: 1fr; max-width: 600px; }
+            .station-panel { min-height: auto; padding: 28px; }
+            .digital-clock { font-size: 4.4rem; }
+            .scanner-section { padding: 28px; }
+            .holiday-badge { position: static; margin-bottom: 18px; width: max-content; }
+            .season-brand { align-items: flex-start; flex-direction: column; }
+            .season-brand .holiday-badge { margin-bottom: 0; }
+            .season-brand img { height: 42px; max-width: 190px; }
+        }
+
+        @media (max-width: 480px) {
+            .content { padding: 10px; }
+            .station-panel, .scanner-section { border-radius: 16px; padding: 22px; }
+            .station-panel h1 { font-size: 2rem; }
+            .digital-clock { font-size: 3.2rem; }
+            .attendance-link { grid-template-columns: 1fr; }
+            .scanner-input { font-size: 1.3rem; }
+            .camera-reader, .camera-reader video { min-height: 245px; }
+            .camera-frame { height: 118px; width: 88%; }
+            @keyframes qr-scan-line { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(82px); } }
         }
     </style>
 </head>
-<body>
-    <div class="content">
-        <div class="container-fluid">
-        <div class="clock-container">
-            <h1 style="color: #000000ff; margin-bottom: 10px;">
-                <i class="fas fa-clock"></i> SISTEMA DE CONTROL DE ASISTENCIA
-            </h1>
-            <div style="background: #fff; padding: 12px 25px; border-radius: 8px; margin-bottom: 20px; display: inline-block; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <h2 style="margin: 0; color: #00d4ff; font-size: 1.3em; font-weight: 600;">
-                    <i class="fas fa-map-marker-alt"></i> {{ sede_nombre }}
-                </h2>
-                <p style="margin: 5px 0 0 0; color: #666; font-size: 0.95em;">
-                    <i class="fas fa-location-arrow"></i> {{ sede_ubicacion }}
-                </p>
-            </div>
-            
-            <div class="digital-clock" id="digitalClock">00:00:00</div>
-            
-            <div class="scanner-section">
-                <div class="scanner-icon">
-                    <i class="fas fa-barcode"></i>
+<body class="{% if christmas_theme %}christmas-theme{% endif %}">
+    {% if christmas_theme %}<div class="snowfall" id="snowfall" aria-hidden="true"></div>{% endif %}
+    <main class="content">
+        <section class="scanner-shell" aria-label="Control de asistencia">
+            <article class="station-panel">
+                <div>
+                    {% if christmas_theme %}
+                    <div class="season-brand">
+                        <img src="/static/assets/img/logo/agroservice-corporativo.png" alt="Agroservice">
+                        <div class="holiday-badge"><i class="fas fa-gift"></i> Navidad Agroservice · hasta el 25 de diciembre</div>
+                    </div>
+                    <img class="asparagus-accent" src="/static/assets/img/logo/fondo-esp.jpg" alt="">
+                    {% endif %}
+                    <div class="eyebrow"><i class="fas fa-user-clock"></i> Control de asistencia</div>
+                    <h1>Registra tu ingreso o salida</h1>
+                    <p class="station-description">Acerca tu fotocheck al lector. La confirmación aparecerá inmediatamente en pantalla.</p>
+
+                    <div class="station-card">
+                        <div class="station-icon"><i class="fas fa-map-marker-alt"></i></div>
+                        <div>
+                            <strong>{{ sede_nombre }}</strong>
+                            <span>{{ sede_ubicacion }}</span>
+                        </div>
+                    </div>
                 </div>
-                <h3 style="color: #00d4ff; margin-bottom: 20px;">Escanee su código de barras</h3>
+                <div class="digital-clock" id="digitalClock" aria-label="Hora actual">00:00:00</div>
+            </article>
+
+            <article class="scanner-section">
+                <div class="scanner-icon"><i class="fas fa-barcode"></i></div>
+                <h2>{% if pda_scanner %}Pistolea el código de barras{% elif camera_scanner %}Escanea el código de barras{% else %}Escanea tu código{% endif %}</h2>
+                <p class="scanner-help">{% if pda_scanner %}Use la pistola del PDA sobre el código de barras del DNI. La marcación se registra automáticamente.{% elif camera_scanner %}Coloca horizontalmente el código de barras del trabajador dentro del recuadro. El registro es automático.{% else %}Mantén el código frente al lector o ingresa los 8 dígitos y presiona Enter.{% endif %}</p>
                 <div id="connectionStatus" class="connection-status status-checking">
                     <span>Verificando</span>
                 </div>
+                {% if camera_scanner %}
+                <div id="cameraReader" class="camera-reader" aria-label="Lector de código de barras por cámara">
+                    <video id="cameraVideo" playsinline muted></video>
+                    <canvas id="cameraCanvas"></canvas>
+                    <div class="camera-frame" aria-hidden="true"></div>
+                    <div id="cameraStatus" class="camera-status">Preparando cámara…</div>
+                </div>
+                <div class="camera-actions">
+                    <button type="button" id="startCamera" class="camera-action camera-action-primary"><i class="fas fa-camera"></i> Activar cámara</button>
+                    <button type="button" id="switchCamera" class="camera-action camera-action-secondary"><i class="fas fa-sync-alt"></i> Cambiar cámara</button>
+                </div>
+                <span class="manual-label">Ingreso manual de respaldo</span>
+                {% endif %}
                 <form id="scannerForm">
                     {% csrf_token %}
-                    <input 
-                        type="text" 
-                        id="scannerInput" 
-                        class="scanner-input" 
-                        placeholder="Código de barras"
+                    <input
+                        type="text"
+                        id="scannerInput"
+                        class="scanner-input"
+                        placeholder="{% if pda_scanner %}Esperando lectura del PDA…{% else %}Código personal{% endif %}"
+                        aria-label="Código personal de ocho dígitos"
                         autofocus
                         autocomplete="off"
-                        maxlength="8"
+                        maxlength="{% if pda_scanner %}32{% else %}8{% endif %}"
                         pattern="\d{8}"
                         inputmode="numeric"
+                        enterkeyhint="done"
                     >
                 </form>
-                
-                <div id="messageBox" class="message-box"></div>
-            </div>
-            
-            <div class="attendance-link">
-                <a href="{% url 'marcaciones_sede' id_sede %}">
-                    <i class="fas fa-list"></i> Ver Marcaciones de esta Sede
-                </a>
-                <a href="{% url 'marcadores' %}" style="margin-left: 10px;">
-                    <i class="fas fa-arrow-left"></i> Volver a Sedes
-                </a>
-            </div>
-        </div>
-    </div>
-    </div>
+                <div id="messageBox" class="message-box" role="status" aria-live="polite"></div>
+
+                <nav class="attendance-link" aria-label="Acciones del escáner">
+                    <a href="{% url 'marcaciones_sede' id_sede %}">
+                        <i class="fas fa-list"></i> Ver marcaciones
+                    </a>
+                    <a href="{% url 'marcadores' %}">
+                        <i class="fas fa-arrow-left"></i> Volver a sedes
+                    </a>
+                </nav>
+            </article>
+        </section>
+    </main>
 
 <script>
 $(document).ready(function() {
+    const snowfall = document.getElementById('snowfall');
+    if (snowfall) {
+        for (let i = 0; i < 42; i += 1) {
+            const flake = document.createElement('span');
+            const size = 3 + Math.random() * 7;
+            flake.className = 'snowflake';
+            flake.style.left = `${Math.random() * 100}%`;
+            flake.style.height = `${size}px`;
+            flake.style.width = `${size}px`;
+            flake.style.opacity = `${0.35 + Math.random() * 0.55}`;
+            flake.style.animationDelay = `${-Math.random() * 12}s`;
+            flake.style.animationDuration = `${8 + Math.random() * 10}s`;
+            snowfall.appendChild(flake);
+        }
+    }
+
     const scannerInput = $('#scannerInput');
+    const cameraScanner = {{ camera_scanner|yesno:"true,false" }};
+    const pdaScanner = {{ pda_scanner|yesno:"true,false" }};
     const heartbeatInterval = 30000;
     const heartbeatFailureLimit = 3;
     let heartbeatFailures = 0;
     let heartbeatInProgress = false;
     let lastHeartbeatAt = 0;
+    let markInFlight = false;
+    let lastAcceptedCode = '';
+    let lastAcceptedAt = 0;
+    let pdaSubmitTimer = null;
+    const duplicateLockMs = 3500;
 
     const connectionStates = {
         checking: 'Verificando',
@@ -415,13 +640,26 @@ $(document).ready(function() {
         }
     });
     
-    $('#scannerForm').on('submit', function(e) {
-        e.preventDefault();
-        const codigo = $('#scannerInput').val().trim();
+    function submitAttendanceCode(codigo, source) {
+        codigo = String(codigo || '').trim();
         if(!/^\d{8}$/.test(codigo)) {
             showMessage('Por favor ingrese o escanee el código personal', 'error');
             return;
         }
+
+        const now = Date.now();
+        if(markInFlight || (codigo === lastAcceptedCode && now - lastAcceptedAt < duplicateLockMs)) {
+            return;
+        }
+
+        markInFlight = true;
+        lastAcceptedCode = codigo;
+        lastAcceptedAt = now;
+        scannerInput.prop('disabled', true);
+        if(cameraScanner) {
+            $('#cameraStatus').text('Registrando marcación…');
+        }
+
         $.ajax({
             url: '{% url "procesar_marcacion" %}',
             method: 'POST',
@@ -430,6 +668,7 @@ $(document).ready(function() {
                 codigo_personal: codigo,
                 id_sede: {{ id_sede }}
             }),
+            timeout: 6000,
             success: function(response) {
                 heartbeatFailures = 0;
                 setConnectionStatus('connected');
@@ -439,7 +678,6 @@ $(document).ready(function() {
                     showMessage(response.message, 'error');
                 }
                 scannerInput.val('');
-                focusScanner();
             },
             error: function(xhr) {
                 let message = 'Error al procesar la marcación';
@@ -457,10 +695,295 @@ $(document).ready(function() {
                 }
                 showMessage(message, messageType);
                 scannerInput.val('');
-                focusScanner();
+            },
+            complete: function() {
+                window.setTimeout(function() {
+                    markInFlight = false;
+                    scannerInput.prop('disabled', false);
+                    if(cameraScanner) {
+                        $('#cameraStatus').text('Buscando código de barras…');
+                    }
+                    focusScanner();
+                }, source === 'camera' ? 80 : 180);
             }
         });
+    }
+
+    $('#scannerForm').on('submit', function(e) {
+        e.preventDefault();
+        window.clearTimeout(pdaSubmitTimer);
+        submitAttendanceCode(scannerInput.val(), pdaScanner ? 'pda' : 'manual');
     });
+
+    if (pdaScanner) {
+        scannerInput.on('input', function() {
+            const code = String(scannerInput.val() || '').replace(/\D/g, '');
+            scannerInput.val(code);
+            window.clearTimeout(pdaSubmitTimer);
+            if (code.length === 8) {
+                pdaSubmitTimer = window.setTimeout(function() {
+                    submitAttendanceCode(code, 'pda');
+                }, 45);
+            } else if (code.length > 8) {
+                scannerInput.val('');
+                showMessage('El código leído no corresponde a un DNI de 8 dígitos.', 'error');
+            }
+        });
+    }
+
+    {% if camera_scanner %}
+    const cameraVideo = document.getElementById('cameraVideo');
+    const cameraCanvas = document.getElementById('cameraCanvas');
+    const cameraContext = cameraCanvas.getContext('2d', {willReadFrequently: true});
+    let cameraStream = null;
+    let cameraRunning = false;
+    let cameraFacingMode = 'environment';
+    let barcodeDetector = null;
+    let zxingReader = null;
+    let quaggaBusy = false;
+    let barcodeCandidate = '';
+    let barcodeCandidateCount = 0;
+    let barcodeCandidateAt = 0;
+    let scanScheduled = false;
+    let lastFallbackScanAt = 0;
+
+    const linearBarcodeFormats = [
+        'code_128', 'code_39', 'code_93'
+    ];
+
+    if ('BarcodeDetector' in window && typeof BarcodeDetector.getSupportedFormats === 'function') {
+        BarcodeDetector.getSupportedFormats().then(function(supportedFormats) {
+            const enabledFormats = linearBarcodeFormats.filter(function(format) {
+                return supportedFormats.includes(format);
+            });
+            if (enabledFormats.length) {
+                barcodeDetector = new BarcodeDetector({formats: enabledFormats});
+            }
+        }).catch(function() {
+            barcodeDetector = null;
+        });
+    }
+
+    if (window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+        try {
+            const hints = new Map();
+            const formats = [
+                window.ZXing.BarcodeFormat.CODE_128,
+                window.ZXing.BarcodeFormat.CODE_39,
+                window.ZXing.BarcodeFormat.CODE_93
+            ];
+            hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+            zxingReader = new window.ZXing.BrowserMultiFormatReader(hints);
+        } catch (error) {
+            zxingReader = null;
+        }
+    }
+
+    function barcodePersonalCode(rawValue) {
+        const value = String(rawValue || '').trim();
+        const exact = value.match(/^\d{8}$/);
+        if (exact) {
+            return exact[0];
+        }
+        const embedded = value.match(/(?:^|\D)(\d{8})(?:\D|$)/);
+        return embedded ? embedded[1] : '';
+    }
+
+    function decodeWithQuagga() {
+        if (!window.Quagga || quaggaBusy) {
+            return Promise.resolve('');
+        }
+        quaggaBusy = true;
+        return new Promise(function(resolve) {
+            window.Quagga.decodeSingle({
+                src: cameraCanvas.toDataURL('image/jpeg', 0.86),
+                numOfWorkers: Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)),
+                locate: true,
+                locator: {patchSize: 'medium', halfSample: true},
+                decoder: {
+                    readers: [
+                        'code_128_reader', 'code_39_reader', 'code_93_reader'
+                    ],
+                    multiple: false
+                }
+            }, function(result) {
+                quaggaBusy = false;
+                resolve(result && result.codeResult ? result.codeResult.code : '');
+            });
+        });
+    }
+
+    function stopCamera() {
+        cameraRunning = false;
+        scanScheduled = false;
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(function(track) { track.stop(); });
+            cameraStream = null;
+        }
+    }
+
+    async function detectQrValue() {
+        if (cameraVideo.readyState < 2) {
+            return '';
+        }
+
+        if (barcodeDetector) {
+            const codes = await barcodeDetector.detect(cameraVideo);
+            return codes.length ? codes[0].rawValue : '';
+        }
+
+        const now = performance.now();
+        if (now - lastFallbackScanAt < 85) {
+            return '';
+        }
+        lastFallbackScanAt = now;
+
+        // ZXing procesa una franja central horizontal: menos píxeles y mayor velocidad.
+        const sourceWidth = cameraVideo.videoWidth;
+        const sourceHeight = cameraVideo.videoHeight;
+        const cropWidth = Math.max(1, Math.round(sourceWidth * 0.92));
+        const cropHeight = Math.max(1, Math.round(sourceHeight * 0.42));
+        const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
+        const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
+        const targetWidth = Math.min(960, cropWidth);
+        const targetHeight = Math.max(1, Math.round(cropHeight * (targetWidth / cropWidth)));
+        cameraCanvas.width = targetWidth;
+        cameraCanvas.height = targetHeight;
+        cameraContext.drawImage(
+            cameraVideo,
+            cropX, cropY, cropWidth, cropHeight,
+            0, 0, targetWidth, targetHeight
+        );
+        const quaggaValue = await decodeWithQuagga();
+        if (quaggaValue) {
+            return quaggaValue;
+        }
+        if (!zxingReader) {
+            return '';
+        }
+        const result = zxingReader.decodeFromCanvas(cameraCanvas);
+        return result ? result.getText() : '';
+    }
+
+    function scheduleNextScan() {
+        if (!cameraRunning || scanScheduled) {
+            return;
+        }
+        scanScheduled = true;
+        const run = function() {
+            scanScheduled = false;
+            cameraScanLoop();
+        };
+        if (typeof cameraVideo.requestVideoFrameCallback === 'function') {
+            cameraVideo.requestVideoFrameCallback(run);
+        } else {
+            window.requestAnimationFrame(run);
+        }
+    }
+
+    async function cameraScanLoop() {
+        if (!cameraRunning) {
+            return;
+        }
+
+        if (!markInFlight) {
+            try {
+                const rawValue = await detectQrValue();
+                const personalCode = barcodePersonalCode(rawValue);
+                if (personalCode) {
+                    const now = Date.now();
+                    if (personalCode !== barcodeCandidate || now - barcodeCandidateAt > 1600) {
+                        barcodeCandidate = personalCode;
+                        barcodeCandidateCount = 1;
+                        barcodeCandidateAt = now;
+                        $('#cameraStatus').text('DNI detectado · confirmando lectura…');
+                        scheduleNextScan();
+                        return;
+                    }
+                    barcodeCandidateCount += 1;
+                    barcodeCandidateAt = now;
+                    if (barcodeCandidateCount < 2) {
+                        scheduleNextScan();
+                        return;
+                    }
+                    barcodeCandidate = '';
+                    barcodeCandidateCount = 0;
+                    if (navigator.vibrate) {
+                        navigator.vibrate(80);
+                    }
+                    submitAttendanceCode(personalCode, 'camera');
+                }
+            } catch (error) {
+                // Una imagen intermedia inválida no debe detener el lector continuo.
+            }
+        }
+
+        scheduleNextScan();
+    }
+
+    async function startCamera() {
+        stopCamera();
+        $('#cameraReader').addClass('active');
+        $('#cameraStatus').text('Solicitando cámara…');
+
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {
+                    facingMode: {ideal: cameraFacingMode},
+                    width: {ideal: 1280},
+                    height: {ideal: 720},
+                    frameRate: {ideal: 45, min: 24, max: 60}
+                }
+            });
+            cameraVideo.srcObject = cameraStream;
+            await cameraVideo.play();
+            const videoTrack = cameraStream.getVideoTracks()[0];
+            if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+                const capabilities = typeof videoTrack.getCapabilities === 'function'
+                    ? videoTrack.getCapabilities()
+                    : {};
+                const advanced = [];
+                if (capabilities.focusMode && capabilities.focusMode.includes('continuous')) {
+                    advanced.push({focusMode: 'continuous'});
+                }
+                if (capabilities.zoom && Number(capabilities.zoom.max) > 1) {
+                    advanced.push({zoom: Math.min(2, Number(capabilities.zoom.max))});
+                }
+                if (advanced.length) {
+                    videoTrack.applyConstraints({advanced: advanced}).catch(function() {});
+                }
+            }
+            cameraRunning = true;
+            $('#cameraStatus').text('Lector rápido activo · acerque el código al recuadro');
+            scheduleNextScan();
+        } catch (error) {
+            cameraRunning = false;
+            $('#cameraStatus').text('No se pudo abrir la cámara');
+            showMessage('Habilite el permiso de cámara o use el ingreso manual.', 'warning');
+        }
+    }
+
+    $('#startCamera').on('click', startCamera);
+    $('#switchCamera').on('click', function() {
+        cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+        startCamera();
+    });
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') {
+            stopCamera();
+        }
+    });
+    window.addEventListener('beforeunload', stopCamera);
+
+    // En móviles se intenta iniciar de inmediato; el botón permanece como respaldo.
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        startCamera();
+    } else {
+        $('#cameraStatus').text('Cámara no compatible');
+        showMessage('Este navegador no permite lectura de códigos de barras por cámara.', 'warning');
+    }
+    {% endif %}
     
     
     function showMessage(message, type) {
