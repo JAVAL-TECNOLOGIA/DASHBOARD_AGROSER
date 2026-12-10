@@ -66,11 +66,28 @@ class OrdenCompraDataView(OrdenCompraPermissionMixin, View):
         if fecha_inicio > fecha_fin:
             return JsonResponse({'success': False, 'message': 'El rango de fechas no es válido.'}, status=400)
 
+        # estado = request.GET.get('estado', '').strip()
+        # proveedor = request.GET.get('proveedor', '').strip()
+        # area = request.GET.get('area', '').strip()
+        # condiciones = ['CAST(OC.FECHA AS date) BETWEEN ? AND ?']
+        # parametros = [fecha_inicio, fecha_fin]
         estado = request.GET.get('estado', '').strip()
         proveedor = request.GET.get('proveedor', '').strip()
         area = request.GET.get('area', '').strip()
-        condiciones = ['CAST(OC.FECHA AS date) BETWEEN ? AND ?']
-        parametros = [fecha_inicio, fecha_fin]
+        serie = request.GET.get('serie', '').strip()
+        documento = request.GET.get('documento', '').strip()
+        condiciones = []
+        parametros = []
+        if documento:
+            correlativo = documento.split('-')[-1].strip() or documento
+            condiciones.append("RTRIM(ISNULL(OC.NUMERO,'')) LIKE ?")
+            parametros.append('%' + correlativo + '%')
+        else:
+            condiciones.append('CAST(OC.FECHA AS date) BETWEEN ? AND ?')
+            parametros.extend([fecha_inicio, fecha_fin])
+        if serie:
+            condiciones.append("RTRIM(ISNULL(OC.SERIE,'')) LIKE ?")
+            parametros.append('%' + serie + '%')
         if estado:
             condiciones.append('OC.IDESTADO = ?')
             parametros.append(estado)
@@ -978,11 +995,28 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
         if fecha_inicio > fecha_fin:
             return JsonResponse({'success': False, 'message': 'El rango de fechas no es válido.'}, status=400)
 
+        # estado = request.GET.get('estado', '').strip()
+        # proveedor = request.GET.get('proveedor', '').strip()
+        # area = request.GET.get('area', '').strip()
+        # condiciones = ['CAST(OS.FECHA AS date) BETWEEN ? AND ?']
+        # parametros = [fecha_inicio, fecha_fin]
         estado = request.GET.get('estado', '').strip()
         proveedor = request.GET.get('proveedor', '').strip()
         area = request.GET.get('area', '').strip()
-        condiciones = ['CAST(OS.FECHA AS date) BETWEEN ? AND ?']
-        parametros = [fecha_inicio, fecha_fin]
+        serie = request.GET.get('serie', '').strip()
+        documento = request.GET.get('documento', '').strip()
+        condiciones = []
+        parametros = []
+        if documento:
+            correlativo = documento.split('-')[-1].strip() or documento
+            condiciones.append("RTRIM(ISNULL(OS.NUMERO,'')) LIKE ?")
+            parametros.append('%' + correlativo + '%')
+        else:
+            condiciones.append('CAST(OS.FECHA AS date) BETWEEN ? AND ?')
+            parametros.extend([fecha_inicio, fecha_fin])
+        if serie:
+            condiciones.append("RTRIM(ISNULL(OS.SERIE,'')) LIKE ?")
+            parametros.append('%' + serie + '%')
         if estado:
             condiciones.append('OS.IDESTADO = ?')
             parametros.append(estado)
