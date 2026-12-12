@@ -378,7 +378,11 @@ $(document).ready(function() {
     
     filtrarAsistencias();
     $('#solo-incompletas').on('change', function() { renderizarAsistencias(asistenciasActuales); });
-    $('#filtro-alimentacion').on('change', function() { renderizarAsistencias(asistenciasActuales); actualizarBotonMasivo(); });
+    $('#filtro-alimentacion').on('change', function() {
+        // La elegibilidad de cena cambia a las 17:00. Consultar nuevamente
+        // evita reutilizar el estado cargado antes de esa hora.
+        filtrarAsistencias();
+    });
     $('#asistenciasTable tbody').on('change', '.meal-select', function() {
         const item = {document: String($(this).data('document')), service_date: String($(this).data('date'))};
         const key = claveQrMasivo(item);
@@ -401,6 +405,7 @@ function filtrarAsistencias() {
     $.ajax({
         url: '/marcadores/api/asistencias/',
         method: 'GET',
+        cache: false,
         data: {
             fecha_inicio: fechaInicio,
             fecha_fin: fechaFin,

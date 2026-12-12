@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView
 from django.http import HttpResponse
@@ -897,6 +898,7 @@ class marcaciones_sede(TemplateView):
 # API: Obtener asistencias con filtros (incluye filtro por sede)
 # ===============================
 @csrf_exempt
+@never_cache
 def obtener_asistencias(request):
     if request.method == 'GET':
         try:
