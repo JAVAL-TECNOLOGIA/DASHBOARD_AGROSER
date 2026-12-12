@@ -972,6 +972,7 @@ def obtener_asistencias(request):
                 for row in rows if row[5]
             }
             today = timezone.localdate()
+            current_time = timezone.localtime().time()
             MealVoucher.cleanup_expired(today)
             generated_meals = set()
             if worker_documents and today in row_dates:
@@ -1078,8 +1079,10 @@ def obtener_asistencias(request):
                     ,'ALIMENTACION_HABILITADA': meal_enabled
                     ,'ALMUERZO_ELEGIBLE': bool(meal_enabled and is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
                     ,'CENA_ELEGIBLE': bool(
-                        meal_enabled and is_today and row[3] and row[4] and (
-                            row[4] >= DINNER_ELIGIBILITY_TIME
+                        meal_enabled and is_today and current_time >= DINNER_ELIGIBILITY_TIME
+                        and row[3] and (
+                            not row[4]
+                            or row[4] >= DINNER_ELIGIBILITY_TIME
                             or row[4] < row[3]
                         )
                     )
@@ -1138,7 +1141,7 @@ def generar_qr_alimentacion(request):
             message = (
                 'No corresponde QR de almuerzo: el ingreso fue posterior a las 11:30.'
                 if meal_type == 'LUNCH'
-                else 'No corresponde QR de cena: no existe una salida a partir de las 17:00.'
+                else 'El QR de cena se habilita desde las 17:00 y no corresponde si la salida fue anterior.'
             )
             return JsonResponse({'status': 'error', 'message': message}, status=409)
         voucher = MealVoucher.objects.create(

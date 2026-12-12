@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timedelta
 import pyodbc
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.utils import timezone
 
 
 DINNER_ELIGIBILITY_TIME = time(17, 0)
@@ -83,21 +84,28 @@ class WorkerAttendanceService:
             "overnight": sum(item["overnight"] for item in shifts),
         }
 
-    def meal_eligibility(self, document, service_date):
+    def meal_eligibility(self, document, service_date, current_at=None):
         shifts = self.list(document, service_date, service_date + timedelta(days=1))
         workday_shifts = [item for item in shifts if item["entry_date"] == service_date]
         lunch = any(
             item["entry_time"] is not None and item["entry_time"] <= time(11, 30)
             for item in workday_shifts
         )
+        now = current_at or timezone.localtime()
         dinner_limit = datetime.combine(service_date, DINNER_ELIGIBILITY_TIME)
-        dinner = False
-        for item in workday_shifts:
-            if item["exit_date"] is None or item["exit_time"] is None:
-                continue
-            if datetime.combine(item["exit_date"], item["exit_time"]) >= dinner_limit:
-                dinner = True
-                break
+        dinner = bool(
+            service_date == now.date()
+            and now.time() >= DINNER_ELIGIBILITY_TIME
+            and any(
+                item["entry_time"] is not None
+                and (
+                    item["exit_date"] is None
+                    or item["exit_time"] is None
+                    or datetime.combine(item["exit_date"], item["exit_time"]) >= dinner_limit
+                )
+                for item in workday_shifts
+            )
+        )
         return {"LUNCH": lunch, "DINNER": dinner}
 
     @staticmethod

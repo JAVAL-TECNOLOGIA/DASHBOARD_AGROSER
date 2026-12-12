@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -20,11 +20,15 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
         self.assertEqual(shifts[0]["exit_date"], date(2026, 12, 3))
         self.assertTrue(shifts[0]["overnight"])
         self.assertEqual(
-            service.meal_eligibility("99999999", date(2026, 12, 1)),
+            service.meal_eligibility(
+                "99999999", date(2026, 12, 1), datetime(2026, 12, 1, 18)
+            ),
             {"LUNCH": True, "DINNER": True},
         )
         self.assertEqual(
-            service.meal_eligibility("99999999", date(2026, 12, 2)),
+            service.meal_eligibility(
+                "99999999", date(2026, 12, 2), datetime(2026, 12, 2, 18)
+            ),
             {"LUNCH": False, "DINNER": True},
         )
 
@@ -57,15 +61,25 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
 
     def test_dinner_is_available_from_1700(self):
         before_limit = [(1, time(8), time(16, 59), date(2026, 12, 12), "PLANTA")]
-        at_limit = [(2, time(8), time(17, 0), date(2026, 12, 12), "PLANTA")]
+        open_shift = [(2, time(8), None, date(2026, 12, 12), "PLANTA")]
 
         self.assertFalse(
             WorkerAttendanceService(query_runner=lambda *args: before_limit)
-            .meal_eligibility("12345678", date(2026, 12, 12))["DINNER"]
+            .meal_eligibility(
+                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 17)
+            )["DINNER"]
+        )
+        self.assertFalse(
+            WorkerAttendanceService(query_runner=lambda *args: open_shift)
+            .meal_eligibility(
+                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 16, 59)
+            )["DINNER"]
         )
         self.assertTrue(
-            WorkerAttendanceService(query_runner=lambda *args: at_limit)
-            .meal_eligibility("12345678", date(2026, 12, 12))["DINNER"]
+            WorkerAttendanceService(query_runner=lambda *args: open_shift)
+            .meal_eligibility(
+                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 17)
+            )["DINNER"]
         )
 
 
