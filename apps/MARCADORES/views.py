@@ -31,7 +31,8 @@ _portalaei_reconnect_lock = threading.Lock()
 
 MARKER_ENTRY_EDITORS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
 MARKER_HISTORY_ADMINS = {'JALCANTARA', 'YGARCIA'}
-MARKER_ERP_SYNC_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
+MARKER_MEAL_QR_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
+MARKER_ERP_SYNC_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
 MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
 MARKER_GENERAL_PAYROLL_CODE = 'ERG'
 MARKER_GENERAL_PAYROLL_CACHE_KEY = 'marcadores:planilla:erg:codigos:v1'
@@ -67,6 +68,14 @@ def _can_sync_marker_erp(user):
     return bool(
         getattr(user, 'is_authenticated', False)
         and _marker_username(user) in MARKER_ERP_SYNC_USERS
+    )
+
+
+def _can_generate_marker_meal_qr(user):
+    """Usuarios autorizados para crear QR de alimentación, sin editar marcaciones."""
+    return bool(
+        getattr(user, 'is_authenticated', False)
+        and _marker_username(user) in MARKER_MEAL_QR_USERS
     )
 
 
@@ -845,6 +854,9 @@ class marcaciones_sede(TemplateView):
         context['puede_editar_ingreso'] = _can_edit_marker_entry(self.request.user)
         context['puede_ver_historial'] = _can_view_marker_history(self.request.user)
         context['puede_sincronizar_erp'] = _can_sync_marker_erp(self.request.user)
+        context['puede_generar_qr_alimentacion'] = _can_generate_marker_meal_qr(
+            self.request.user
+        )
         id_sede = self.kwargs.get('id_sede')
         context['alimentacion_habilitada'] = id_sede != TRANSPORT_SITE_ID
         
@@ -1086,7 +1098,7 @@ def obtener_asistencias(request):
 
 @require_POST
 def generar_qr_alimentacion(request):
-    if not _can_edit_marker_entry(request.user):
+    if not _can_generate_marker_meal_qr(request.user):
         return JsonResponse({'status': 'error', 'message': 'No tiene permiso para generar QR.'}, status=403)
     document = str(request.POST.get('document') or '').strip()
     meal_type = str(request.POST.get('meal_type') or '').strip().upper()
@@ -1150,7 +1162,7 @@ def generar_qr_alimentacion(request):
 
 @require_POST
 def generar_qr_alimentacion_masivo(request):
-    if not _can_edit_marker_entry(request.user):
+    if not _can_generate_marker_meal_qr(request.user):
         return JsonResponse({'status': 'error', 'message': 'No tiene permiso para generar QR.'}, status=403)
     try:
         payload = json.loads(request.body.decode('utf-8'))

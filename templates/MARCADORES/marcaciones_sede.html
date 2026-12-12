@@ -206,7 +206,8 @@
                         <label class="custom-control-label" for="solo-incompletas">Solo marcaciones sin salida</label>
                     </div>
                 </div>
-                {% if alimentacion_habilitada %}
+                {% endif %}
+                {% if puede_generar_qr_alimentacion and alimentacion_habilitada %}
                 <div class="col-md-3 mt-3">
                     <label for="filtro-alimentacion"><i class="fa fa-utensils"></i> Alimentación</label>
                     <select id="filtro-alimentacion" class="form-control">
@@ -227,7 +228,6 @@
                         <i class="fa fa-check-square"></i> Generar QR seleccionados
                     </button>
                 </div>
-                {% endif %}
                 {% endif %}
                 {% if puede_ver_historial %}
                 <div class="col-md-3 mt-3">
@@ -263,7 +263,7 @@
                             <th>Fecha salida</th>
                             <th>Horas Trabajadas</th>
                             <th>Estado</th>
-                            {% if puede_editar_ingreso %}<th>Alimentación y acciones</th>{% endif %}
+                            {% if puede_editar_ingreso or puede_generar_qr_alimentacion and alimentacion_habilitada %}<th>Alimentación y acciones</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -325,6 +325,7 @@ let asistenciasActuales = [];
 let candidatosQrMasivo = new Map();
 let seleccionQrMasivo = new Map();
 const PUEDE_EDITAR_MARCACIONES = {% if puede_editar_ingreso %}true{% else %}false{% endif %};
+const PUEDE_GENERAR_QR_ALIMENTACION = {% if puede_generar_qr_alimentacion and alimentacion_habilitada %}true{% else %}false{% endif %};
 const ALIMENTACION_HABILITADA = {% if alimentacion_habilitada %}true{% else %}false{% endif %};
 
 $(document).ready(function() {
@@ -538,28 +539,36 @@ function renderizarAsistencias(asistencias) {
             horasHTML,
             estadoBadge
         ];
-        if (PUEDE_EDITAR_MARCACIONES) {
-            const nombres = String(asistencia.NOMBRES || '').trim().toUpperCase();
-            const apellidos = String(asistencia.APELLIDOS || '').trim().toUpperCase();
-            const sinIdentidad = !nombres || !apellidos || nombres === 'SIN NOMBRE' || apellidos === 'SIN APELLIDO';
-            const actualizarNombre = sinIdentidad
-                ? `<button type="button" class="btn btn-sm btn-outline-success ml-1" onclick="actualizarIdentidad(${asistencia.ID_ASISTENCIA}, this)"><i class="fa fa-id-card"></i> Actualizar nombre</button>`
-                : '';
-            const qrAlmuerzo = ALIMENTACION_HABILITADA && asistencia.QR_ALMUERZO_GENERADO
-                ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Almuerzo generado</span>'
-                : (ALIMENTACION_HABILITADA && asistencia.ALMUERZO_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-warning ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','LUNCH')"><i class="fa fa-sun"></i> QR Almuerzo</button>` : '');
-            const qrCena = ALIMENTACION_HABILITADA && asistencia.QR_CENA_GENERADO
-                ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Cena generada</span>'
-                : (ALIMENTACION_HABILITADA && asistencia.CENA_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-dark ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','DINNER')"><i class="fa fa-moon"></i> QR Cena</button>` : '');
-            const generado = filtroAlimentacion === 'LUNCH' ? asistencia.QR_ALMUERZO_GENERADO : asistencia.QR_CENA_GENERADO;
-            const elegible = filtroAlimentacion === 'LUNCH' ? asistencia.ALMUERZO_ELEGIBLE : asistencia.CENA_ELEGIBLE;
-            const itemQr = {document: String(asistencia.CODIGO_PERSONAL || ''), service_date: String(asistencia.LOG_FECHA || '')};
-            if (ALIMENTACION_HABILITADA && filtroAlimentacion !== 'ALL' && elegible && !generado && itemQr.document && itemQr.service_date) {
-                candidatosQrMasivo.set(claveQrMasivo(itemQr), itemQr);
+        if (PUEDE_EDITAR_MARCACIONES || PUEDE_GENERAR_QR_ALIMENTACION) {
+            let acciones = '';
+            let selector = '';
+            if (PUEDE_EDITAR_MARCACIONES) {
+                const nombres = String(asistencia.NOMBRES || '').trim().toUpperCase();
+                const apellidos = String(asistencia.APELLIDOS || '').trim().toUpperCase();
+                const sinIdentidad = !nombres || !apellidos || nombres === 'SIN NOMBRE' || apellidos === 'SIN APELLIDO';
+                const actualizarNombre = sinIdentidad
+                    ? `<button type="button" class="btn btn-sm btn-outline-success ml-1" onclick="actualizarIdentidad(${asistencia.ID_ASISTENCIA}, this)"><i class="fa fa-id-card"></i> Actualizar nombre</button>`
+                    : '';
+                acciones += `<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEdicionMarcacion(${asistencia.ID_ASISTENCIA})"><i class="fa fa-edit"></i> Editar</button>${actualizarNombre}`;
             }
-            const selector = filtroAlimentacion !== 'ALL' && elegible && !generado
-                ? `<input type="checkbox" class="meal-select mr-2" data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}" data-date="${escapeHtml(asistencia.LOG_FECHA)}" aria-label="Seleccionar trabajador">` : '';
-            row.push(`<div class="text-nowrap">${selector}<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEdicionMarcacion(${asistencia.ID_ASISTENCIA})"><i class="fa fa-edit"></i> Editar</button>${actualizarNombre}${qrAlmuerzo}${qrCena}</div>`);
+            if (PUEDE_GENERAR_QR_ALIMENTACION) {
+                const qrAlmuerzo = asistencia.QR_ALMUERZO_GENERADO
+                    ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Almuerzo generado</span>'
+                    : (asistencia.ALMUERZO_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-warning ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','LUNCH')"><i class="fa fa-sun"></i> QR Almuerzo</button>` : '');
+                const qrCena = asistencia.QR_CENA_GENERADO
+                    ? '<span class="badge badge-secondary ml-1"><i class="fa fa-lock"></i> Cena generada</span>'
+                    : (asistencia.CENA_ELEGIBLE ? `<button type="button" class="btn btn-sm btn-outline-dark ml-1" onclick="generarQrAlimentacion('${escapeHtml(asistencia.CODIGO_PERSONAL)}','DINNER')"><i class="fa fa-moon"></i> QR Cena</button>` : '');
+                const generado = filtroAlimentacion === 'LUNCH' ? asistencia.QR_ALMUERZO_GENERADO : asistencia.QR_CENA_GENERADO;
+                const elegible = filtroAlimentacion === 'LUNCH' ? asistencia.ALMUERZO_ELEGIBLE : asistencia.CENA_ELEGIBLE;
+                const itemQr = {document: String(asistencia.CODIGO_PERSONAL || ''), service_date: String(asistencia.LOG_FECHA || '')};
+                if (filtroAlimentacion !== 'ALL' && elegible && !generado && itemQr.document && itemQr.service_date) {
+                    candidatosQrMasivo.set(claveQrMasivo(itemQr), itemQr);
+                }
+                selector = filtroAlimentacion !== 'ALL' && elegible && !generado
+                    ? `<input type="checkbox" class="meal-select mr-2" data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}" data-date="${escapeHtml(asistencia.LOG_FECHA)}" aria-label="Seleccionar trabajador">` : '';
+                acciones += `${qrAlmuerzo}${qrCena}`;
+            }
+            row.push(`<div class="text-nowrap">${selector}${acciones}</div>`);
         }
         asistenciasTable.row.add(row);
     });
