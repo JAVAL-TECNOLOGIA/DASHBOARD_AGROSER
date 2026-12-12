@@ -21,7 +21,7 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
         self.assertTrue(shifts[0]["overnight"])
         self.assertEqual(
             service.meal_eligibility("99999999", date(2026, 12, 1)),
-            {"LUNCH": True, "DINNER": False},
+            {"LUNCH": True, "DINNER": True},
         )
         self.assertEqual(
             service.meal_eligibility("99999999", date(2026, 12, 2)),
@@ -54,6 +54,19 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
 
         self.assertEqual(len(shifts), 2)
         self.assertEqual(service.summary(shifts), {"total": 2, "complete": 1, "pending": 1, "overnight": 1})
+
+    def test_dinner_is_available_from_1700(self):
+        before_limit = [(1, time(8), time(16, 59), date(2026, 12, 12), "PLANTA")]
+        at_limit = [(2, time(8), time(17, 0), date(2026, 12, 12), "PLANTA")]
+
+        self.assertFalse(
+            WorkerAttendanceService(query_runner=lambda *args: before_limit)
+            .meal_eligibility("12345678", date(2026, 12, 12))["DINNER"]
+        )
+        self.assertTrue(
+            WorkerAttendanceService(query_runner=lambda *args: at_limit)
+            .meal_eligibility("12345678", date(2026, 12, 12))["DINNER"]
+        )
 
 
 class WorkerAttendanceViewTests(TestCase):

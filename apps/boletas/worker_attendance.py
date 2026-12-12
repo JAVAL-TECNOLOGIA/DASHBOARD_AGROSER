@@ -4,6 +4,10 @@ import pyodbc
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
+
+DINNER_ELIGIBILITY_TIME = time(17, 0)
+
+
 class WorkerAttendanceService:
     """Consulta las jornadas del trabajador directamente desde Marcadores."""
 
@@ -86,7 +90,7 @@ class WorkerAttendanceService:
             item["entry_time"] is not None and item["entry_time"] <= time(11, 30)
             for item in workday_shifts
         )
-        dinner_limit = datetime.combine(service_date, time(19, 0))
+        dinner_limit = datetime.combine(service_date, DINNER_ELIGIBILITY_TIME)
         dinner = False
         for item in workday_shifts:
             if item["exit_date"] is None or item["exit_time"] is None:

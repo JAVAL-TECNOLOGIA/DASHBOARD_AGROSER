@@ -22,7 +22,7 @@ import traceback
 
 from .nisira_sync import synchronize_marks
 from apps.boletas.models import MealVoucher
-from apps.boletas.worker_attendance import WorkerAttendanceService
+from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME, WorkerAttendanceService
 
 
 connection_portalaei = getattr(portalaei_db, 'connection_portalaei', None)
@@ -1079,7 +1079,7 @@ def obtener_asistencias(request):
                     ,'ALMUERZO_ELEGIBLE': bool(meal_enabled and is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
                     ,'CENA_ELEGIBLE': bool(
                         meal_enabled and is_today and row[3] and row[4] and (
-                            row[4] >= datetime.strptime('19:00:00', '%H:%M:%S').time()
+                            row[4] >= DINNER_ELIGIBILITY_TIME
                             or row[4] < row[3]
                         )
                     )
@@ -1138,7 +1138,7 @@ def generar_qr_alimentacion(request):
             message = (
                 'No corresponde QR de almuerzo: el ingreso fue posterior a las 11:30.'
                 if meal_type == 'LUNCH'
-                else 'No corresponde QR de cena: no existe una salida a partir de las 19:00.'
+                else 'No corresponde QR de cena: no existe una salida a partir de las 17:00.'
             )
             return JsonResponse({'status': 'error', 'message': message}, status=409)
         voucher = MealVoucher.objects.create(
