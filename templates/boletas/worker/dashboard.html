@@ -23,7 +23,6 @@
     </div>
     <div class="portal-switch mb-4" role="navigation" aria-label="Secciones del portal">
         <a class="active" href="{% url 'boletas:worker_dashboard' %}"><i class="fa fa-file-invoice-dollar mr-1"></i>Mis boletas</a>
-        <a href="{% url 'boletas:worker_attendance' %}"><i class="fa fa-clock mr-1"></i>Mis marcaciones</a>
         <a href="{% url 'boletas:worker_meals' %}"><i class="fa fa-utensils mr-1"></i>Alimentación</a>
     </div>
     {% if identity.cessation_date %}<div class="alert alert-warning"><i class="fa fa-clock mr-1"></i>Tu vínculo laboral finalizó. El portal permanecerá disponible hasta el {{ identity.access_until|date:"d/m/Y" }}.</div>{% endif %}
