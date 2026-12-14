@@ -11,21 +11,36 @@ user = 'sa'
 password = '@eisac2020'
 connection_string = build_pyodbc_connection_string(host, name, user, password, mars=True)
 
-# Variable para almacenar la conexión original (para mantener compatibilidad)
-connection_donluis = None
-
 # Clase para manejar conexiones por hilo
 class ThreadLocalConnection(threading.local):
     def __init__(self):
         self.connection = None
     
-    def get_connection(self):
-        if self.connection is None:
+    def _open(self):
+        try:
+            self.connection = open_connection(connection_string)
+        except Exception as e:
+            self.connection = None
+            print("---> Error al crear conexión:", str(e))
+            raise
+
+    def _validate(self):
+        """Descarta sesiones ODBC que SQL Server o la VPN ya cerraron."""
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        finally:
+            cursor.close()
+
+    def get_connection(self, validate=True):
+        if self.connection is not None and validate:
             try:
-                self.connection = open_connection(connection_string)
-            except Exception as e:
-                print("---> Error al crear conexión:", str(e))
-                raise
+                self._validate()
+            except Exception:
+                self.close()
+        if self.connection is None:
+            self._open()
         return self.connection
     
     def close(self):
@@ -39,12 +54,28 @@ class ThreadLocalConnection(threading.local):
 # Crear instancia thread-local
 thread_local_connection = ThreadLocalConnection()
 
-# Establecer conexión inicial (para compatibilidad con el código existente)
-try:
-    connection_donluis = open_connection(connection_string)
-    print("---> Conector inicializado Donluis.")
-except Exception as e:
-    print("---> Conexion Fallida...", str(e))
+class ResilientConnectionProxy:
+    """Mantiene la API histórica y reconecta NISIRA antes de cada cursor."""
+
+    def cursor(self, *args, **kwargs):
+        return thread_local_connection.get_connection(validate=True).cursor(*args, **kwargs)
+
+    def commit(self):
+        return thread_local_connection.get_connection(validate=False).commit()
+
+    def rollback(self):
+        return thread_local_connection.get_connection(validate=False).rollback()
+
+    def close(self):
+        thread_local_connection.close()
+
+    def __getattr__(self, name):
+        return getattr(thread_local_connection.get_connection(validate=True), name)
+
+
+# Proxy compatible con los módulos existentes; ya no queda fijado en None ni
+# conserva indefinidamente una conexión rota después de una caída de VPN.
+connection_donluis = ResilientConnectionProxy()
 
 # Función para obtener una conexión para el hilo actual
 def get_thread_connection():
