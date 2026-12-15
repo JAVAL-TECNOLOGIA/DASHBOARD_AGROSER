@@ -218,27 +218,19 @@
 
             {% if alimentacion_habilitada %}
             <div class="row mb-3" id="resumen-alimentacion-dia">
-                <div class="col-md-4 mb-2">
+                <div class="col-md-6 mb-2">
+                    <div class="card border-info h-100">
+                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                            <div><small class="text-uppercase text-muted font-weight-bold">Total de marcaciones</small><h3 class="mb-0" id="marcador-total-marcaciones">0</h3><small class="text-muted">Registros del filtro seleccionado</small></div>
+                            <i class="fa fa-id-card fa-2x text-info"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-2">
                     <div class="card border-warning h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos del día</small><h3 class="mb-0" id="marcador-almuerzos">0</h3></div>
-                            <i class="fa fa-sun fa-2x text-warning"></i>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4 mb-2">
-                    <div class="card border-dark h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Cenas del día</small><h3 class="mb-0" id="marcador-cenas">0</h3></div>
-                            <i class="fa fa-moon fa-2x text-dark"></i>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4 mb-2">
-                    <div class="card border-success h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Total atenciones</small><h3 class="mb-0" id="marcador-alimentacion-total">0</h3></div>
-                            <i class="fa fa-utensils fa-2x text-success"></i>
+                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted">Ingresos registrados hasta las 11:30 a. m.</small></div>
+                            <i class="fa fa-utensils fa-2x text-warning"></i>
                         </div>
                     </div>
                 </div>
@@ -405,10 +397,9 @@ function filtrarAsistencias() {
         success: function(response) {
             if (response.status === 'success') {
                 renderizarAsistencias(response.data);
-                const meals = response.meal_summary || {lunch: 0, dinner: 0, total: 0};
-                $('#marcador-almuerzos').text(meals.lunch || 0);
-                $('#marcador-cenas').text(meals.dinner || 0);
-                $('#marcador-alimentacion-total').text(meals.total || 0);
+                const meals = response.meal_summary || {attendance_total: 0, lunch_requested: 0};
+                $('#marcador-total-marcaciones').text(meals.attendance_total || 0);
+                $('#marcador-almuerzos-solicitar').text(meals.lunch_requested || 0);
                 
                 // Actualizar información de registros
                 const total = response.data.length;

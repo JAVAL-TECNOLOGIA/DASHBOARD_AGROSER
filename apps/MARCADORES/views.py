@@ -22,7 +22,6 @@ from django.http import JsonResponse
 import traceback 
 
 from .nisira_sync import synchronize_marks
-from apps.boletas.models import MealConsumption
 from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME
 
 
@@ -961,6 +960,7 @@ def obtener_asistencias(request):
             fecha_unica = None
             if fecha_inicio and fecha_fin and fecha_inicio == fecha_fin:
                 fecha_unica = date.fromisoformat(fecha_inicio)
+            meal_summary_date = fecha_unica or today
             asistencias = []
             for row in rows:
                
@@ -1054,7 +1054,10 @@ def obtener_asistencias(request):
                     'SEDE_NOMBRE': row[12]
                     ,'ES_TURNO_NOCTURNO': es_turno_nocturno
                     ,'ALIMENTACION_HABILITADA': meal_enabled
-                    ,'ALMUERZO_ELEGIBLE': bool(meal_enabled and is_today and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time())
+                    ,'ALMUERZO_ELEGIBLE': bool(
+                        meal_enabled and row_date == meal_summary_date
+                        and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time()
+                    )
                     ,'CENA_ELEGIBLE': bool(
                         meal_enabled and is_today and current_time >= DINNER_ELIGIBILITY_TIME
                         and row[3] and (
@@ -1068,16 +1071,20 @@ def obtener_asistencias(request):
             # Actualizar estados en la base de datos para registros que califican como "Completado" - REMOVIDO
             # actualizar_estados_completados(cursor)  # Solo se ejecuta manualmente ahora
             
-            meal_summary_date = fecha_unica or today
-            meal_consumptions = MealConsumption.objects.filter(
-                voucher__service_date=meal_summary_date,
-            )
+            attendance_ids = {
+                item['ID_ASISTENCIA'] for item in asistencias
+                if item.get('ID_ASISTENCIA') is not None
+            }
+            lunch_workers = {
+                str(item.get('CODIGO_PERSONAL') or '').strip()
+                for item in asistencias
+                if item.get('ALMUERZO_ELEGIBLE') and item.get('CODIGO_PERSONAL')
+            }
             meal_summary = {
                 'date': meal_summary_date.isoformat(),
-                'lunch': meal_consumptions.filter(voucher__meal_type='LUNCH').count(),
-                'dinner': meal_consumptions.filter(voucher__meal_type='DINNER').count(),
+                'attendance_total': len(attendance_ids),
+                'lunch_requested': len(lunch_workers),
             }
-            meal_summary['total'] = meal_summary['lunch'] + meal_summary['dinner']
 
             return JsonResponse({
                 'status': 'success',
