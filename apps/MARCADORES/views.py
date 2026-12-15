@@ -22,8 +22,8 @@ from django.http import JsonResponse
 import traceback 
 
 from .nisira_sync import synchronize_marks
-from apps.boletas.models import MealConsumption, MealVoucher
-from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME, WorkerAttendanceService
+from apps.boletas.models import MealConsumption
+from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME
 
 
 connection_portalaei = getattr(portalaei_db, 'connection_portalaei', None)
@@ -32,7 +32,6 @@ _portalaei_reconnect_lock = threading.Lock()
 
 MARKER_ENTRY_EDITORS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
 MARKER_HISTORY_ADMINS = {'JALCANTARA', 'YGARCIA'}
-MARKER_MEAL_QR_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
 MARKER_ERP_SYNC_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
 MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
 MARKER_GENERAL_PAYROLL_CODE = 'ERG'
@@ -69,14 +68,6 @@ def _can_sync_marker_erp(user):
     return bool(
         getattr(user, 'is_authenticated', False)
         and _marker_username(user) in MARKER_ERP_SYNC_USERS
-    )
-
-
-def _can_generate_marker_meal_qr(user):
-    """Usuarios autorizados para crear QR de alimentación, sin editar marcaciones."""
-    return bool(
-        getattr(user, 'is_authenticated', False)
-        and _marker_username(user) in MARKER_MEAL_QR_USERS
     )
 
 
@@ -855,9 +846,6 @@ class marcaciones_sede(TemplateView):
         context['puede_editar_ingreso'] = _can_edit_marker_entry(self.request.user)
         context['puede_ver_historial'] = _can_view_marker_history(self.request.user)
         context['puede_sincronizar_erp'] = _can_sync_marker_erp(self.request.user)
-        context['puede_generar_qr_alimentacion'] = _can_generate_marker_meal_qr(
-            self.request.user
-        )
         id_sede = self.kwargs.get('id_sede')
         context['alimentacion_habilitada'] = id_sede != TRANSPORT_SITE_ID
         
@@ -968,21 +956,8 @@ def obtener_asistencias(request):
             rows = _run_portalaei_query(
                 lambda cursor: (cursor.execute(query, params), cursor.fetchall())[1]
             )
-            worker_documents = {str(row[7] or '').strip() for row in rows if row[7]}
-            row_dates = {
-                row[5].date() if isinstance(row[5], datetime) else row[5]
-                for row in rows if row[5]
-            }
             today = timezone.localdate()
             current_time = timezone.localtime().time()
-            MealVoucher.cleanup_expired(today)
-            generated_meals = set()
-            if worker_documents and today in row_dates:
-                generated_meals = set(MealVoucher.objects.filter(
-                    worker_document__in=worker_documents,
-                    service_date=today,
-                    active=True,
-                ).values_list('worker_document', 'service_date', 'meal_type'))
             fecha_unica = None
             if fecha_inicio and fecha_fin and fecha_inicio == fecha_fin:
                 fecha_unica = date.fromisoformat(fecha_inicio)
@@ -1088,8 +1063,6 @@ def obtener_asistencias(request):
                             or row[4] < row[3]
                         )
                     )
-                    ,'QR_ALMUERZO_GENERADO': (str(row[7] or '').strip(), row[5].date() if isinstance(row[5], datetime) else row[5], 'LUNCH') in generated_meals
-                    ,'QR_CENA_GENERADO': (str(row[7] or '').strip(), row[5].date() if isinstance(row[5], datetime) else row[5], 'DINNER') in generated_meals
                 })
             
             # Actualizar estados en la base de datos para registros que califican como "Completado" - REMOVIDO
@@ -1118,135 +1091,18 @@ def obtener_asistencias(request):
 
 @require_POST
 def generar_qr_alimentacion(request):
-    if not _can_generate_marker_meal_qr(request.user):
-        return JsonResponse({'status': 'error', 'message': 'No tiene permiso para generar QR.'}, status=403)
-    document = str(request.POST.get('document') or '').strip()
-    meal_type = str(request.POST.get('meal_type') or '').strip().upper()
-    service_date_raw = str(request.POST.get('service_date') or '').strip()
-    if int(request.POST.get('sede') or 0) == TRANSPORT_SITE_ID:
-        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
-    if not document or meal_type not in {'LUNCH', 'DINNER'}:
-        return JsonResponse({'status': 'error', 'message': 'Trabajador o tipo de alimentación inválido.'}, status=400)
-    try:
-        service_date = date.fromisoformat(service_date_raw)
-    except ValueError:
-        return JsonResponse({'status': 'error', 'message': 'Seleccione una fecha válida.'}, status=400)
-    today = timezone.localdate()
-    MealVoucher.cleanup_expired(today)
-    if service_date != today:
-        return JsonResponse({'status': 'error', 'message': 'Los QR solo pueden generarse para el día actual.'}, status=409)
-
-    try:
-        row = _run_portalaei_query(lambda cursor: (
-            cursor.execute(
-                "SELECT TOP 1 NOMBRES, APELLIDOS FROM PERSONAL WHERE LTRIM(RTRIM(CODIGO_PERSONAL)) = ?",
-                [document],
-            ),
-            cursor.fetchone(),
-        )[1])
-        if not row:
-            return JsonResponse({'status': 'error', 'message': 'El trabajador no existe en Marcadores.'}, status=404)
-        worker_name = '{} {}'.format(row[0] or '', row[1] or '').strip()
-        if MealVoucher.objects.filter(
-            worker_document=document,
-            meal_type=meal_type,
-            service_date=service_date,
-        ).exists():
-            return JsonResponse({'status': 'error', 'message': 'Este QR ya fue generado y se encuentra bloqueado.'}, status=409)
-        eligibility = WorkerAttendanceService().meal_eligibility(document, service_date)
-        if not eligibility.get(meal_type):
-            message = (
-                'No corresponde QR de almuerzo: el ingreso fue posterior a las 11:30.'
-                if meal_type == 'LUNCH'
-                else 'El QR de cena se habilita desde las 17:00 y no corresponde si la salida fue anterior.'
-            )
-            return JsonResponse({'status': 'error', 'message': message}, status=409)
-        voucher = MealVoucher.objects.create(
-            worker_document=document,
-            meal_type=meal_type,
-            service_date=service_date,
-            worker_name=worker_name,
-            active=True,
-            generated_by=request.user,
-        )
-        return JsonResponse({
-            'status': 'success',
-            'created': True,
-            'meal': voucher.get_meal_type_display(),
-            'date': voucher.service_date.strftime('%d/%m/%Y'),
-            'worker': worker_name,
-        })
-    except Exception as exc:
-        return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
+    return JsonResponse({
+        'status': 'error',
+        'message': 'La generación de QR fue retirada. Use el código de barras del fotocheck.',
+    }, status=410)
 
 
 @require_POST
 def generar_qr_alimentacion_masivo(request):
-    if not _can_generate_marker_meal_qr(request.user):
-        return JsonResponse({'status': 'error', 'message': 'No tiene permiso para generar QR.'}, status=403)
-    try:
-        payload = json.loads(request.body.decode('utf-8'))
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
-    meal_type = str(payload.get('meal_type') or '').strip().upper()
-    if int(payload.get('sede') or 0) == TRANSPORT_SITE_ID:
-        return JsonResponse({'status': 'error', 'message': 'La sede Control de Transporte no utiliza alimentación.'}, status=409)
-    items = payload.get('items') or []
-    if meal_type not in {'LUNCH', 'DINNER'} or not isinstance(items, list) or not items:
-        return JsonResponse({'status': 'error', 'message': 'Seleccione trabajadores y tipo de alimentación.'}, status=400)
-
-    today = timezone.localdate()
-    MealVoucher.cleanup_expired(today)
-    created_count = skipped_count = rejected_count = 0
-    details = []
-    for item in items[:500]:
-        document = str(item.get('document') or '').strip()
-        try:
-            service_date = date.fromisoformat(str(item.get('service_date') or '').strip())
-        except ValueError:
-            rejected_count += 1
-            continue
-        if service_date != today:
-            rejected_count += 1
-            continue
-        if MealVoucher.objects.filter(worker_document=document, meal_type=meal_type, service_date=service_date).exists():
-            skipped_count += 1
-            continue
-        try:
-            eligibility = WorkerAttendanceService().meal_eligibility(document, service_date)
-            if not eligibility.get(meal_type):
-                rejected_count += 1
-                continue
-            row = _run_portalaei_query(lambda cursor: (
-                cursor.execute(
-                    "SELECT TOP 1 NOMBRES, APELLIDOS FROM PERSONAL WHERE LTRIM(RTRIM(CODIGO_PERSONAL)) = ?",
-                    [document],
-                ),
-                cursor.fetchone(),
-            )[1])
-            if not row:
-                rejected_count += 1
-                continue
-            worker_name = '{} {}'.format(row[0] or '', row[1] or '').strip()
-            MealVoucher.objects.create(
-                worker_document=document,
-                worker_name=worker_name,
-                meal_type=meal_type,
-                service_date=service_date,
-                active=True,
-                generated_by=request.user,
-            )
-            created_count += 1
-        except Exception as exc:
-            rejected_count += 1
-            details.append('{}: {}'.format(document, str(exc)))
     return JsonResponse({
-        'status': 'success',
-        'created': created_count,
-        'skipped': skipped_count,
-        'rejected': rejected_count,
-        'details': details[:10],
-    })
+        'status': 'error',
+        'message': 'La generación masiva de QR fue retirada. Use el código de barras del fotocheck.',
+    }, status=410)
 
 
 def editar_asistencia(request):

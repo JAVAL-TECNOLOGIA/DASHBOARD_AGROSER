@@ -24,7 +24,7 @@ from .worker_forms import WorkerIdentityForm
 
 from apps.user.models import User
 
-from .models import MealVoucher, PayslipAcknowledgement, PayslipView, PayrollRelease, WorkerIdentityProfile
+from .models import PayslipAcknowledgement, PayslipView, PayrollRelease, WorkerIdentityProfile
 from .periods import DateRange, MONTH_NAMES, month_range, resolve_date_range, week_value_for_date
 from .services import PaySlipService
 from .views import PaySlipPdfView, WEEKLY_PAYROLL_TYPES, _confirmed_signature, _official_payroll_period
@@ -682,57 +682,17 @@ class WorkerAttendanceView(WorkerPortalMixin, View):
 
 
 class WorkerMealsView(WorkerPortalMixin, View):
-    template_name = "boletas/worker/meals.html"
-
     def get(self, request):
-        selected_date = timezone.localdate()
-        MealVoucher.cleanup_expired(selected_date)
-        eligibility = WorkerAttendanceService().meal_eligibility(
-            request.user.username, selected_date
+        messages.info(
+            request,
+            "La alimentación se registra directamente con el código de barras de tu fotocheck.",
         )
-        if (
-            getattr(settings, "WORKER_PORTAL_DEMO_ENABLED", False)
-            and request.user.username == "99999999"
-        ):
-            eligibility["LUNCH"] = True
-        vouchers = MealVoucher.objects.filter(
-            worker_document=request.user.username,
-            service_date=selected_date,
-            active=True,
-        )
-        by_type = {item.meal_type: item for item in vouchers if eligibility.get(item.meal_type)}
-        return render(request, self.template_name, {
-            "identity": self.worker_identity,
-            "selected_date": selected_date,
-            "lunch": by_type.get("LUNCH"),
-            "dinner": by_type.get("DINNER"),
-            "eligibility": eligibility,
-        })
+        return redirect("boletas:worker_dashboard")
 
 
 class WorkerMealQrSvgView(WorkerPortalMixin, View):
     def get(self, request, token):
-        today = timezone.localdate()
-        MealVoucher.cleanup_expired(today)
-        voucher = MealVoucher.objects.filter(
-            token=token,
-            worker_document=request.user.username,
-            service_date=today,
-            active=True,
-        ).first()
-        if not voucher:
-            raise Http404("El QR solicitado no está disponible.")
-        from reportlab.graphics.barcode import createBarcodeDrawing
-        from reportlab.graphics import renderSVG
-
-        # El endpoint de consumo resuelve trabajador, fecha y servicio desde el
-        # token. Codificar solo el UUID produce un QR menos denso y mucho más
-        # rápido de enfocar y leer desde la cámara de otro celular.
-        payload = str(voucher.token)
-        drawing = createBarcodeDrawing("QR", value=payload, width=320, height=320)
-        response = HttpResponse(renderSVG.drawToString(drawing), content_type="image/svg+xml")
-        response["Cache-Control"] = "private, no-store"
-        return response
+        raise Http404("La generación de QR de alimentación fue retirada.")
 
 
 class WorkerPayslipPdfView(WorkerPortalMixin, View):
