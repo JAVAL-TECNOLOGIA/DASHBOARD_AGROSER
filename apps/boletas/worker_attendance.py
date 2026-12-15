@@ -1,8 +1,8 @@
 from datetime import date, datetime, time, timedelta
 
-import pyodbc
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.db import connection
 from django.utils import timezone
 
 
@@ -86,6 +86,11 @@ class WorkerAttendanceService:
 
     def meal_eligibility(self, document, service_date, current_at=None):
         shifts = self.list(document, service_date, service_date + timedelta(days=1))
+        return self.meal_eligibility_from_shifts(shifts, service_date, current_at=current_at)
+
+    @staticmethod
+    def meal_eligibility_from_shifts(shifts, service_date, current_at=None):
+        """Calcula alimentación usando jornadas ya consultadas, sin repetir SQL."""
         workday_shifts = [item for item in shifts if item["entry_date"] == service_date]
         lunch = any(
             item["entry_time"] is not None and item["entry_time"] <= time(11, 30)
@@ -124,10 +129,6 @@ class WorkerAttendanceService:
 
     @staticmethod
     def _query(document, start_date, end_date):
-        # El conector histórico abre una conexión al importarse. Se carga aquí
-        # para no demorar el ingreso al portal ni el resto de sus pantallas.
-        import apps.connection.connect_portalaei as portalaei_db
-
         sql = """
             SELECT a.ID_ASISTENCIA,
                    a.HORA_INGRESO,
@@ -139,31 +140,10 @@ class WorkerAttendanceService:
                 ON p.ID_PERSONAL = a.ID_PERSONAL
             LEFT JOIN SEDES_MARCACIONES s WITH (NOLOCK)
                 ON s.ID_SEDE = a.ID_SEDE
-            WHERE LTRIM(RTRIM(p.CODIGO_PERSONAL)) = ?
-              AND CAST(a.LOG_FECHA AS DATE) BETWEEN DATEADD(DAY, -1, ?) AND ?
+            WHERE LTRIM(RTRIM(p.CODIGO_PERSONAL)) = %s
+              AND CAST(a.LOG_FECHA AS DATE) BETWEEN DATEADD(DAY, -1, %s) AND %s
             ORDER BY a.LOG_FECHA DESC, a.HORA_INGRESO DESC
         """
-        connection = None
-        cursor = None
-        try:
-            connection = portalaei_db.connection_portalaei
-            if connection is None:
-                connection = pyodbc.connect(
-                    portalaei_db.build_pyodbc_connection_string(
-                        portalaei_db.host,
-                        portalaei_db.name,
-                        portalaei_db.user,
-                        portalaei_db.password,
-                        mars=False,
-                    )
-                )
-            cursor = connection.cursor()
+        with connection.cursor() as cursor:
             cursor.execute(sql, [document, start_date, end_date])
             return cursor.fetchall()
-        finally:
-            if cursor is not None:
-                cursor.close()
-            # La conexión compartida del portal se conserva; solo se cierra una
-            # conexión de contingencia creada específicamente para esta consulta.
-            if connection is not None and connection is not portalaei_db.connection_portalaei:
-                connection.close()

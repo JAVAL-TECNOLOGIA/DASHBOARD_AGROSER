@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import time
+from unittest.mock import patch
 
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -28,20 +29,49 @@ class AlimentacionViewsTests(TestCase):
             meal_type="LUNCH", service_date=timezone.localdate(), generated_by=self.admin,
         )
 
-    def test_scan_registers_consumption_for_logged_concessionaire(self):
-        response = self.client.post(reverse("alimentacion_scan"), {"code": str(self.voucher.token)})
+    @patch("apps.ALIMENTACION.views._active_worker_name", return_value="TRABAJADOR PRUEBA")
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.list", return_value=[{
+        "entry_date": timezone.localdate(), "entry_time": time(8, 0),
+        "exit_date": None, "exit_time": None,
+    }])
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.meal_eligibility_from_shifts", return_value={"LUNCH": True, "DINNER": False})
+    def test_scan_registers_consumption_for_logged_concessionaire(self, _eligibility, _shifts, _worker):
+        payload = {"code": "12345678", "meal_type": "LUNCH"}
+        response = self.client.post(reverse("alimentacion_scan"), payload)
         self.assertEqual(response.status_code, 200)
         consumption = MealConsumption.objects.get()
         self.assertEqual(consumption.concessionaire, self.vendor)
-        repeated = self.client.post(reverse("alimentacion_scan"), {"code": str(self.voucher.token)})
+        repeated = self.client.post(reverse("alimentacion_scan"), payload)
         self.assertEqual(repeated.status_code, 409)
 
-    def test_rejects_voucher_from_other_date(self):
-        self.voucher.service_date = timezone.localdate() - timedelta(days=1)
-        self.voucher.save(update_fields=["service_date"])
-        response = self.client.post(reverse("alimentacion_scan"), {"code": str(self.voucher.token)})
-        self.assertEqual(response.status_code, 404)
-        self.assertFalse(MealVoucher.objects.filter(pk=self.voucher.pk).exists())
+    @patch("apps.ALIMENTACION.views._active_worker_name", return_value="TRABAJADOR PRUEBA")
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.list", return_value=[])
+    def test_rejects_worker_without_attendance_today(self, _shifts, _worker):
+        response = self.client.post(reverse("alimentacion_scan"), {
+            "code": "12345678", "meal_type": "LUNCH",
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertContains(response, "sin marcación", status_code=409)
+        self.assertEqual(MealConsumption.objects.count(), 0)
+
+    def test_rejects_barcode_without_eight_digit_dni(self):
+        response = self.client.post(reverse("alimentacion_scan"), {
+            "code": "1234", "meal_type": "LUNCH",
+        })
+        self.assertEqual(response.status_code, 400)
+
+    @patch("apps.ALIMENTACION.views._active_worker_name", return_value="TRABAJADOR PRUEBA")
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.list", return_value=[{
+        "entry_date": timezone.localdate(), "entry_time": time(8, 0),
+        "exit_date": None, "exit_time": None,
+    }])
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.meal_eligibility_from_shifts", return_value={"LUNCH": False, "DINNER": False})
+    def test_rejects_meal_when_attendance_is_not_eligible(self, _eligibility, _shifts, _worker):
+        response = self.client.post(reverse("alimentacion_scan"), {
+            "code": "12345678", "meal_type": "LUNCH",
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(MealConsumption.objects.count(), 0)
 
     def test_vendor_dashboard_only_shows_its_own_consumptions(self):
         MealConsumption.objects.create(

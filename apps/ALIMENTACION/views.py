@@ -1,9 +1,10 @@
-import uuid
+import re
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,6 +14,7 @@ from django.views import View
 from django.views.decorators.http import require_POST
 
 from apps.boletas.models import FoodConcessionaire, MealConsumption, MealVoucher
+from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME, WorkerAttendanceService
 from apps.user.models import User
 
 from .forms import ConcessionaireForm, RucAccessForm
@@ -62,6 +64,29 @@ def _client_ip(request):
     return (forwarded.split(",")[0].strip() if forwarded else request.META.get("REMOTE_ADDR")) or None
 
 
+def _normalize_worker_document(raw):
+    """El PDA puede enviar Enter o separadores; el fotocheck debe contener un DNI."""
+    document = re.sub(r"\D", "", str(raw or ""))
+    return document if len(document) == 8 else None
+
+
+def _active_worker_name(document):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT TOP 1 NOMBRES, APELLIDOS
+            FROM PERSONAL WITH (NOLOCK)
+            WHERE LTRIM(RTRIM(CODIGO_PERSONAL)) = %s
+              AND ESTADO = 1
+            """,
+            [document],
+        )
+        row = cursor.fetchone()
+    if not row:
+        return ""
+    return "{} {}".format(row[0] or "", row[1] or "").strip()
+
+
 @login_required
 def dashboard(request):
     if not _allowed(request.user):
@@ -99,6 +124,9 @@ def dashboard(request):
         )
     rows = list(consumptions[:1000])
     scanner_concessionaire = current_concessionaire or selected_concessionaire or active_concessionaires.first()
+    default_scan_meal = (
+        "DINNER" if timezone.localtime().time() >= DINNER_ELIGIBILITY_TIME else "LUNCH"
+    )
     return render(request, "ALIMENTACION/dashboard.html", {
         "rows": rows,
         "date_from": today,
@@ -115,6 +143,7 @@ def dashboard(request):
         "active_concessionaires": active_concessionaires,
         "selected_concessionaire": selected_concessionaire,
         "scanner_concessionaire": scanner_concessionaire,
+        "default_scan_meal": default_scan_meal,
         "concessionaire_form": ConcessionaireForm(),
     })
 
@@ -132,23 +161,60 @@ def scan_voucher(request):
     if not concessionaire:
         return JsonResponse({"ok": False, "message": "Seleccione un concesionario activo antes de escanear."}, status=409)
 
-    raw = (request.POST.get("code") or "").strip()
-    MealVoucher.cleanup_expired(timezone.localdate())
-    parts = raw.split("|")
-    token_text = parts[-1].strip() if parts else raw
-    try:
-        token = uuid.UUID(token_text)
-    except (ValueError, TypeError, AttributeError):
-        return JsonResponse({"ok": False, "message": "El código QR no es válido."}, status=400)
+    document = _normalize_worker_document(request.POST.get("code"))
+    meal_type = str(request.POST.get("meal_type") or "").strip().upper()
+    if not document:
+        return JsonResponse({"ok": False, "message": "El código de barras debe contener un DNI de 8 dígitos."}, status=400)
+    if meal_type not in {"LUNCH", "DINNER"}:
+        return JsonResponse({"ok": False, "message": "Seleccione Almuerzo o Cena antes de pistolear."}, status=400)
+
+    today = timezone.localdate()
+    MealVoucher.cleanup_expired(today)
+    worker_name = _active_worker_name(document)
+    if not worker_name:
+        return JsonResponse({"ok": False, "message": "El DNI no corresponde a un trabajador activo."}, status=404)
+
+    attendance_service = WorkerAttendanceService()
+    shifts = attendance_service.list(document, today, today + timedelta(days=1))
+    has_entry_today = any(
+        item.get("entry_date") == today and item.get("entry_time") is not None
+        for item in shifts
+    )
+    if not has_entry_today:
+        return JsonResponse({
+            "ok": False,
+            "message": "Trabajador sin marcación de ingreso para hoy. No corresponde alimentación.",
+        }, status=409)
+
+    eligibility = attendance_service.meal_eligibility_from_shifts(shifts, today)
+    if not eligibility.get(meal_type):
+        message = (
+            "No corresponde almuerzo: la marcación de ingreso fue posterior a las 11:30 a. m."
+            if meal_type == "LUNCH"
+            else "No corresponde cena: debe continuar laborando desde las 5:00 p. m."
+        )
+        return JsonResponse({"ok": False, "message": message}, status=409)
+
     with transaction.atomic():
-        try:
-            voucher = MealVoucher.objects.select_for_update().get(token=token)
-        except MealVoucher.DoesNotExist:
-            return JsonResponse({"ok": False, "message": "El QR no existe o no pertenece al sistema."}, status=404)
+        voucher, _ = MealVoucher.objects.select_for_update().get_or_create(
+            worker_document=document,
+            meal_type=meal_type,
+            service_date=today,
+            defaults={
+                "worker_name": worker_name,
+                "active": True,
+                "generated_by": request.user,
+            },
+        )
+        update_fields = []
+        if voucher.worker_name != worker_name:
+            voucher.worker_name = worker_name
+            update_fields.append("worker_name")
         if not voucher.active:
-            return JsonResponse({"ok": False, "message": "El QR está deshabilitado."}, status=409)
-        if voucher.service_date != timezone.localdate():
-            return JsonResponse({"ok": False, "message": "El QR corresponde al %s y no puede consumirse hoy." % voucher.service_date.strftime("%d/%m/%Y")}, status=409)
+            voucher.active = True
+            update_fields.append("active")
+        if update_fields:
+            voucher.save(update_fields=update_fields + ["generated_at"])
         consumption, created = MealConsumption.objects.get_or_create(
             voucher=voucher,
             defaults={
@@ -161,7 +227,8 @@ def scan_voucher(request):
         if not created:
             return JsonResponse({
                 "ok": False,
-                "message": "QR ya utilizado a las %s por %s." % (
+                "message": "%s ya registrado hoy a las %s por %s." % (
+                    voucher.get_meal_type_display(),
                     timezone.localtime(consumption.scanned_at).strftime("%H:%M"),
                     consumption.concessionaire.business_name if consumption.concessionaire else consumption.scanned_by.username,
                 ),
