@@ -21,6 +21,33 @@
 	
 	{% endblock %}
 	<script>
+		document.addEventListener('DOMContentLoaded', function () {
+			const input = document.getElementById('javal-menu-search');
+			const navs = document.querySelectorAll('#sidebar ul.nav');
+			const menu = navs.length ? navs[navs.length - 1] : null;
+			if (!input || !menu) return;
+			const items = Array.from(menu.children).filter(function (item) {
+				return !item.classList.contains('nav-header') && !item.querySelector('.sidebar-minify-btn');
+			});
+			const empty = document.createElement('li');
+			empty.className = 'javal-menu-empty';
+			empty.textContent = 'No se encontraron módulos.';
+			menu.appendChild(empty);
+			function filterMenu() {
+				const query = input.value.trim().toLocaleLowerCase('es');
+				let visible = 0;
+				items.forEach(function (item) {
+					const matches = !query || item.textContent.toLocaleLowerCase('es').includes(query);
+					item.style.display = matches ? '' : 'none';
+					if (matches) visible += 1;
+				});
+				empty.style.display = query && !visible ? 'block' : 'none';
+			}
+			input.addEventListener('input', filterMenu);
+			input.addEventListener('keydown', function (event) {
+				if (event.key === 'Escape') { input.value = ''; filterMenu(); input.blur(); }
+			});
+		});
 	
 		function modal_update_password(url){
 			$("#modalUpdatePassword").load(url, function(){

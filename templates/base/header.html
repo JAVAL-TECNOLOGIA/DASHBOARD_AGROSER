@@ -3,22 +3,22 @@
 <!DOCTYPE html>
 <!--[if IE 8]> <html lang="en" class="ie8"> <![endif]-->
 <!--[if !IE]><!-->
-<html lang="en">
+<html lang="es">
 <!--<![endif]-->
 
 <head>
 	<meta charset="utf-8" />
-	<title>AGROSERVICE</title>
+	<title>JAVAL AGRO</title>
 	<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport" />
 	<meta content="" name="description" />
 	<meta content="" name="author" />
-	<link rel="icon" type="image/png" href="{% static 'assets/img/logo/agroservice-corporativo.png' %}">
+	<link rel="icon" type="image/jpeg" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
 
     <link rel="manifest" href="{% static 'manifest.json' %}">
-<meta name="theme-color" content="#2b333e">
+<meta name="theme-color" content="#073f2d">
 
 <!-- iOS soporte -->
-<link rel="apple-touch-icon" href="{% static 'assets/img/logo/agroservice-corporativo.png' %}">
+<link rel="apple-touch-icon" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -45,6 +45,7 @@
 	<!-- ================== END BASE CSS STYLE ================== -->
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
 	<link href="{% static 'core/css/css.css' %}" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro.css' %}" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -106,7 +107,7 @@
 	{% endblock %}
 </head>
 
-<body>
+<body class="javal-agro-shell">
 	<!-- begin #page-loader -->
 	{% if not disable_page_loader %}
 	<div id="page-loader" class="fade show"><span class="spinner"></span></div>
@@ -115,13 +116,10 @@
 	<!-- begin #page-container -->
 	<div id="page-container" class="page-container fade page-sidebar-fixed page-header-fixed">
 		<!-- begin #header -->
-		<div id="header" class="header navbar-inverse">
+		<div id="header" class="header navbar-inverse javal-header">
 			<!-- begin navbar-header -->
 			<div class="navbar-header">
-				<a href="{% url 'home' %}" class="navbar-brand">
-					{% comment %} <img src="{% static 'assets/img/logo/agroservice.png' %}" width="80" alt="" style="padding-bottom:0px;"> {% endcomment %}
-					<b style="color: #ffffff;">|</b><span style="font-size: 15px; color: #ffffff;"> Plataforma
-						web</span></a>
+				<a href="{% url 'home' %}" class="navbar-brand javal-header-brand"><span class="javal-header-mark"><i class="fa fa-leaf"></i></span><span>JAVAL <b>AGRO</b></span></a>
 
 {% comment %} <a href="javascript:;"
    class="btn-toggle-menu-header"
@@ -136,6 +134,7 @@
 				</button>
 			</div>
 			<!-- end navbar-header -->
+			<div class="javal-global-search d-none d-md-flex" role="search"><i class="fa fa-search"></i><input id="javal-menu-search" type="search" autocomplete="off" placeholder="Buscar en el ERP..." aria-label="Buscar módulo en el menú"></div>
 			<!-- begin header-nav -->
 			<ul class="navbar-nav navbar-right">
 				<li class="dropdown navbar-user">
@@ -143,12 +142,9 @@
 						<img src="{% static 'assets/img/user/user-white.png' %}" alt="" />
 						<span class="d-none d-md-inline text-uppercase" id="user-name" style="color: #ffffff;">
 							{% if user.is_authenticated %}
-							{{ user.get_full_name }}
+							{{ user.first_name }} {{ user.last_name }}
 							{% else %}
 							Invitado
-							{% endif %}
-							{% if user.is_authenticated %}
-							{{ user.username }}&nbsp;
 							{% endif %}
 						</span> <b class="caret" style="color: #ffffff;"></b>
 					</a>
