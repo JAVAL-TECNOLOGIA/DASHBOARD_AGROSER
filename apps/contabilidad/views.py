@@ -80,7 +80,7 @@ CONTABILIDAD_REPORTES = (
         'slug': 'liquidacion-caja',
         'nombre': 'Liquidación de Caja',
         'descripcion': 'Control de cuentas por cobrar y por pagar según el Balance General de NISIRA.',
-        'icono': 'fa-money',
+        'icono': 'fa-money-bill-alt',
         'color': '#126e82',
     },
 )
