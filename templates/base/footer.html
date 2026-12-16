@@ -1,3 +1,5 @@
+{% include 'erp/footer.html' %}
+{% if legacy_market_footer %}
 {% load static %}		
 	<nav class="ja-mobile-nav" aria-label="Navegación móvil">
 		<a class="{% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}"><i class="fa fa-home"></i><span>Inicio</span></a>
@@ -106,3 +108,4 @@
 	</script>
 </body>
 </html>
+{% endif %}

@@ -1,3 +1,5 @@
+{% include 'erp/header.html' %}
+{% if legacy_market_header %}
 {% load static %}
 
 <!DOCTYPE html>
@@ -162,3 +164,4 @@
 		<!-- #modal-dialog -->
 		<div class="modal fade" id="modalUpdatePassword"></div>
 	<span class="ja-legacy-page-title" aria-hidden="true">
+{% endif %}

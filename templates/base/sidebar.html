@@ -1,6 +1,8 @@
 
 
 
+{% include 'erp/sidebar.html' %}
+{% if legacy_market_sidebar %}
 {% load static %}
 	</span>
     <!-- begin #sidebar -->
@@ -3667,3 +3669,4 @@
             line-height: 1.25;
         }
     </style>
+{% endif %}

@@ -1,0 +1,30 @@
+{% load static %}
+        <nav class="javal-mobile-navigation" aria-label="Navegación móvil">
+            <a class="{% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}"><i class="fa fa-home"></i><span>Inicio</span></a>
+            {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="{% if '/boletas/' in request.path or '/contratos/' in request.path or '/rrhh/' in request.path %}active{% endif %}" href="{% url 'boletas:index' %}"><i class="fa fa-users"></i><span>RRHH</span></a>{% endif %}
+            {% if perms.boletas.gestionar_alimentacion or user.admin %}<a class="{% if '/alimentacion/' in request.path %}active{% endif %}" href="{% url 'alimentacion_dashboard' %}"><i class="fa fa-utensils"></i><span>Alimentación</span></a>{% endif %}
+            <button type="button" id="javal-mobile-more"><i class="fa fa-th-large"></i><span>Más</span></button>
+        </nav>
+        <a href="javascript:;" class="btn btn-icon btn-circle btn-success btn-scroll-to-top fade" data-click="scroll-top"><i class="fa fa-angle-up"></i></a>
+    </div>
+    <script src="{% static 'assets/plugins/jquery/jquery-3.2.1.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/jquery/jquery-migrate-1.1.0.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/jquery-ui/jquery-ui.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/bootstrap/4.0.0/js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/slimscroll/jquery.slimscroll.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/js-cookie/js.cookie.js' %}"></script>
+    <script src="{% static 'assets/js/theme/default.min.js' %}"></script>
+    <script src="{% static 'assets/js/apps.min.js' %}"></script>
+    <script src="{% static 'assets/plugins/bootstrap-sweetalert/sweetalert.min.js' %}"></script>
+    <script src="{% static 'core/js/javal-erp-market.js' %}?v=1.0.0"></script>
+    {% block js %}{% endblock %}
+    <script>
+        function modal_update_password(url) {
+            $('#modalUpdatePassword').load(url, function () { $(this).modal('show'); });
+        }
+        function saveUpdatePasword() {
+            $.ajax({data:$('#formUpdateUserPassword').serialize(),url:$('#formUpdateUserPassword').attr('action'),type:$('#formUpdateUserPassword').attr('method'),success:function(response){$('#modalUpdatePassword').modal('hide');swal({title:'Contraseña actualizada',icon:'success',button:'Aceptar'});},error:function(error){swal({title:'No se pudo actualizar',text:'Revisa la información ingresada.',icon:'error',button:'Aceptar'});}});
+        }
+    </script>
+</body>
+</html>

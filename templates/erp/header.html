@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" data-javal-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#075d3e">
+    <meta name="description" content="JAVAL AGRO Enterprise ERP">
+    <title>JAVAL AGRO</title>
+    <link rel="icon" type="image/png" href="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="apple-touch-icon" href="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}">
+    <script>
+        (function () {
+            try {
+                var theme = localStorage.getItem('javal-market-theme') || 'light';
+                document.documentElement.setAttribute('data-javal-theme', theme);
+            } catch (error) {
+                document.documentElement.setAttribute('data-javal-theme', 'light');
+            }
+        })();
+    </script>
+    {% if not disable_external_assets %}<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">{% endif %}
+    <link href="{% static 'assets/plugins/jquery-ui/jquery-ui.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/plugins/bootstrap/4.0.0/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/plugins/animate/animate.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/css/default/style.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/css/default/style-responsive.min.css' %}" rel="stylesheet">
+    <link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.2" rel="stylesheet">
+    <link href="{% static 'core/css/javal-erp-market.css' %}?v=1.0.0" rel="stylesheet">
+    {% block css %}{% endblock %}
+</head>
+<body class="javal-market-shell">
+    {% if not disable_page_loader %}<div id="page-loader" class="fade show"><span class="spinner"></span></div>{% endif %}
+    <div id="page-container" class="page-container fade page-sidebar-fixed page-header-fixed show">
+        <header id="header" class="javal-market-header">
+            <button type="button" class="javal-mobile-menu" id="javal-mobile-menu" aria-label="Abrir menú" aria-expanded="false"><i class="fa fa-bars"></i></button>
+            <div class="javal-market-search" role="search">
+                <i class="fa fa-search"></i>
+                <input id="javal-market-search" type="search" autocomplete="off" placeholder="Buscar en JAVAL AGRO" aria-label="Buscar módulo">
+                <kbd>Ctrl K</kbd>
+            </div>
+            <div class="javal-header-actions">
+                <button type="button" class="javal-header-action" id="javal-theme-toggle" aria-label="Cambiar tema"><i class="fa fa-sun"></i></button>
+                <div class="javal-notification-wrap">
+                    <button type="button" class="javal-header-action" id="javal-notification-toggle" aria-label="Notificaciones" aria-expanded="false"><i class="fa fa-bell"></i><span class="javal-notification-dot"></span></button>
+                    <div class="javal-market-popover" id="javal-notification-panel" hidden>
+                        <div class="javal-popover-head"><strong>Notificaciones</strong><small>Actividad del sistema</small></div>
+                        <div class="javal-popover-item"><span><i class="fa fa-check"></i></span><div><strong>Sistema disponible</strong><small>Todos los módulos están operativos.</small></div></div>
+                        <div class="javal-popover-empty">No hay alertas pendientes</div>
+                    </div>
+                </div>
+                <a class="javal-header-action javal-help" href="javascript:;" aria-label="Ayuda"><i class="fa fa-question"></i></a>
+                <div class="dropdown javal-user-menu">
+                    <a href="javascript:;" class="dropdown-toggle" data-toggle="dropdown" aria-label="Menú de usuario">
+                        <span class="javal-user-photo">{{ user.first_name|slice:':1' }}{{ user.last_name|slice:':1' }}</span>
+                        <span class="javal-user-name">{{ user.first_name }} {{ user.last_name }}</span>
+                        <i class="fa fa-angle-down"></i>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right">
+                        {% if user.is_authenticated and user.pk %}<a href="#" onclick="modal_update_password('{% url 'update_password' user.pk %}')" class="dropdown-item"><i class="fa fa-key"></i> Cambiar contraseña</a>{% endif %}
+                        <div class="dropdown-divider"></div>
+                        <a href="{% url 'logout' %}" class="dropdown-item"><i class="fa fa-sign-out-alt"></i> Cerrar sesión</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <div class="modal fade" id="modalUpdatePassword"></div>
+        <div class="javal-sidebar-overlay" id="javal-sidebar-overlay"></div>

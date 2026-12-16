@@ -1,0 +1,45 @@
+{% load static %}
+<aside id="sidebar" class="javal-market-sidebar" aria-label="Navegación principal">
+    <div class="javal-sidebar-brand">
+        <a href="{% url 'home' %}" aria-label="JAVAL AGRO Inicio"><img src="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}" alt="JAVAL AGRO"></a>
+        <button type="button" id="javal-sidebar-collapse" aria-label="Contraer menú"><i class="fa fa-angle-double-left"></i></button>
+    </div>
+    <div class="javal-sidebar-profile">
+        <span class="javal-profile-avatar">{{ user.first_name|slice:':1' }}{{ user.last_name|slice:':1' }}</span>
+        <span class="javal-profile-copy"><strong>{{ user.first_name }} {{ user.last_name }}</strong><small>{% if user.admin %}Administrador del sistema{% else %}Usuario autorizado{% endif %}</small></span>
+        <i class="fa fa-angle-down"></i>
+    </div>
+    <div class="javal-sidebar-label">MENÚ</div>
+    <nav class="javal-sidebar-nav" id="javal-sidebar-nav">
+        <ul>
+            <li class="{% if request.path == '/' %}active{% endif %}"><a href="{% url 'home' %}"><i class="fa fa-home"></i><span>Inicio</span></a></li>
+            {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or perms.contratos.gestionar_contratos or perms.MARCACIONES_RRHH.rrhh_marcaciones or perms.RRHH.ver_reportes_rrhh or perms.rrhh.ver_reportes_rrhh or user.admin %}
+            <li class="has-sub {% if request.path|slice:':9' == '/boletas/' or request.path|slice:':11' == '/contratos/' or request.resolver_match.url_name == 'marcadores' or request.resolver_match.url_name == 'administracion_marcadores' or request.resolver_match.url_name == 'rrhh_reportes' or request.resolver_match.url_name == 'rrhh_reporte_liquidaciones' or request.resolver_match.url_name == 'rrhh_reporte_alimentacion' %}active open{% endif %}">
+                <button type="button" class="javal-sub-toggle"><i class="fa fa-users"></i><span>RRHH</span><i class="fa fa-angle-down caret-icon"></i></button>
+                <ul class="javal-sub-menu">
+                    {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<li class="{% if request.path|slice:':9' == '/boletas/' and request.path|slice:':21' != '/boletas/marcaciones/' %}active{% endif %}"><a href="{% url 'boletas:index' %}">Visualización de boletas</a></li>{% endif %}
+                    {% if perms.contratos.gestionar_contratos or user.admin %}<li class="{% if request.path|slice:':11' == '/contratos/' %}active{% endif %}"><a href="{% url 'contratos:index' %}">Generación de contratos</a></li>{% endif %}
+                    {% if perms.MARCACIONES_RRHH.rrhh_marcaciones or user.admin %}<li class="{% if request.resolver_match.url_name == 'marcadores' or request.resolver_match.url_name == 'administracion_marcadores' %}active{% endif %}"><a href="{% url 'marcadores' %}">Marcadores</a></li>{% endif %}
+                    {% if perms.RRHH.ver_reportes_rrhh or perms.rrhh.ver_reportes_rrhh or user.admin %}<li class="{% if request.resolver_match.url_name == 'rrhh_reportes' or request.resolver_match.url_name == 'rrhh_reporte_liquidaciones' or request.resolver_match.url_name == 'rrhh_reporte_alimentacion' %}active{% endif %}"><a href="{% url 'rrhh_reportes' %}">Reportes</a></li>{% endif %}
+                </ul>
+            </li>
+            {% endif %}
+            {% if perms.boletas.gestionar_alimentacion or user.admin %}<li class="{% if request.path|slice:':14' == '/alimentacion/' %}active{% endif %}"><a href="{% url 'alimentacion_dashboard' %}"><i class="fa fa-utensils"></i><span>Alimentación</span></a></li>{% endif %}
+            {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}
+            <li class="has-sub {% if '/almacen/' in request.path %}active open{% endif %}">
+                <button type="button" class="javal-sub-toggle"><i class="fa fa-cube"></i><span>Almacén</span><i class="fa fa-angle-down caret-icon"></i></button>
+                <ul class="javal-sub-menu">
+                    <li class="{% if request.resolver_match.url_name == 'almacen_ordenes_compra' %}active{% endif %}"><a href="{% url 'almacen_ordenes_compra' %}">Orden de compra</a></li>
+                    <li class="{% if request.resolver_match.url_name == 'almacen_ordenes_servicio' %}active{% endif %}"><a href="{% url 'almacen_ordenes_servicio' %}">Orden de servicios</a></li>
+                    <li class="{% if request.resolver_match.url_name == 'almacen_guias_recepcion' %}active{% endif %}"><a href="{% url 'almacen_guias_recepcion' %}">Guías de recepción</a></li>
+                </ul>
+            </li>
+            {% endif %}
+            {% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<li class="{% if '/contabilidad/' in request.path %}active{% endif %}"><a href="{% url 'contabilidad_reportes' %}"><i class="fa fa-calculator"></i><span>Contabilidad</span></a></li>{% endif %}
+            {% if perms.TIC.ver_tic or user.admin %}<li class="{% if '/tic/' in request.path %}active{% endif %}"><a href="{% url 'procesos_tic' %}"><i class="fa fa-laptop"></i><span>TIC</span></a></li>{% endif %}
+            {% if perms.user.aei_user or user.admin %}<li class="{% if request.resolver_match.url_name == 'home_user' %}active{% endif %}"><a href="{% url 'home_user' %}"><i class="fa fa-user-plus"></i><span>Usuarios</span></a></li>{% endif %}
+        </ul>
+        <div class="javal-menu-empty" hidden>No se encontraron módulos.</div>
+    </nav>
+    <div class="javal-sidebar-footer"><span class="javal-system-status"><i></i>Sistema operativo</span><small>JAVAL AGRO Enterprise</small></div>
+</aside>
