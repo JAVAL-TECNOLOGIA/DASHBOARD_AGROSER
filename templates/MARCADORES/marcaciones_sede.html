@@ -270,7 +270,10 @@
                             <th>Fecha salida</th>
                             <th>Horas Trabajadas</th>
                             <th>Estado</th>
-                            {% if alimentacion_habilitada %}<th class="text-center">Almuerzo</th><th class="text-center">Cena</th>{% endif %}
+                            {% if alimentacion_habilitada %}
+                            <th class="text-center">Almuerzo{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los almuerzos elegibles"><input type="checkbox" id="meal-all-LUNCH"> Todos</label>{% endif %}</th>
+                            <th class="text-center">Cena{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox" id="meal-all-DINNER"> Todos</label>{% endif %}</th>
+                            {% endif %}
                             {% if puede_editar_ingreso %}<th>Acciones</th>{% endif %}
                         </tr>
                     </thead>
@@ -386,6 +389,9 @@ $(document).ready(function() {
     $('#solo-incompletas').on('change', function() { renderizarAsistencias(asistenciasActuales); });
     $('#asistenciasTable tbody').on('change', '.meal-assignment', function() {
         actualizarAsignacionAlimentacion(this);
+    });
+    $('#meal-all-LUNCH, #meal-all-DINNER').on('change', function() {
+        actualizarAsignacionMasiva(this);
     });
 });
 
@@ -558,6 +564,26 @@ function renderizarAsistencias(asistencias) {
     });
     
     asistenciasTable.draw();
+    sincronizarChecksMasivos(visibles);
+}
+
+function sincronizarChecksMasivos(asistencias) {
+    ['LUNCH', 'DINNER'].forEach(function(tipo) {
+        const esAlmuerzo = tipo === 'LUNCH';
+        const aplicables = asistencias.filter(function(item) {
+            return esAlmuerzo
+                ? (item.ALMUERZO_ELEGIBLE || item.ALMUERZO_SELECCIONADO)
+                : (item.CENA_ELEGIBLE || item.CENA_SELECCIONADA);
+        });
+        const seleccionados = aplicables.filter(function(item) {
+            return esAlmuerzo ? item.ALMUERZO_SELECCIONADO : item.CENA_SELECCIONADA;
+        });
+        const input = document.getElementById(`meal-all-${tipo}`);
+        if (!input) return;
+        input.checked = aplicables.length > 0 && seleccionados.length === aplicables.length;
+        input.indeterminate = seleccionados.length > 0 && seleccionados.length < aplicables.length;
+        input.disabled = !PUEDE_GESTIONAR_ALIMENTACION || aplicables.length === 0;
+    });
 }
 
 function crearCheckAlimentacion(asistencia, tipo) {
@@ -612,6 +638,60 @@ function actualizarAsignacionAlimentacion(input) {
         error: function(xhr) {
             input.checked = !selected;
             $input.prop('disabled', false);
+            Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
+        }
+    });
+}
+
+function actualizarAsignacionMasiva(input) {
+    const tipo = String(input.id).replace('meal-all-', '');
+    const esAlmuerzo = tipo === 'LUNCH';
+    const selected = input.checked;
+    const serviceDate = $('#filtro-fecha-inicio').val();
+    const asistenciasVisibles = $('#solo-incompletas').is(':checked')
+        ? asistenciasActuales.filter(function(item) { return !item.HORA_SALIDA; })
+        : asistenciasActuales;
+    const items = asistenciasVisibles.filter(function(item) {
+        if (item.LOG_FECHA !== serviceDate) return false;
+        if (selected) return esAlmuerzo ? item.ALMUERZO_ELEGIBLE : item.CENA_ELEGIBLE;
+        return esAlmuerzo ? item.ALMUERZO_SELECCIONADO : item.CENA_SELECCIONADA;
+    });
+    const documents = [...new Set(items.map(item => String(item.CODIGO_PERSONAL || '').trim()).filter(Boolean))];
+    if (!documents.length) {
+        input.checked = !selected;
+        Swal.fire('Sin trabajadores', 'No hay trabajadores aplicables para esta selección.', 'info');
+        return;
+    }
+    input.disabled = true;
+    $.ajax({
+        url: '/marcadores/api/alimentacion/asignar-masivo/',
+        method: 'POST',
+        contentType: 'application/json',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        data: JSON.stringify({
+            documents: documents,
+            service_date: serviceDate,
+            meal_type: tipo,
+            selected: selected
+        }),
+        success: function(response) {
+            const servicio = esAlmuerzo ? 'almuerzos' : 'cenas';
+            const detalle = selected
+                ? `${response.updated || 0} ${servicio} autorizados${response.rejected ? ` · ${response.rejected} no elegibles` : ''}`
+                : `${response.updated || 0} ${servicio} retirados${response.locked ? ` · ${response.locked} consumos bloqueados` : ''}`;
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: detalle,
+                showConfirmButton: false,
+                timer: 2200
+            });
+            filtrarAsistencias();
+        },
+        error: function(xhr) {
+            input.checked = !selected;
+            input.disabled = false;
             Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
         }
     });

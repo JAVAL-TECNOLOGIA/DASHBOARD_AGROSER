@@ -22,7 +22,7 @@ from django.http import JsonResponse
 import traceback 
 
 from .nisira_sync import synchronize_marks
-from apps.boletas.models import MealVoucher
+from apps.boletas.models import MealConsumption, MealVoucher
 from apps.boletas.worker_attendance import WorkerAttendanceService
 from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME
 
@@ -78,6 +78,53 @@ def _can_manage_marker_meals(user):
         getattr(user, 'is_authenticated', False)
         and _marker_username(user) in MARKER_MEAL_MANAGERS
     )
+
+
+def _eligible_meal_workers(documents, service_date, meal_type):
+    """Resuelve en una sola consulta los trabajadores elegibles del lote."""
+    documents = tuple(dict.fromkeys(
+        str(value or '').strip() for value in documents if str(value or '').strip()
+    ))[:500]
+    if not documents:
+        return {}
+    current_time = timezone.localtime().time()
+    if meal_type == 'DINNER' and current_time < DINNER_ELIGIBILITY_TIME:
+        return {}
+    placeholders = ','.join('?' for _ in documents)
+    query = f"""
+        SELECT LTRIM(RTRIM(p.CODIGO_PERSONAL)), p.NOMBRES, p.APELLIDOS,
+               a.HORA_INGRESO, a.HORA_SALIDA, a.ID_SEDE
+        FROM ASISTENCIA a
+        INNER JOIN PERSONAL p ON p.ID_PERSONAL = a.ID_PERSONAL
+        WHERE CAST(a.LOG_FECHA AS DATE) = ?
+          AND p.ESTADO = 1
+          AND LTRIM(RTRIM(p.CODIGO_PERSONAL)) IN ({placeholders})
+    """
+    rows = _run_portalaei_query(
+        lambda cursor: (
+            cursor.execute(query, [service_date] + list(documents)),
+            cursor.fetchall(),
+        )[1]
+    )
+    eligible = {}
+    lunch_limit = datetime.strptime('11:30:00', '%H:%M:%S').time()
+    for document, names, surnames, entry_time, exit_time, site_id in rows:
+        if int(site_id or 0) == TRANSPORT_SITE_ID or not entry_time:
+            continue
+        applies = (
+            entry_time <= lunch_limit
+            if meal_type == 'LUNCH'
+            else (
+                not exit_time
+                or exit_time >= DINNER_ELIGIBILITY_TIME
+                or exit_time < entry_time
+            )
+        )
+        if applies:
+            eligible[str(document).strip()] = '{} {}'.format(
+                names or '', surnames or ''
+            ).strip()
+    return eligible
 
 
 def _must_hide_general_payroll(user):
@@ -1232,6 +1279,114 @@ def actualizar_asignacion_alimentacion(request):
                     generated_by=request.user,
                 )
         return JsonResponse({'status': 'success', 'selected': True})
+    except Exception as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
+
+
+@require_POST
+def actualizar_asignacion_alimentacion_masiva(request):
+    if not _can_manage_marker_meals(request.user):
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No tiene permiso para asignar alimentación.',
+        }, status=403)
+    try:
+        payload = json.loads(request.body or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
+
+    meal_type = str(payload.get('meal_type') or '').strip().upper()
+    selected = payload.get('selected') is True
+    documents = tuple(dict.fromkeys(
+        str(value or '').strip() for value in (payload.get('documents') or [])
+        if str(value or '').strip()
+    ))[:500]
+    try:
+        service_date = date.fromisoformat(str(payload.get('service_date') or '').strip())
+    except ValueError:
+        return JsonResponse({'status': 'error', 'message': 'Fecha inválida.'}, status=400)
+    if meal_type not in {'LUNCH', 'DINNER'} or not documents:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No hay trabajadores para actualizar.',
+        }, status=400)
+    if service_date != timezone.localdate():
+        return JsonResponse({
+            'status': 'error',
+            'message': 'La alimentación solo se puede asignar para el día actual.',
+        }, status=409)
+
+    try:
+        with transaction.atomic():
+            vouchers = {
+                voucher.worker_document: voucher
+                for voucher in MealVoucher.objects.select_for_update().filter(
+                    worker_document__in=documents,
+                    meal_type=meal_type,
+                    service_date=service_date,
+                )
+            }
+            if not selected:
+                consumed_ids = set(MealConsumption.objects.filter(
+                    voucher__in=list(vouchers.values()),
+                ).values_list('voucher_id', flat=True))
+                removable_ids = [
+                    voucher.pk for voucher in vouchers.values()
+                    if voucher.active and voucher.pk not in consumed_ids
+                ]
+                if removable_ids:
+                    MealVoucher.objects.filter(pk__in=removable_ids).update(
+                        active=False,
+                        generated_at=timezone.now(),
+                    )
+                return JsonResponse({
+                    'status': 'success',
+                    'selected': False,
+                    'updated': len(removable_ids),
+                    'locked': len(consumed_ids),
+                    'rejected': 0,
+                })
+
+            eligible = _eligible_meal_workers(documents, service_date, meal_type)
+            now = timezone.now()
+            to_update = []
+            to_create = []
+            unchanged = 0
+            for document, worker_name in eligible.items():
+                voucher = vouchers.get(document)
+                if voucher:
+                    if voucher.active and voucher.worker_name == worker_name:
+                        unchanged += 1
+                        continue
+                    voucher.worker_name = worker_name
+                    voucher.active = True
+                    voucher.generated_by = request.user
+                    voucher.generated_at = now
+                    to_update.append(voucher)
+                else:
+                    to_create.append(MealVoucher(
+                        worker_document=document,
+                        worker_name=worker_name,
+                        meal_type=meal_type,
+                        service_date=service_date,
+                        active=True,
+                        generated_by=request.user,
+                    ))
+            if to_update:
+                MealVoucher.objects.bulk_update(
+                    to_update,
+                    ['worker_name', 'active', 'generated_by', 'generated_at'],
+                )
+            if to_create:
+                MealVoucher.objects.bulk_create(to_create)
+            return JsonResponse({
+                'status': 'success',
+                'selected': True,
+                'updated': len(to_update) + len(to_create),
+                'unchanged': unchanged,
+                'locked': 0,
+                'rejected': len(documents) - len(eligible),
+            })
     except Exception as exc:
         return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
 
