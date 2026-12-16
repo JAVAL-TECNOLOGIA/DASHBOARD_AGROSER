@@ -139,11 +139,11 @@
 			</div>
 			<!-- end navbar-header -->
 			<nav class="javal-dashboard-nav" aria-label="Navegación principal">
-				<a class="active" href="{% url 'home' %}">Resumen</a>
-				{% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a href="{% url 'boletas:index' %}">RRHH</a>{% endif %}
-				{% if perms.boletas.gestionar_alimentacion or user.admin %}<a href="{% url 'alimentacion_dashboard' %}">Alimentación</a>{% endif %}
-				{% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a href="{% url 'almacen_ordenes_compra' %}">Almacén</a>{% endif %}
-				{% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a href="{% url 'contabilidad_reportes' %}">Contabilidad</a>{% endif %}
+				<a class="{% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}">Resumen</a>
+				{% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="{% if '/boletas/' in request.path or '/contratos/' in request.path or '/marcadores/' in request.path or '/rrhh/' in request.path %}active{% endif %}" href="{% url 'boletas:index' %}">RRHH</a>{% endif %}
+				{% if perms.boletas.gestionar_alimentacion or user.admin %}<a class="{% if '/alimentacion/' in request.path %}active{% endif %}" href="{% url 'alimentacion_dashboard' %}">Alimentación</a>{% endif %}
+				{% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a class="{% if '/almacen/' in request.path %}active{% endif %}" href="{% url 'almacen_ordenes_compra' %}">Almacén</a>{% endif %}
+				{% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a class="{% if '/contabilidad/' in request.path %}active{% endif %}" href="{% url 'contabilidad_reportes' %}">Contabilidad</a>{% endif %}
 			</nav>
 			<div class="javal-global-search d-none d-md-flex" role="search"><i class="fa fa-search"></i><input id="javal-menu-search" type="search" autocomplete="off" placeholder="Buscar en el ERP..." aria-label="Buscar módulo en el menú"></div>
 			<!-- begin header-nav -->
