@@ -16,7 +16,7 @@
     <div class="row">
         {% for reporte in reportes %}
         <div class="col-xl-4 col-md-6 mb-4">
-            <a class="text-decoration-none" href="{% url 'rrhh_reporte_liquidaciones' %}">
+            <a class="text-decoration-none" href="{% url reporte.url_name %}">
                 <div class="card h-100 shadow-sm border-0 rrhh-reporte-card">
                     <div class="card-body p-4">
                         <div class="rrhh-reporte-icon mb-3" style="background-color: {{ reporte.color }};">

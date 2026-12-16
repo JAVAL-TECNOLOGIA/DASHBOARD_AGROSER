@@ -11,6 +11,7 @@ urlpatterns = [
 
     path('reportes/', RRHHReportesView.as_view(), name='rrhh_reportes'),
     path('reportes/liquidaciones/', RRHHLiquidacionesView.as_view(), name='rrhh_reporte_liquidaciones'),
+    path('reportes/alimentacion/', RRHHAlimentacionView.as_view(), name='rrhh_reporte_alimentacion'),
 
 
     # REPORTE

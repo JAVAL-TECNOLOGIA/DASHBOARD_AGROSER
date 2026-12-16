@@ -11,6 +11,7 @@ from django.views.generic import View
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
+from django.utils import timezone
 from apps.connection.connect_donluis import connection_donluis
 from apps.connection.connect_campoverde import connection_campoverde
 from apps.connection.connect_portalaei import connection_portalaei
@@ -32,6 +33,7 @@ from apps.connection.connect_campoverde import get_thread_connection_cv
 from apps.boletas.analytics import build_payroll_summary
 from apps.boletas.periods import MONTH_NAMES, month_range
 from apps.boletas.services import PAYROLL_TYPES, PaySlipService
+from apps.boletas.models import FoodConcessionaire, MealConsumption
 from apps.contratos.services import ContractService
 from .liquidation_projection import build_closure_projection
 
@@ -58,6 +60,15 @@ RRHH_REPORTES = (
         'descripcion': 'Consulta y seguimiento de las liquidaciones del personal.',
         'icono': 'bi-file-earmark-text',
         'color': '#0b7551',
+        'url_name': 'rrhh_reporte_liquidaciones',
+    },
+    {
+        'slug': 'alimentacion',
+        'nombre': 'Almuerzos y cenas',
+        'descripcion': 'Control de los servicios de alimentación consumidos por el personal.',
+        'icono': 'bi-cup-hot',
+        'color': '#238aa5',
+        'url_name': 'rrhh_reporte_alimentacion',
     },
 )
 
@@ -90,6 +101,53 @@ class RRHHReportesView(RRHHReportesAccessMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['reportes'] = RRHH_REPORTES
+        return context
+
+
+class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
+    template_name = 'rrhh/reportes/alimentacion.html'
+
+    @staticmethod
+    def _parse_date(value, fallback):
+        try:
+            return date.fromisoformat(str(value or '').strip())
+        except (TypeError, ValueError):
+            return fallback
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        today = timezone.localdate()
+        date_from = self._parse_date(self.request.GET.get('desde'), today)
+        date_to = self._parse_date(self.request.GET.get('hasta'), date_from)
+        if date_from > date_to:
+            date_from, date_to = date_to, date_from
+
+        concessionaires = FoodConcessionaire.objects.order_by('business_name', 'ruc')
+        selected_concessionaire = None
+        selected_id = str(self.request.GET.get('concesionario') or '').strip()
+        if selected_id.isdigit():
+            selected_concessionaire = concessionaires.filter(pk=int(selected_id)).first()
+
+        consumptions = MealConsumption.objects.select_related(
+            'voucher', 'concessionaire', 'scanned_by'
+        ).filter(
+            voucher__service_date__range=(date_from, date_to),
+        )
+        if selected_concessionaire:
+            consumptions = consumptions.filter(concessionaire=selected_concessionaire)
+        consumptions = consumptions.order_by('-voucher__service_date', '-scanned_at')
+
+        context.update({
+            'rows': consumptions,
+            'date_from': date_from,
+            'date_to': date_to,
+            'concessionaires': concessionaires,
+            'selected_concessionaire': selected_concessionaire,
+            'total_services': consumptions.count(),
+            'total_lunches': consumptions.filter(voucher__meal_type='LUNCH').count(),
+            'total_dinners': consumptions.filter(voucher__meal_type='DINNER').count(),
+            'total_workers': consumptions.values('voucher__worker_document').distinct().count(),
+        })
         return context
 
 
