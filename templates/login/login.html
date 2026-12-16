@@ -1,166 +1,124 @@
 {% load static %}
-<!DOCTYPE html>
-<!--[if IE 8]> <html lang="en" class="ie8"> <![endif]-->
-<!--[if !IE]><!-->
-<html lang="en">
-<!--<![endif]-->
+<!doctype html>
+<html lang="es">
 <head>
-	<meta charset="utf-8" />
-	<title> AGROSERVICE</title>
-	<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport" />
-	<meta content="" name="description" />
-	<meta content="" name="author" />
-    <link rel="icon" type="image/png" href="{% static 'assets/img/logo/agroservice-corporativo.png' %}">
-	<!-- ================== BEGIN BASE CSS STYLE ================== -->
-	<link href="http://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700" rel="stylesheet" />
-	<link href="{% static 'assets/plugins/jquery-ui/jquery-ui.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/plugins/bootstrap/4.0.0/css/bootstrap.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/plugins/animate/animate.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/css/default/style.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/css/default/style-responsive.min.css' %}" rel="stylesheet" />
-	<link href="{% static 'assets/css/default/theme/default.css' %}" rel="stylesheet" id="theme" />
-	<!-- ================== END BASE CSS STYLE ================== -->
-	
-	<!-- ================== BEGIN BASE JS ================== -->
-	<script src="{% static 'assets/plugins/pace/pace.min.js' %}"></script>
-	<!-- ================== END BASE JS ================== -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#063f2d">
+    <meta name="description" content="Acceso a la plataforma de gestión JAVAL AGRO para Agroservice Ica Sur S.A.C.">
+    <title>JAVAL AGRO | Acceso</title>
+    <link rel="icon" type="image/jpeg" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
+    <link rel="apple-touch-icon" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
+    <link rel="preload" as="image" href="{% static 'assets/img/login-bg/javal-agro-asparagus.jpg' %}">
+    <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
+    <style>
+        :root { --green-950:#043523; --green-900:#06452f; --green-800:#075f3d; --green-700:#087a4e; --green-500:#43bd45; --green-100:#eaf7ed; --ink:#111d23; --muted:#6f7f86; --line:#dce7e1; --surface:#fff; }
+        * { box-sizing:border-box; }
+        html, body { min-height:100%; }
+        body { background:#f3f7f5; color:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif; margin:0; }
+        button, input { font:inherit; }
+        .login-shell { display:grid; grid-template-columns:minmax(0,58fr) minmax(420px,42fr); min-height:100vh; }
+        .agro-hero { background-color:var(--green-950); background-image:url("{% static 'assets/img/login-bg/javal-agro-asparagus.jpg' %}"); background-position:center; background-size:cover; min-height:100vh; overflow:hidden; position:relative; }
+        .sr-only { clip:rect(0,0,0,0); clip-path:inset(50%); height:1px; overflow:hidden; position:absolute; white-space:nowrap; width:1px; }
+        .auth-side { align-items:center; background:radial-gradient(circle at 100% 0,rgba(67,189,69,.10),transparent 30%),var(--surface); display:flex; justify-content:center; min-height:100vh; padding:34px clamp(34px,5vw,88px); }
+        .auth-card { max-width:520px; width:100%; }
+        .brand-logo { display:block; height:auto; margin:0 auto 24px; max-width:268px; width:62%; }
+        .auth-heading { margin-bottom:28px; text-align:center; }
+        .auth-heading h1 { color:var(--ink); font-size:clamp(2rem,3vw,3rem); font-weight:800; letter-spacing:-.04em; line-height:1.05; margin:0 0 9px; }
+        .auth-heading p { color:var(--muted); font-size:.98rem; margin:0; }
+        .field { margin-bottom:15px; }
+        .field label { color:#3d5148; display:block; font-size:.73rem; font-weight:800; letter-spacing:.07em; margin:0 0 7px 3px; text-transform:uppercase; }
+        .input-shell { position:relative; }
+        .input-shell > i { color:var(--green-700); font-size:1.1rem; left:18px; pointer-events:none; position:absolute; top:50%; transform:translateY(-50%); z-index:1; }
+        .auth-card .form-control { background:#fbfdfc; border:1px solid #cfdcd5; border-radius:14px; color:var(--ink); font-size:1rem; height:58px; outline:none; padding:0 50px 0 52px; transition:border-color .18s ease,box-shadow .18s ease,background .18s ease; width:100%; }
+        .auth-card .form-control:focus { background:#fff; border-color:var(--green-500); box-shadow:0 0 0 4px rgba(67,189,69,.14); }
+        .password-toggle { align-items:center; background:transparent; border:0; color:#6f8078; cursor:pointer; display:flex; height:44px; justify-content:center; padding:0; position:absolute; right:8px; top:7px; width:44px; }
+        .password-toggle:hover,.password-toggle:focus { color:var(--green-700); outline:none; }
+        .form-alert { background:#fff1f0; border:1px solid #f4c7c3; border-radius:11px; color:#a5372f; font-size:.83rem; line-height:1.45; margin:13px 0; padding:11px 13px; }
+        .submit-btn { align-items:center; background:linear-gradient(135deg,var(--green-800),var(--green-700)); border:0; border-radius:14px; box-shadow:0 12px 25px rgba(7,95,61,.22); color:#fff; cursor:pointer; display:flex; font-size:.88rem; font-weight:800; height:58px; justify-content:center; letter-spacing:.06em; margin-top:21px; transition:transform .18s ease,box-shadow .18s ease; width:100%; }
+        .submit-btn:hover { box-shadow:0 16px 30px rgba(7,95,61,.28); transform:translateY(-2px); }
+        .submit-btn:active { transform:translateY(0); }
+        .other-access { margin-top:18px; text-align:center; }
+        .other-access summary { color:#718078; cursor:pointer; display:inline-block; font-size:.7rem; font-weight:800; letter-spacing:.07em; list-style:none; text-transform:uppercase; }
+        .other-access summary::-webkit-details-marker { display:none; }
+        .other-access summary::after { content:" +"; color:var(--green-700); }
+        .other-access[open] summary::after { content:" −"; }
+        .other-access .portal-grid { margin-top:12px; }
+        .portal-grid { display:grid; gap:9px; grid-template-columns:repeat(3,1fr); }
+        .portal-link { align-items:center; background:#f6faf7; border:1px solid var(--line); border-radius:11px; color:#385046; display:flex; flex-direction:column; font-size:.65rem; font-weight:750; gap:7px; justify-content:center; min-height:78px; padding:10px 6px; text-align:center; text-decoration:none; transition:border-color .18s ease,color .18s ease,transform .18s ease; }
+        .portal-link i { color:var(--green-700); font-size:1.05rem; }
+        .portal-link:hover,.portal-link:focus { border-color:#9bd1a4; color:var(--green-800); outline:none; text-decoration:none; transform:translateY(-2px); }
+        .auth-footer { align-items:center; color:#525f59; display:flex; font-size:.68rem; font-style:italic; gap:12px; justify-content:center; line-height:1.5; margin-top:24px; text-align:center; }
+        .auth-footer::before,.auth-footer::after { background:#8acb38; content:""; height:1px; max-width:42px; width:10%; }
+        .auth-footer strong { color:var(--green-700); font-weight:800; }
+        @media (max-width:980px) {
+            .login-shell { grid-template-columns:1fr; }
+            .agro-hero { background-position:center bottom; min-height:54vw; }
+            .auth-side { min-height:62vh; padding:38px 24px 46px; }
+            .brand-logo { margin-bottom:16px; max-width:220px; }
+        }
+        @media (max-width:560px) {
+            .agro-hero { background-position:center bottom; min-height:82vw; }
+            .auth-side { align-items:flex-start; padding:30px 18px 38px; }
+            .auth-heading { margin-bottom:22px; }
+            .auth-heading h1 { font-size:2rem; }
+            .portal-grid { grid-template-columns:1fr; }
+            .portal-link { flex-direction:row; min-height:52px; }
+        }
+        @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; } }
+    </style>
 </head>
-<body class="pace-top bg-white">
-	<!-- begin #page-loader -->
-	<div id="page-loader" class="fade show"><span class="spinner"></span></div>
-	<!-- end #page-loader -->
-	
-	<!-- begin #page-container -->
-	<div id="page-container" class="fade">
-	    <!-- begin login -->
-        <div class="login login-with-news-feed">
-            <!-- begin news-feed -->
-            <div class="news-feed">
-                <div class="news-image" style="background-image: url({% static 'assets/img/logo/fondo-esp.jpg' %})" ></div>
-                <div class="news-caption">
-                    <h4 class="caption-title"><b>Agroservice Ica Sur S.A.C</b></h4>
-                    <p>
-                        Desarrollado por el área de TI.
-                    </p>
-                </div>
-            </div>
-        
-            <!-- end news-feed -->
-            <!-- begin right-content -->
-            <div class="right-content">
-                <!-- begin login-header -->
-                <div class="login-header">
-                    <div class="brand">
-						<img src="{% static 'assets/img/logo/agroservice-corporativo.png' %}" width="250" alt="Agroservice" style="max-width:100%; height:auto; padding-bottom:8px;">
-                        <b style="font-size: 27px;">|</b><span style="font-size: 20px;"> Plataforma Web</span>
-                    </div>
-                    <div class="icon">
-                        <i class="fa fa-sign-in"></i>
-                    </div>
-                </div>
-                <!-- end login-header -->
-                <!-- begin login-content -->
-                <div class="login-content">
-                    <form  method="POST" class="margin-bottom-0">
+<body>
+    <main class="login-shell">
+        <section class="agro-hero" aria-label="Cultivo de espárragos de Agroservice Ica Sur"><span class="sr-only">Innovación que impulsa el campo. Cliente: Agroservice Ica Sur S.A.C.</span></section>
+        <section class="auth-side">
+            <div class="auth-card">
+                <img class="brand-logo" src="{% static 'assets/img/logo/javal-agro-logo.jpg' %}" alt="JAVAL AGRO">
+                <header class="auth-heading"><h1>Bienvenido</h1><p>Ingresa a la plataforma de gestión</p></header>
+                <form method="post" novalidate>
                     {% csrf_token %}
-                        
-                        <div class="form-group m-b-15">
-                            {{form.username}}
+                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                    <div class="field">
+                        <label class="sr-only" for="{{ form.username.id_for_label }}">Usuario</label>
+                        <div class="input-shell"><i class="fa fa-user" aria-hidden="true"></i>{{ form.username }}</div>
+                    </div>
+                    <div class="field">
+                        <label class="sr-only" for="{{ form.password.id_for_label }}">Contraseña</label>
+                        <div class="input-shell">
+                            <i class="fa fa-lock" aria-hidden="true"></i>{{ form.password }}
+                            <button class="password-toggle" id="password-toggle" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fa fa-eye" aria-hidden="true"></i></button>
                         </div>
-                        <div class="form-group m-b-15">
-                            {{form.password}}
-                        </div>
-                        {% if  form.errors %}
-                        <div class="alert alert-danger fade show">
-                            <span class="close" data-dismiss="alert">×</span>
-                            <strong>Error:</strong>
-                            El usuario o contraseña son incorrectos.
-                        </div>
-                        {% endif %}
-                        {% if next %}
-                            {% if user.is_authenticated %}
-                                <div class="alert alert-danger fade show">
-                                    <span class="close" data-dismiss="alert">×</span>
-                                    <strong>Error:</strong>
-                                    Su usuario no tiene permiso para acceder al portal
-                                </div>
-                            {% endif %}
-                        {% endif %}
-                        <div class="login-buttons">
-                            <button type="submit"class="btn btn-success btn-block btn-lg">Iniciar sesión</button>
-                        </div>
-                        <div class="m-t-15">
-                            <a href="{% url 'boletas:worker_login' %}" class="btn btn-primary btn-block btn-lg">
-                                <i class="fa fa-file-invoice-dollar"></i> Portal de boletas para trabajadores
-                            </a>
-                        </div>
-                        <div class="m-t-10">
-                            <a href="{% url 'contratos:employee_registration_login' %}" class="btn btn-dark btn-block btn-lg">
-                                <i class="fa fa-id-card"></i> REGISTRO DE PERSONAL
-                            </a>
-                        </div>
-                        <div class="m-t-10">
-                            <a href="{% url 'alimentacion_login' %}" class="btn btn-warning btn-block btn-lg" style="color:#17372d;font-weight:700;">
-                                <i class="fa fa-utensils"></i> ALIMENTACIÓN
-                            </a>
-                        </div>
-                        <hr />
-                        <div class="m-t-20 m-b-40 p-b-40 text-inverse">
-                            Olvidó su contraseña? Click <a href="#" class="text-success">aquí</a> para recuperarla.
-                        </div>
-                        <p class="text-center text-grey-darker">
-                            &copy; Desarrollado por el área de TI - 2026
-                        </p>
-                    </form>
-                </div>
-                <!-- end login-content -->
+                    </div>
+                    {% if form.errors %}<div class="form-alert" role="alert"><strong>No fue posible ingresar.</strong> Verifica tu usuario y contraseña.</div>{% endif %}
+                    {% if next and user.is_authenticated %}<div class="form-alert" role="alert"><strong>Acceso restringido.</strong> Tu usuario no tiene permiso para ingresar a esta opción.</div>{% endif %}
+                    <button class="submit-btn" type="submit">INICIAR SESIÓN</button>
+                </form>
+                <footer class="auth-footer"><strong>Tecnología para una gestión agrícola inteligente</strong></footer>
+                <details class="other-access">
+                    <summary>Otros accesos</summary>
+                    <nav class="portal-grid" aria-label="Portales complementarios">
+                        <a class="portal-link" href="{% url 'boletas:worker_login' %}"><i class="fa fa-file-alt" aria-hidden="true"></i><span>Portal de boletas</span></a>
+                        <a class="portal-link" href="{% url 'contratos:employee_registration_login' %}"><i class="fa fa-id-card" aria-hidden="true"></i><span>Registro de personal</span></a>
+                        <a class="portal-link" href="{% url 'alimentacion_login' %}"><i class="fa fa-utensils" aria-hidden="true"></i><span>Alimentación</span></a>
+                    </nav>
+                </details>
             </div>
-            <!-- end right-container -->
-        </div>
-        <!-- end login -->
-	</div>
-	<!-- end page container -->
-	<!-- ================== BEGIN BASE JS ================== -->
-	<script src="{% static 'assets/plugins/jquery/jquery-3.2.1.min.js' %}"></script>
-	<script src="{% static 'assets/plugins/jquery-ui/jquery-ui.min.js' %}"></script>
-	<script src="{% static 'assets/plugins/bootstrap/4.0.0/js/bootstrap.bundle.min.js' %}"></script>
-	<!--[if lt IE 9]>
-		<script src="{% static 'assets/crossbrowserjs/html5shiv.js' %}"></script>
-		<script src="{% static 'assets/crossbrowserjs/respond.min.js' %}"></script>
-		<script src="{% static 'assets/crossbrowserjs/excanvas.min.js' %}"></script>
-	<![endif]-->
-	<script src="{% static 'assets/plugins/slimscroll/jquery.slimscroll.min.js' %}"></script>
-	<script src="{% static 'assets/plugins/js-cookie/js.cookie.js' %}"></script>
-	<script src="{% static 'assets/js/theme/default.min.js' %}"></script>
-	<script src="{% static 'assets/js/apps.min.js' %}"></script>
-	<!-- ================== END BASE JS ================== -->
-
-	<script>
-		(function () {
-			function mostrarLogin() {
-				var loader = document.getElementById('page-loader');
-				var container = document.getElementById('page-container');
-				if (loader) {
-					loader.classList.remove('show');
-					loader.style.display = 'none';
-				}
-				if (container) {
-					container.classList.add('show');
-					container.style.opacity = '1';
-				}
-			}
-
-			$(document).ready(function() {
-				try {
-					App.init();
-				} finally {
-					mostrarLogin();
-				}
-			});
-			window.addEventListener('load', mostrarLogin);
-			setTimeout(mostrarLogin, 1200);
-		})();
-	</script>
+        </section>
+    </main>
+    <script>
+        (function () {
+            var button=document.getElementById('password-toggle');
+            var input=document.getElementById('{{ form.password.id_for_label }}');
+            if(!button||!input) return;
+            button.addEventListener('click',function(){
+                var visible=input.type==='text';
+                input.type=visible?'password':'text';
+                button.setAttribute('aria-pressed',visible?'false':'true');
+                button.setAttribute('aria-label',visible?'Mostrar contraseña':'Ocultar contraseña');
+                button.querySelector('i').className=visible?'fa fa-eye':'fa fa-eye-slash';
+                input.focus();
+            });
+        })();
+    </script>
 </body>
 </html>
