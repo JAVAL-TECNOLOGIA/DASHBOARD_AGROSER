@@ -56,7 +56,7 @@
 	<!-- ================== END BASE CSS STYLE ================== -->
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
 	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.2" rel="stylesheet" />
-	<link href="{% static 'core/css/javal-agro-v64.css' %}?v=1.2.0" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro-v64.css' %}?v=1.3.0" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -103,12 +103,15 @@
 				{% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a class="{% if '/almacen/' in request.path %}active{% endif %}" href="{% url 'almacen_ordenes_compra' %}">Almacén</a>{% endif %}
 				{% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a class="{% if '/contabilidad/' in request.path %}active{% endif %}" href="{% url 'contabilidad_reportes' %}">Contabilidad</a>{% endif %}
 			</nav>
+			<div class="javal-theme-switch javal-v64-theme-rail" role="group" aria-label="Apariencia">
+				<button type="button" class="javal-theme-btn" data-javal-theme-value="light" title="Tema claro" aria-label="Activar tema claro"><i class="fa fa-sun"></i></button>
+				<button type="button" class="javal-theme-btn" data-javal-theme-value="dark" title="Tema oscuro" aria-label="Activar tema oscuro"><i class="fa fa-moon"></i></button>
+			</div>
+			<span class="javal-v64-palette-chip" aria-label="Paleta corporativa JAVAL AGRO" title="Paleta corporativa JAVAL AGRO">
+				<i></i><i></i><i></i><i></i>
+			</span>
 			<div class="javal-global-search d-none d-md-flex" role="search"><i class="fa fa-search"></i><input id="javal-menu-search" type="search" autocomplete="off" placeholder="Buscar en el ERP..." aria-label="Buscar módulo en el menú"></div>
 			<div class="javal-v64-tools" aria-label="Herramientas del sistema">
-				<div class="javal-theme-switch" role="group" aria-label="Apariencia">
-					<button type="button" class="javal-theme-btn" data-javal-theme-value="light" title="Tema claro" aria-label="Activar tema claro"><i class="fa fa-sun"></i></button>
-					<button type="button" class="javal-theme-btn" data-javal-theme-value="dark" title="Tema oscuro" aria-label="Activar tema oscuro"><i class="fa fa-moon"></i></button>
-				</div>
 				<div class="javal-notification-wrap">
 					<button type="button" id="javal-notification-toggle" class="javal-tool-btn" aria-label="Notificaciones" aria-expanded="false" aria-controls="javal-notification-panel">
 						<i class="fa fa-bell"></i><span class="javal-notification-dot" aria-hidden="true"></span>

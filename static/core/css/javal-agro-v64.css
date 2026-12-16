@@ -872,3 +872,147 @@ html[data-javal-theme="dark"] .javal-v64-shell .panel-body { background:var(--jv
     .javal-v64-shell .javal-global-search { max-width:48px;width:48px; }
     .javal-v64-shell .javal-global-search input { display:none; }
 }
+
+/* ============================================================
+   V64 fiel · estructura Spectra aplicada a JAVAL AGRO
+   Los selectores incluyen el shell heredado para neutralizar la
+   antigua barra lateral oscura sin afectar permisos ni navegación.
+   ============================================================ */
+@media (min-width:768px) {
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-theme-rail {
+        align-items:center;
+        background:var(--jv-card);
+        border:0;
+        border-radius:999px;
+        box-shadow:none;
+        display:flex;
+        flex-direction:column;
+        gap:2px;
+        height:92px;
+        left:0;
+        padding:4px;
+        position:absolute;
+        top:96px;
+        width:50px;
+        z-index:1060;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-theme-rail .javal-theme-btn {
+        flex:0 0 40px;
+        height:40px;
+        width:40px;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip {
+        align-items:center;
+        background:var(--jv-card);
+        border-radius:50%;
+        display:grid;
+        grid-template-columns:repeat(2,7px);
+        grid-template-rows:repeat(2,7px);
+        gap:3px;
+        height:48px;
+        justify-content:center;
+        left:1px;
+        position:absolute;
+        top:200px;
+        width:48px;
+        z-index:1060;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip i {
+        border-radius:50%;
+        display:block;
+        height:7px;
+        width:7px;
+    }
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip i:nth-child(1) { background:#087a4e; }
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip i:nth-child(2) { background:#4bc74f; }
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip i:nth-child(3) { background:#b9e868; }
+    body.javal-v64-shell.javal-enterprise-shell #header > .javal-v64-palette-chip i:nth-child(4) { background:#202020; }
+
+    body.javal-v64-shell.javal-enterprise-shell #header .javal-v64-tools {
+        background:var(--jv-card);
+        border-radius:999px;
+        height:60px;
+        padding:8px;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar {
+        background:transparent!important;
+        border:0!important;
+        border-radius:0!important;
+        bottom:auto!important;
+        box-shadow:none!important;
+        left:23px!important;
+        max-height:calc(100vh - 336px);
+        padding:0!important;
+        top:278px!important;
+        width:48px!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li>a {
+        background:transparent!important;
+        border:0!important;
+        border-radius:50%!important;
+        box-shadow:none!important;
+        color:var(--jv-ink-2)!important;
+        height:44px!important;
+        margin:3px 2px!important;
+        min-height:44px!important;
+        width:44px!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li>a>i {
+        color:var(--jv-ink-2)!important;
+        font-size:16px!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li>a:hover {
+        background:var(--jv-card)!important;
+        color:var(--jv-ink)!important;
+        transform:none;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li.active>a,
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li.active>a:hover {
+        background:var(--jv-solid)!important;
+        color:#fff!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified #sidebar.sidebar .nav>li.active>a>i {
+        color:#fff!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell #page-container.page-sidebar-minified .content {
+        margin-left:88px!important;
+        padding:16px 30px 48px 8px!important;
+    }
+
+    body.javal-v64-shell.javal-enterprise-shell .content>.nav-tabs:first-child,
+    body.javal-v64-shell.javal-enterprise-shell .content>.page-header:first-child,
+    body.javal-v64-shell.javal-enterprise-shell .content>div:first-child {
+        position:relative;
+        z-index:1;
+    }
+}
+
+@media (max-width:767px) {
+    .javal-v64-shell .javal-v64-palette-chip { display:none!important; }
+    .javal-v64-shell #header > .javal-v64-theme-rail {
+        background:transparent;
+        border:0;
+        display:flex;
+        position:absolute;
+        right:62px;
+        top:10px;
+    }
+    .javal-v64-shell #header > .javal-v64-theme-rail .javal-theme-btn.is-active { display:none; }
+    .javal-v64-shell #header > .javal-v64-theme-rail .javal-theme-btn:not(.is-active) {
+        background:var(--jv-soft);
+        border:1px solid var(--jv-line);
+        height:42px;
+        width:42px;
+    }
+    .javal-v64-shell .javal-v64-tools { right:10px!important; }
+}
