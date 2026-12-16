@@ -15,15 +15,25 @@
                         {% if user.is_authenticated %}
                         <div class="javal-user-avatar" aria-hidden="true">
                             <img src="{% static 'assets/img/user/user-white.png' %}" alt="" />
+                            <span class="javal-user-initials">{{ user.first_name|slice:':1' }}{{ user.last_name|slice:':1' }}</span>
                         </div>
                         <div class="info" id="user-info">
                             <strong>{{ user.first_name}} {{ user.last_name}}</strong>
+                            <small>{{ user.username }}</small>
                         </div>
                         {% endif %}
                     </a>
                 </li>
             </ul>
             <!-- end sidebar user -->
+
+            <div class="javal-sidebar-appearance" aria-label="Apariencia">
+                <span>Apariencia</span>
+                <div class="javal-theme-switch" role="group" aria-label="Cambiar apariencia">
+                    <button type="button" class="javal-theme-btn" data-javal-theme-value="light" title="Tema claro" aria-label="Activar tema claro"><i class="fa fa-sun"></i></button>
+                    <button type="button" class="javal-theme-btn" data-javal-theme-value="dark" title="Tema oscuro" aria-label="Activar tema oscuro"><i class="fa fa-moon"></i></button>
+                </div>
+            </div>
 
 
             <!-- begin sidebar nav -->
@@ -33,11 +43,11 @@
             
             <ul class="nav">
 
-                <li class="nav-header">NAVEGACIÓN</li>
+                <li class="nav-header">MENÚ</li>
                 <li class="has-sub {% if request.path == '/'%} active {% endif %}">
                     <a href="{% url 'home' %}">
                         <i class="fa fa-th-large"></i>
-                        <span style="font-size: 16px;">Panel principal</span>
+                        <span style="font-size: 16px;">Inicio</span>
                     </a>
                 </li>
 
