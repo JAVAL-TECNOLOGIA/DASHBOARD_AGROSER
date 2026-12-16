@@ -14,6 +14,8 @@
     .javal-hero h1 { color:#101d25; font-size:2.25rem; font-weight:800; letter-spacing:-.035em; line-height:1.08; margin:9px 0 8px; }
     .javal-hero h1 span { color:var(--dash-green); }
     .javal-hero p { color:#61727e; font-size:1rem; margin:0; max-width:570px; }
+    .javal-client { align-items:center; color:#164b37; display:flex; font-size:.77rem; font-weight:800; gap:7px; letter-spacing:.045em; margin-top:13px; text-transform:uppercase; }
+    .javal-client i { color:var(--dash-lime); font-size:.72rem; }
     .javal-date-chip { align-items:center; background:#eaf7ed; border:1px solid #d3ecd9; border-radius:999px; color:#087049; display:inline-flex; font-size:.75rem; font-weight:700; gap:7px; margin-top:18px; padding:7px 12px; }
     .javal-kpi { background:#fff; border:1px solid #e1ebe6; border-radius:16px; box-shadow:0 8px 26px rgba(14,57,43,.06); min-height:132px; overflow:hidden; padding:22px; position:relative; transition:transform .2s ease,box-shadow .2s ease; }
     .javal-kpi:hover { box-shadow:0 15px 32px rgba(14,57,43,.11); transform:translateY(-3px); }
@@ -53,7 +55,7 @@
 {% endblock %}
 
 <div id="content" class="content javal-dashboard">
-    <section class="javal-hero mb-4"><div class="javal-hero-content"><div class="javal-eyebrow">Gestión integral agrícola</div><h1>Bienvenido a <span>JAVAL AGRO</span></h1><p>Operaciones, personas, abastecimiento y reportes en una plataforma segura y conectada.</p><span class="javal-date-chip"><i class="fa fa-calendar-alt"></i>{{ today|date:'d/m/Y' }}</span></div></section>
+    <section class="javal-hero mb-4"><div class="javal-hero-content"><div class="javal-eyebrow">Gestión integral agrícola</div><h1>Bienvenido a <span>JAVAL AGRO</span></h1><p>Operaciones, personas, abastecimiento y reportes en una plataforma segura y conectada.</p><div class="javal-client"><i class="fa fa-leaf"></i>Cliente: AGROSERVICE ICA SUR S.A.C.</div><span class="javal-date-chip"><i class="fa fa-calendar-alt"></i>{{ today|date:'d/m/Y' }}</span></div></section>
 
     <div class="row">
         <div class="col-xl-3 col-md-6 mb-3"><article class="javal-kpi"><div class="javal-kpi-head"><small>Áreas integradas</small><span class="javal-kpi-icon"><i class="fa fa-th-large"></i></span></div><strong>6</strong><p>Gestión centralizada del ERP</p></article></div>

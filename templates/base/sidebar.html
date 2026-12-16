@@ -11,15 +11,12 @@
                 <li class="nav-profile javal-profile">
                     <a href="javascript:;" data-toggle="nav-profile">
                         <div class="cover with-shadow"></div>
-                        <div class="javal-sidebar-logo">
-                            <img src="{% static 'assets/img/logo/javal-agro-logo.jpg' %}" alt="JAVAL AGRO" />
-                        </div>
                         {% if user.is_authenticated %}
+                        <div class="javal-user-avatar" aria-hidden="true">
+                            <img src="{% static 'assets/img/user/user-white.png' %}" alt="" />
+                        </div>
                         <div class="info" id="user-info">
                             <strong>{{ user.first_name}} {{ user.last_name}}</strong>
-                            <small>
-                                {{ user.email}}
-                            </small>
                         </div>
                         {% endif %}
                     </a>
