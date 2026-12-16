@@ -1,0 +1,397 @@
+/*
+ * JAVAL AGRO Enterprise UI
+ * Capa visual aislada para el ERP. Se carga después del tema heredado y
+ * centraliza estructura, componentes y comportamiento responsive.
+ */
+
+:root {
+    --ja-primary-950:#043426;
+    --ja-primary-900:#064734;
+    --ja-primary-800:#075d40;
+    --ja-primary-700:#087a4e;
+    --ja-primary-600:#129258;
+    --ja-primary-500:#2fb44a;
+    --ja-primary-100:#e8f7ec;
+    --ja-primary-50:#f2fbf4;
+    --ja-ink-950:#101d25;
+    --ja-ink-700:#43574f;
+    --ja-ink-500:#72837b;
+    --ja-ink-300:#a6b3ad;
+    --ja-canvas:#f3f7f5;
+    --ja-surface:#fff;
+    --ja-line:#dfe8e4;
+    --ja-line-soft:#edf2ef;
+    --ja-danger:#d94b52;
+    --ja-warning:#d89012;
+    --ja-info:#2789b8;
+    --ja-radius-sm:10px;
+    --ja-radius-md:16px;
+    --ja-radius-lg:22px;
+    --ja-shadow-sm:0 6px 18px rgba(13,55,41,.06);
+    --ja-shadow-md:0 14px 34px rgba(13,55,41,.09);
+    --ja-shadow-lg:0 22px 58px rgba(13,55,41,.13);
+    --ja-header-height:72px;
+    --ja-rail-width:68px;
+}
+
+html { background:var(--ja-canvas); }
+body.javal-enterprise-shell {
+    background:
+        radial-gradient(circle at 78% -10%,rgba(47,180,74,.08),transparent 32rem),
+        var(--ja-canvas);
+    color:var(--ja-ink-950);
+    font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+}
+
+/* Header principal */
+.javal-enterprise-shell .page-header-fixed { padding-top:108px; }
+.javal-enterprise-shell #header.javal-header {
+    align-items:center;
+    backdrop-filter:blur(18px);
+    background:rgba(255,255,255,.96) !important;
+    border:1px solid rgba(218,230,224,.92);
+    border-radius:26px;
+    box-shadow:var(--ja-shadow-md);
+    display:flex;
+    height:var(--ja-header-height);
+    left:24px;
+    min-height:var(--ja-header-height);
+    overflow:visible;
+    right:24px;
+    top:18px;
+    width:auto;
+}
+.javal-enterprise-shell #header .navbar-header {
+    background:transparent;
+    border:0;
+    border-radius:26px 0 0 26px;
+    flex:0 0 220px;
+    height:70px;
+    width:220px;
+}
+.javal-enterprise-shell #header .javal-header-brand {
+    height:70px;
+    justify-content:flex-start;
+    padding:8px 18px;
+}
+.javal-enterprise-shell .javal-header-logo {
+    display:block;
+    height:52px;
+    object-fit:contain;
+    width:156px;
+}
+.javal-enterprise-shell .javal-header-mark,
+.javal-enterprise-shell .javal-header-wordmark { display:none !important; }
+.javal-enterprise-shell .javal-dashboard-nav {
+    align-items:center;
+    display:flex;
+    gap:4px;
+    height:70px;
+    left:220px;
+    position:absolute;
+    top:0;
+}
+.javal-enterprise-shell .javal-dashboard-nav a {
+    border-radius:11px;
+    color:#61736b;
+    font-size:13px;
+    font-weight:700;
+    padding:10px 13px;
+    transition:background .18s ease,color .18s ease,transform .18s ease;
+}
+.javal-enterprise-shell .javal-dashboard-nav a:hover,
+.javal-enterprise-shell .javal-dashboard-nav a.active {
+    background:var(--ja-primary-100);
+    color:var(--ja-primary-700);
+    text-decoration:none;
+}
+.javal-enterprise-shell .javal-dashboard-nav a:hover { transform:translateY(-1px); }
+.javal-enterprise-shell .javal-global-search {
+    background:#f7faf8;
+    border:1px solid var(--ja-line);
+    border-radius:13px;
+    height:40px;
+    left:auto;
+    max-width:230px;
+    right:235px;
+    top:15px;
+    width:18vw;
+}
+.javal-enterprise-shell .javal-global-search:focus-within {
+    background:#fff;
+    border-color:var(--ja-primary-500);
+    box-shadow:0 0 0 4px rgba(47,180,74,.11);
+}
+.javal-enterprise-shell #header .navbar-nav { height:70px; }
+.javal-enterprise-shell #header .navbar-nav > li > a {
+    align-items:center;
+    display:flex;
+    min-height:70px;
+    padding:14px 18px;
+}
+.javal-enterprise-shell #header .navbar-user img {
+    background:linear-gradient(145deg,#f6fff8,#e5f6e9);
+    border:2px solid #cfe8d7;
+    height:38px;
+    width:38px;
+}
+.javal-enterprise-shell #header .dropdown-menu {
+    border:1px solid var(--ja-line);
+    border-radius:14px;
+    box-shadow:var(--ja-shadow-lg);
+    margin-top:7px;
+    overflow:hidden;
+    padding:7px;
+}
+.javal-enterprise-shell #header .dropdown-item { border-radius:9px; padding:10px 12px; }
+.javal-enterprise-shell #header .dropdown-item:hover { background:var(--ja-primary-50); color:var(--ja-primary-700); }
+
+/* Navegación lateral compacta. El tema heredado conserva el flyout de submenús. */
+@media (min-width:768px) {
+    .javal-enterprise-shell .page-sidebar-minified .sidebar {
+        background:#fff !important;
+        border:1px solid var(--ja-line);
+        border-radius:22px;
+        bottom:20px;
+        box-shadow:var(--ja-shadow-md);
+        left:20px;
+        overflow:visible;
+        padding:12px 0;
+        top:108px;
+        width:var(--ja-rail-width);
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar-bg { display:none !important; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar:after,
+    .javal-enterprise-shell .page-sidebar-minified .nav-profile,
+    .javal-enterprise-shell .page-sidebar-minified .nav-header,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar-minify-btn { display:none !important; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:visible !important; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .slimScrollDiv { overflow:visible !important; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a {
+        align-items:center;
+        border-radius:14px;
+        color:#778b82;
+        display:flex;
+        height:46px;
+        justify-content:center;
+        margin:5px 10px;
+        min-height:46px;
+        padding:0;
+        width:46px;
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > i {
+        color:#71867c;
+        font-size:17px;
+        margin:0;
+        width:auto;
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > span,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > .caret { display:none; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a:hover,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li.active > a {
+        background:linear-gradient(145deg,var(--ja-primary-700),var(--ja-primary-500)) !important;
+        box-shadow:0 8px 18px rgba(8,122,78,.22);
+        color:#fff !important;
+        transform:translateY(-1px);
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a:hover > i,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li.active > a > i { color:#fff; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > .sub-menu {
+        background:#fff !important;
+        border:1px solid var(--ja-line);
+        border-radius:14px;
+        box-shadow:var(--ja-shadow-lg);
+        margin-left:12px;
+        min-width:250px;
+        padding:9px;
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li > a {
+        border-radius:9px;
+        color:#52665d;
+        font-size:12px;
+        padding:9px 13px;
+    }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li.active > a,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li > a:hover {
+        background:var(--ja-primary-50);
+        color:var(--ja-primary-700);
+    }
+    .javal-enterprise-shell .content { margin-left:100px; padding:20px 28px 36px; }
+}
+
+/* Superficies y componentes empresariales */
+.javal-enterprise-shell .content { max-width:none; }
+.javal-enterprise-shell .panel,
+.javal-enterprise-shell .card,
+.javal-enterprise-shell .widget,
+.javal-enterprise-shell .javal-panel,
+.javal-enterprise-shell .javal-kpi {
+    border:1px solid var(--ja-line);
+    border-radius:var(--ja-radius-lg);
+    box-shadow:var(--ja-shadow-sm);
+}
+.javal-enterprise-shell .panel,
+.javal-enterprise-shell .card { background:#fff; overflow:hidden; }
+.javal-enterprise-shell .panel-heading,
+.javal-enterprise-shell .card-header {
+    background:#fff;
+    border-bottom:1px solid var(--ja-line-soft);
+    color:var(--ja-ink-950);
+    font-weight:750;
+    padding:16px 20px;
+}
+.javal-enterprise-shell h1,
+.javal-enterprise-shell h2,
+.javal-enterprise-shell h3,
+.javal-enterprise-shell h4 { color:var(--ja-ink-950); letter-spacing:-.018em; }
+.javal-enterprise-shell .breadcrumb { background:transparent; color:var(--ja-ink-500); padding-left:0; }
+.javal-enterprise-shell .form-control,
+.javal-enterprise-shell .custom-select,
+.javal-enterprise-shell select,
+.javal-enterprise-shell input[type=text],
+.javal-enterprise-shell input[type=search],
+.javal-enterprise-shell input[type=date],
+.javal-enterprise-shell input[type=number] {
+    border-color:var(--ja-line);
+    border-radius:var(--ja-radius-sm);
+    min-height:40px;
+}
+.javal-enterprise-shell .form-control:focus,
+.javal-enterprise-shell .custom-select:focus,
+.javal-enterprise-shell select:focus,
+.javal-enterprise-shell input:focus {
+    border-color:var(--ja-primary-500);
+    box-shadow:0 0 0 4px rgba(47,180,74,.1);
+    outline:0;
+}
+.javal-enterprise-shell label {
+    color:var(--ja-ink-700);
+    font-size:11px;
+    font-weight:750;
+    letter-spacing:.025em;
+}
+.javal-enterprise-shell .btn {
+    border-radius:10px;
+    box-shadow:none;
+    font-weight:700;
+    min-height:38px;
+    transition:box-shadow .18s ease,transform .18s ease,background .18s ease;
+}
+.javal-enterprise-shell .btn:hover { box-shadow:0 7px 16px rgba(17,62,47,.11); transform:translateY(-1px); }
+.javal-enterprise-shell .btn-success,
+.javal-enterprise-shell .btn-primary {
+    background:var(--ja-primary-700);
+    border-color:var(--ja-primary-700);
+}
+.javal-enterprise-shell .btn-success:hover,
+.javal-enterprise-shell .btn-primary:hover { background:var(--ja-primary-800); border-color:var(--ja-primary-800); }
+.javal-enterprise-shell .table-responsive { border-radius:14px; }
+.javal-enterprise-shell .table { color:#34483f; margin-bottom:0; }
+.javal-enterprise-shell .table thead th {
+    background:#f4f8f6;
+    border-bottom:1px solid var(--ja-line);
+    border-top:0;
+    color:#536a60;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:.045em;
+    padding:13px 12px;
+    text-transform:uppercase;
+    vertical-align:middle;
+}
+.javal-enterprise-shell .table tbody td { border-top:1px solid var(--ja-line-soft); padding:12px; vertical-align:middle; }
+.javal-enterprise-shell .table-hover tbody tr:hover { background:var(--ja-primary-50); }
+.javal-enterprise-shell .nav-tabs { border-bottom:1px solid var(--ja-line); gap:4px; }
+.javal-enterprise-shell .nav-tabs .nav-link { border:0; border-radius:10px 10px 0 0; color:var(--ja-ink-500); font-weight:700; padding:11px 16px; }
+.javal-enterprise-shell .nav-tabs .nav-link.active { background:var(--ja-primary-100); color:var(--ja-primary-700); }
+.javal-enterprise-shell .badge,
+.javal-enterprise-shell .label { border-radius:999px; font-weight:750; padding:.38em .68em; }
+.javal-enterprise-shell .alert { border:0; border-radius:14px; box-shadow:inset 4px 0 0 currentColor; }
+.javal-enterprise-shell .modal-content { border:0; border-radius:20px; box-shadow:var(--ja-shadow-lg); overflow:hidden; }
+.javal-enterprise-shell .modal-header,
+.javal-enterprise-shell .modal-footer { border-color:var(--ja-line-soft); }
+.javal-enterprise-shell .pagination .page-link { border-color:var(--ja-line); color:var(--ja-primary-700); }
+.javal-enterprise-shell .pagination .active .page-link { background:var(--ja-primary-700); border-color:var(--ja-primary-700); }
+
+/* El dashboard conserva su rail dedicado, con las mismas métricas visuales. */
+@media (min-width:992px) {
+    .javal-enterprise-shell.javal-dashboard-mode #sidebar { display:none !important; }
+    .javal-enterprise-shell.javal-dashboard-mode .javal-dashboard-rail {
+        background:#fff;
+        border:1px solid var(--ja-line);
+        border-radius:22px;
+        box-shadow:var(--ja-shadow-md);
+        display:flex;
+        left:20px;
+        top:108px;
+        width:var(--ja-rail-width);
+    }
+    .javal-enterprise-shell.javal-dashboard-mode .content { margin-left:100px; }
+}
+
+/* Adaptación progresiva */
+@media (max-width:1380px) {
+    .javal-enterprise-shell .javal-global-search { display:none !important; }
+    .javal-enterprise-shell .javal-dashboard-nav a { font-size:12px; padding:9px 9px; }
+}
+@media (max-width:1080px) {
+    .javal-enterprise-shell #header .navbar-header { flex-basis:180px; width:180px; }
+    .javal-enterprise-shell .javal-dashboard-nav { left:180px; }
+    .javal-enterprise-shell .javal-header-logo { width:138px; }
+    .javal-enterprise-shell .javal-dashboard-nav a { padding:9px 7px; }
+}
+@media (max-width:991px) and (min-width:768px) {
+    .javal-enterprise-shell .javal-dashboard-nav { display:none; }
+}
+@media (max-width:767px) {
+    .javal-enterprise-shell .page-header-fixed { padding-top:64px; }
+    .javal-enterprise-shell #header.javal-header {
+        border:0;
+        border-bottom:1px solid var(--ja-line);
+        border-radius:0;
+        box-shadow:0 5px 18px rgba(13,55,41,.07);
+        height:64px;
+        left:0;
+        min-height:64px;
+        right:0;
+        top:0;
+    }
+    .javal-enterprise-shell #header .navbar-header { border-radius:0; height:64px; width:100%; }
+    .javal-enterprise-shell #header .javal-header-brand { height:64px; padding:7px 14px; }
+    .javal-enterprise-shell .javal-header-logo { height:46px; width:130px; }
+    .javal-enterprise-shell .javal-dashboard-nav,
+    .javal-enterprise-shell .javal-global-search { display:none !important; }
+    .javal-enterprise-shell .sidebar,
+    .javal-enterprise-shell .page-sidebar-minified .sidebar {
+        background:linear-gradient(165deg,var(--ja-primary-950),var(--ja-primary-700)) !important;
+        border:0;
+        border-radius:0;
+        bottom:0;
+        box-shadow:var(--ja-shadow-lg);
+        left:-270px;
+        overflow:hidden;
+        padding:0;
+        top:64px;
+        width:270px;
+    }
+    .javal-enterprise-shell.page-sidebar-toggled .sidebar,
+    .javal-enterprise-shell .page-sidebar-toggled .sidebar { left:0 !important; }
+    .javal-enterprise-shell .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:hidden !important; }
+    .javal-enterprise-shell .page-sidebar-minified .nav-profile,
+    .javal-enterprise-shell .page-sidebar-minified .nav-header { display:block !important; }
+    .javal-enterprise-shell .content,
+    .javal-enterprise-shell.javal-dashboard-mode .content { margin-left:0; padding:18px 14px 28px; }
+    .javal-enterprise-shell .panel,
+    .javal-enterprise-shell .card,
+    .javal-enterprise-shell .javal-panel,
+    .javal-enterprise-shell .javal-kpi { border-radius:16px; }
+    .javal-enterprise-shell .table-responsive { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .javal-enterprise-shell *,
+    .javal-enterprise-shell *:before,
+    .javal-enterprise-shell *:after { scroll-behavior:auto !important; transition-duration:.01ms !important; }
+}

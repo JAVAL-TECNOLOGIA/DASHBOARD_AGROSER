@@ -46,6 +46,7 @@
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
 	<link href="{% static 'core/css/css.css' %}" rel="stylesheet" />
 	<link href="{% static 'core/css/javal-agro.css' %}" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=1.0.0" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -107,7 +108,7 @@
 	{% endblock %}
 </head>
 
-<body class="javal-agro-shell">
+<body class="javal-agro-shell javal-enterprise-shell">
 	<!-- begin #page-loader -->
 	{% if not disable_page_loader %}
 	<div id="page-loader" class="fade show"><span class="spinner"></span></div>
