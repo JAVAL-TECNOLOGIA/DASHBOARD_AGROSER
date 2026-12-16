@@ -646,3 +646,229 @@ html[data-javal-theme="dark"] .javal-v64-shell .panel-body { background:var(--jv
     .javal-v64-shell *:before,
     .javal-v64-shell *:after { animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important; }
 }
+
+/* ============================================================
+   V64 original shell · adaptación JAVAL AGRO
+   Conserva el lenguaje Spectra: marco gris, cápsulas separadas,
+   riel flotante y superficies blancas sin alterar la operación.
+   ============================================================ */
+@media (min-width:768px) {
+    html[data-javal-theme="light"] {
+        --jv-page:#e9e9e9;
+        --jv-shell:#f4f4f4;
+        --jv-soft:#f5f5f5;
+        --jv-soft-2:#ececec;
+        --jv-line:#e8e8e8;
+        --jv-ink:#141414;
+        --jv-ink-2:#3b3b3b;
+        --jv-muted:#8c8c8c;
+        --jv-solid:#181818;
+        --jv-accent:#087a4e;
+        --jv-accent-soft:#e6f4eb;
+        --jv-shadow-pop:0 24px 60px -18px rgba(20,20,20,.22),0 4px 14px -6px rgba(20,20,20,.08);
+    }
+
+    body.javal-v64-shell.page-header-fixed {
+        background:var(--jv-page);
+        padding-top:0!important;
+    }
+
+    .javal-v64-shell #page-container {
+        background:var(--jv-shell);
+        border-radius:var(--jv-radius-xl);
+        margin:28px auto;
+        min-height:calc(100vh - 56px);
+        overflow:visible;
+        padding-top:118px;
+        position:relative;
+        width:min(1720px,calc(100% - clamp(32px,8.4vw,160px)));
+    }
+
+    .javal-v64-shell #header.javal-header {
+        align-items:center;
+        background:transparent!important;
+        border-radius:0;
+        box-shadow:none;
+        display:flex;
+        gap:16px;
+        height:60px;
+        left:22px;
+        min-height:60px;
+        position:absolute!important;
+        right:22px;
+        top:22px;
+    }
+
+    .javal-v64-shell #header .navbar-header {
+        background:var(--jv-card);
+        border-radius:999px;
+        flex:0 0 190px;
+        height:60px;
+        overflow:hidden;
+        width:190px;
+    }
+
+    .javal-v64-shell #header .javal-header-brand {
+        height:60px;
+        justify-content:center;
+        padding:6px 17px;
+        width:100%;
+    }
+
+    .javal-v64-shell .javal-header-logo {
+        height:48px;
+        object-fit:contain;
+        width:134px;
+    }
+
+    .javal-v64-shell .ja-header-client { display:none!important; }
+
+    .javal-v64-shell .javal-dashboard-nav {
+        background:var(--jv-card);
+        border-radius:999px;
+        display:flex;
+        flex:1 1 auto;
+        gap:7px;
+        height:60px;
+        justify-content:center;
+        left:auto;
+        max-width:720px;
+        overflow-x:auto;
+        padding:7px;
+        position:relative;
+        top:auto;
+    }
+
+    .javal-v64-shell .javal-dashboard-nav a {
+        align-items:center;
+        display:flex;
+        font-size:15px;
+        font-weight:500;
+        height:46px;
+        justify-content:center;
+        min-width:88px;
+        padding:0 17px;
+    }
+
+    .javal-v64-shell .javal-dashboard-nav a.active,
+    .javal-v64-shell .javal-dashboard-nav a.active:hover {
+        background:var(--jv-solid);
+        box-shadow:none;
+        color:#fff;
+    }
+
+    .javal-v64-shell .javal-global-search {
+        background:var(--jv-card);
+        border:0;
+        border-radius:999px;
+        flex:0 1 210px;
+        height:60px;
+        margin-left:auto;
+        max-width:230px;
+        min-width:48px;
+        position:relative;
+        right:auto;
+        top:auto;
+    }
+
+    .javal-v64-shell .javal-v64-tools {
+        background:var(--jv-card);
+        border-radius:999px;
+        flex:0 0 auto;
+        height:60px;
+        padding:8px;
+        position:relative;
+        right:auto;
+        top:auto;
+    }
+
+    .javal-v64-shell .javal-theme-switch {
+        background:var(--jv-card);
+        border:0;
+        border-radius:999px;
+        flex-direction:column;
+        gap:2px;
+        left:0;
+        padding:3px;
+        position:absolute;
+        top:96px;
+    }
+
+    .javal-v64-shell .javal-theme-btn {
+        height:42px;
+        width:42px;
+    }
+
+    .javal-v64-shell .javal-tool-btn {
+        background:transparent;
+        border:0;
+        height:44px;
+        width:44px;
+    }
+
+    .javal-v64-shell #header .navbar-nav.navbar-right {
+        background:var(--jv-card);
+        border-radius:999px;
+        flex:0 0 auto;
+        height:60px;
+        margin:0;
+        position:relative;
+        right:auto;
+    }
+
+    .javal-v64-shell #header .navbar-nav>li>a {
+        height:60px;
+        min-height:60px;
+        padding:8px 16px 8px 9px;
+    }
+
+    .javal-v64-shell.page-sidebar-minified .sidebar {
+        background:var(--jv-card)!important;
+        border-radius:999px;
+        bottom:auto;
+        box-shadow:none;
+        left:22px;
+        max-height:calc(100vh - 286px);
+        overflow:visible;
+        padding:5px 0;
+        position:absolute!important;
+        top:226px;
+        width:48px;
+    }
+
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>a {
+        height:42px;
+        margin:4px 3px;
+        min-height:42px;
+        width:42px;
+    }
+
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a,
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a:hover {
+        background:var(--jv-solid)!important;
+        box-shadow:none;
+    }
+
+    .javal-v64-shell .content {
+        margin-left:92px;
+        padding:14px 30px 46px 8px;
+    }
+
+    .javal-v64-shell .panel,
+    .javal-v64-shell .card,
+    .javal-v64-shell .widget,
+    .javal-v64-shell .javal-panel,
+    .javal-v64-shell .javal-kpi {
+        border-radius:22px;
+        box-shadow:0 1px 0 rgba(0,0,0,.015);
+    }
+}
+
+@media (min-width:768px) and (max-width:1260px) {
+    .javal-v64-shell #page-container { width:calc(100% - 28px); }
+    .javal-v64-shell #header.javal-header { gap:10px; }
+    .javal-v64-shell #header .navbar-header { flex-basis:154px;width:154px; }
+    .javal-v64-shell .javal-dashboard-nav a { font-size:13px;min-width:auto;padding:0 12px; }
+    .javal-v64-shell .javal-global-search { max-width:48px;width:48px; }
+    .javal-v64-shell .javal-global-search input { display:none; }
+}
