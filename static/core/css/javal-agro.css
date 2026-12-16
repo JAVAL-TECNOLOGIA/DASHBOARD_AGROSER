@@ -351,6 +351,61 @@
     .javal-agro-shell .page-sidebar-minified .sidebar,
     .javal-agro-shell .page-sidebar-minified .sidebar-bg { width: 60px; }
     .javal-agro-shell .page-sidebar-minified .content { margin-left:100px; }
+
+    .javal-agro-shell .page-sidebar-minified .sidebar {
+        background:#fff !important;
+        border:1px solid #e1eae5;
+        border-radius:22px;
+        box-shadow:0 12px 34px rgba(14,55,42,.08);
+        left:20px;
+        padding:12px 0;
+        width:68px;
+    }
+    .javal-agro-shell .page-sidebar-minified .sidebar:after,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav-profile,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav-header,
+    .javal-agro-shell .page-sidebar-minified .sidebar .sidebar-minify-btn { display:none !important; }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a {
+        align-items:center;
+        border-radius:14px;
+        color:#778b82;
+        display:flex;
+        height:46px;
+        justify-content:center;
+        margin:5px 10px;
+        min-height:46px;
+        padding:0;
+        width:46px;
+    }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a > i {
+        color:#778b82;
+        font-size:17px;
+        margin:0;
+        width:auto;
+    }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a > span,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a > .caret { display:none; }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a:hover,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li.active > a,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li.active > a:hover {
+        background:linear-gradient(145deg,#087a4e,#2fb44a) !important;
+        box-shadow:0 8px 18px rgba(8,122,78,.2);
+        color:#fff !important;
+        transform:translateY(-1px);
+    }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > a:hover > i,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li.active > a > i { color:#fff; }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav > li > .sub-menu {
+        background:#fff !important;
+        border:1px solid #e1eae5;
+        border-radius:14px;
+        box-shadow:0 14px 36px rgba(14,55,42,.13);
+        margin:0;
+        padding:9px;
+    }
+    .javal-agro-shell .page-sidebar-minified .sidebar .sub-menu > li > a { color:#52665d; padding:9px 13px; }
+    .javal-agro-shell .page-sidebar-minified .sidebar .sub-menu > li.active > a,
+    .javal-agro-shell .page-sidebar-minified .sidebar .sub-menu > li > a:hover { color:var(--javal-green-700); }
     .javal-agro-shell.sidebar-toggled #sidebar { margin-left: calc(-1 * var(--javal-sidebar-width)) !important; }
     .javal-agro-shell.sidebar-toggled .sidebar-bg { left: calc(-1 * var(--javal-sidebar-width)) !important; }
 }
@@ -366,6 +421,9 @@
     .javal-agro-shell #header .navbar-toggle .icon-bar { background: var(--javal-green-800) !important; }
     .javal-agro-shell .sidebar,
     .javal-agro-shell .sidebar-bg { border-radius:0; bottom:0; left:calc(-1 * var(--javal-sidebar-width)); top:64px; width:var(--javal-sidebar-width); }
+    .javal-agro-shell .page-sidebar-minified .sidebar { width:var(--javal-sidebar-width); }
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav-profile,
+    .javal-agro-shell .page-sidebar-minified .sidebar .nav-header { display:block !important; }
     .javal-agro-shell.page-sidebar-toggled .sidebar,
     .javal-agro-shell.page-sidebar-toggled .sidebar-bg { left: 0 !important; }
     .javal-agro-shell .content { margin-left: 0; padding: 18px 14px; }
