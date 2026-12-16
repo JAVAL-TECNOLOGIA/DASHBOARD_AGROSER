@@ -45,6 +45,7 @@
 	<!-- ================== END BASE CSS STYLE ================== -->
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
 	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.2" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro-v64.css' %}?v=1.0.0" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -52,7 +53,7 @@
 	{% block css %}{% endblock %}
 </head>
 
-<body class="javal-agro-shell javal-enterprise-shell">
+<body class="javal-agro-shell javal-enterprise-shell javal-v64-shell">
 	<!-- begin #page-loader -->
 	{% if not disable_page_loader %}
 	<div id="page-loader" class="fade show"><span class="spinner"></span></div>
@@ -97,7 +98,7 @@
 				<li class="dropdown navbar-user">
 					<a href="javascript:;" class="dropdown-toggle" data-toggle="dropdown">
 						<img src="{% static 'assets/img/user/user-white.png' %}" alt="" />
-						<span class="d-none d-md-inline text-uppercase" id="user-name" style="color: #ffffff;">
+						<span class="d-none d-md-inline text-uppercase" id="user-name">
 							{% if user.is_authenticated %}
 							{{ user.first_name }} {{ user.last_name }}
 							{% else %}

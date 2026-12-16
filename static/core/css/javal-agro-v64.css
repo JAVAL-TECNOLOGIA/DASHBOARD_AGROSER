@@ -1,0 +1,374 @@
+/*
+ * JAVAL AGRO · V64
+ * Adaptación del lenguaje visual Dashboard v64 al shell Django del ERP.
+ * Esta capa modifica únicamente presentación; rutas, permisos y procesos
+ * operativos permanecen bajo el control de las plantillas existentes.
+ */
+
+:root {
+    --jv-page:#e8ebe9;
+    --jv-shell:#f5f7f6;
+    --jv-card:#ffffff;
+    --jv-soft:#eef2ef;
+    --jv-soft-2:#e4ebe7;
+    --jv-line:#e6ece8;
+    --jv-ink:#13211b;
+    --jv-ink-2:#405149;
+    --jv-muted:#84928b;
+    --jv-solid:#092f24;
+    --jv-accent:#118652;
+    --jv-accent-soft:#e7f5ec;
+    --jv-radius-xl:36px;
+    --jv-radius-lg:22px;
+    --jv-radius-md:16px;
+    --jv-shadow-pop:0 24px 60px -20px rgba(12,44,34,.24),0 4px 14px -7px rgba(12,44,34,.09);
+    --jv-shadow-card:0 1px 0 rgba(8,45,33,.025);
+    --jv-ease:cubic-bezier(.22,1,.36,1);
+}
+
+html { background:var(--jv-page); }
+body.javal-v64-shell {
+    background:
+        radial-gradient(circle at 82% -12%,rgba(40,165,88,.08),transparent 32rem),
+        var(--jv-page);
+    color:var(--jv-ink);
+    font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;
+}
+
+/* Topbar V64 */
+.javal-v64-shell.page-header-fixed { padding-top:104px; }
+.javal-v64-shell #header.javal-header {
+    background:rgba(255,255,255,.97)!important;
+    border:0;
+    border-radius:999px;
+    box-shadow:0 14px 36px rgba(13,55,41,.07);
+    height:64px;
+    left:24px;
+    min-height:64px;
+    right:24px;
+    top:20px;
+}
+.javal-v64-shell #header .navbar-header {
+    border-radius:999px 0 0 999px;
+    flex-basis:210px;
+    height:62px;
+    width:210px;
+}
+.javal-v64-shell #header .javal-header-brand {
+    height:62px;
+    padding:6px 18px;
+}
+.javal-v64-shell .javal-header-logo {
+    height:48px;
+    width:142px;
+}
+.javal-v64-shell .ja-header-client {
+    border-left:1px solid var(--jv-line);
+    left:210px;
+    padding-left:17px;
+    top:14px;
+    width:270px;
+}
+.javal-v64-shell .ja-header-client small { color:var(--jv-muted); }
+.javal-v64-shell .ja-header-client strong { color:var(--jv-ink);font-weight:750; }
+.javal-v64-shell .javal-dashboard-nav {
+    gap:3px;
+    height:62px;
+    left:490px;
+}
+.javal-v64-shell .javal-dashboard-nav a {
+    border-radius:999px;
+    color:var(--jv-ink-2);
+    font-size:13px;
+    font-weight:650;
+    padding:10px 15px;
+}
+.javal-v64-shell .javal-dashboard-nav a:hover {
+    background:var(--jv-soft);
+    color:var(--jv-ink);
+}
+.javal-v64-shell .javal-dashboard-nav a.active,
+.javal-v64-shell .javal-dashboard-nav a.active:hover {
+    background:var(--jv-solid);
+    box-shadow:0 8px 18px -10px rgba(9,47,36,.72);
+    color:#fff;
+}
+.javal-v64-shell .javal-global-search {
+    background:var(--jv-soft);
+    border:0;
+    border-radius:999px;
+    height:42px;
+    right:286px;
+    top:11px;
+}
+.javal-v64-shell .javal-global-search:focus-within {
+    background:#fff;
+    border:0;
+    box-shadow:0 0 0 4px rgba(17,134,82,.12);
+}
+.javal-v64-shell #header .navbar-nav { height:62px; }
+.javal-v64-shell #header .navbar-nav.navbar-right { right:9px; }
+.javal-v64-shell #header .navbar-nav>li>a {
+    min-height:62px;
+    padding:10px 16px 10px 8px;
+}
+.javal-v64-shell #header .navbar-user img {
+    background:var(--jv-accent-soft);
+    border:2px solid #cbe6d4;
+    height:40px;
+    width:40px;
+}
+.javal-v64-shell #header #user-name {
+    color:var(--jv-ink)!important;
+    font-size:11px;
+    font-weight:700;
+    max-width:170px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+.javal-v64-shell #header .navbar-user .caret { border-top-color:var(--jv-muted)!important;color:var(--jv-muted)!important; }
+.javal-v64-shell #header .dropdown-menu {
+    border:1px solid var(--jv-line);
+    border-radius:18px;
+    box-shadow:var(--jv-shadow-pop);
+}
+
+/* Rail lateral compacto */
+@media (min-width:768px) {
+    .javal-v64-shell.page-sidebar-minified .sidebar {
+        background:var(--jv-card)!important;
+        border:0;
+        border-radius:999px;
+        bottom:24px;
+        box-shadow:0 14px 34px rgba(13,55,41,.07);
+        left:24px;
+        padding:8px 0;
+        top:108px;
+        width:64px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>a {
+        border-radius:50%;
+        color:var(--jv-ink-2);
+        height:44px;
+        margin:5px 10px;
+        min-height:44px;
+        width:44px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>a>i { color:var(--jv-ink-2);font-size:16px; }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>a:hover {
+        background:var(--jv-soft)!important;
+        box-shadow:none;
+        color:var(--jv-ink)!important;
+        transform:scale(1.05);
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a,
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a:hover {
+        background:var(--jv-solid)!important;
+        box-shadow:0 11px 22px -12px rgba(9,47,36,.85);
+        color:#fff!important;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a>i { color:#fff; }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>.sub-menu {
+        border:1px solid var(--jv-line);
+        border-radius:18px;
+        box-shadow:var(--jv-shadow-pop);
+        padding:8px;
+    }
+    .javal-v64-shell .content { margin-left:96px;padding:20px 30px 44px; }
+}
+
+/* Superficies, jerarquía y controles */
+.javal-v64-shell .content { color:var(--jv-ink); }
+.javal-v64-shell .panel,
+.javal-v64-shell .card,
+.javal-v64-shell .widget,
+.javal-v64-shell .javal-panel,
+.javal-v64-shell .javal-kpi {
+    background:var(--jv-card);
+    border:0;
+    border-radius:var(--jv-radius-lg);
+    box-shadow:var(--jv-shadow-card);
+}
+.javal-v64-shell .panel-heading,
+.javal-v64-shell .card-header {
+    background:var(--jv-card);
+    border-bottom:1px solid var(--jv-line);
+    padding:17px 20px;
+}
+.javal-v64-shell h1,
+.javal-v64-shell h2,
+.javal-v64-shell h3,
+.javal-v64-shell h4 {
+    color:var(--jv-ink);
+    font-weight:650;
+    letter-spacing:-.025em;
+}
+.javal-v64-shell .form-control,
+.javal-v64-shell .custom-select,
+.javal-v64-shell select,
+.javal-v64-shell input[type=text],
+.javal-v64-shell input[type=search],
+.javal-v64-shell input[type=date],
+.javal-v64-shell input[type=number] {
+    background:#fff;
+    border:1px solid var(--jv-line);
+    border-radius:14px;
+    min-height:42px;
+}
+.javal-v64-shell .form-control:focus,
+.javal-v64-shell .custom-select:focus,
+.javal-v64-shell select:focus,
+.javal-v64-shell input:focus {
+    border-color:#abcdb8;
+    box-shadow:0 0 0 4px rgba(17,134,82,.09);
+}
+.javal-v64-shell label {
+    color:var(--jv-ink-2);
+    font-size:11px;
+    font-weight:700;
+}
+.javal-v64-shell .btn {
+    border-radius:999px;
+    font-weight:650;
+    min-height:40px;
+    padding-left:16px;
+    padding-right:16px;
+    transition:background-color .2s,box-shadow .2s,transform .25s var(--jv-ease);
+}
+.javal-v64-shell .btn:hover { box-shadow:0 10px 22px -13px rgba(9,47,36,.7);transform:translateY(-1px); }
+.javal-v64-shell .btn-primary,
+.javal-v64-shell .btn-success {
+    background:var(--jv-solid);
+    border-color:var(--jv-solid);
+}
+.javal-v64-shell .btn-primary:hover,
+.javal-v64-shell .btn-success:hover { background:#104c3a;border-color:#104c3a; }
+.javal-v64-shell .nav-tabs {
+    background:var(--jv-soft);
+    border:0;
+    border-radius:999px;
+    display:inline-flex;
+    gap:2px;
+    padding:4px;
+}
+.javal-v64-shell .nav-tabs .nav-link {
+    border:0;
+    border-radius:999px;
+    color:var(--jv-muted);
+    padding:9px 15px;
+}
+.javal-v64-shell .nav-tabs .nav-link.active {
+    background:var(--jv-card);
+    box-shadow:0 3px 10px rgba(10,45,34,.07);
+    color:var(--jv-ink);
+}
+.javal-v64-shell .table-responsive { border-radius:16px; }
+.javal-v64-shell .table thead th {
+    background:var(--jv-soft);
+    border-bottom:0;
+    color:var(--jv-muted);
+    font-size:10px;
+    letter-spacing:.055em;
+    padding:14px 12px;
+}
+.javal-v64-shell .table tbody td { border-color:var(--jv-line);padding:13px 12px; }
+.javal-v64-shell .table-hover tbody tr:hover { background:#f6faf7; }
+.javal-v64-shell .badge,
+.javal-v64-shell .label { border-radius:999px; }
+.javal-v64-shell .alert { border-radius:16px; }
+.javal-v64-shell .modal-content { border-radius:24px;box-shadow:var(--jv-shadow-pop); }
+.javal-v64-shell .pagination .page-link { border-color:var(--jv-line);color:var(--jv-solid); }
+.javal-v64-shell .pagination .active .page-link { background:var(--jv-solid);border-color:var(--jv-solid); }
+
+/* Home y tarjetas operativas */
+.javal-v64-shell .javal-hero {
+    background:linear-gradient(135deg,#fff 0%,#f4f8f5 100%);
+    border:0;
+    border-radius:28px;
+    box-shadow:var(--jv-shadow-card);
+    padding:32px 36px;
+}
+.javal-v64-shell .javal-hero h1 { font-size:34px;font-weight:650; }
+.javal-v64-shell .javal-hero h1 span { color:var(--jv-accent); }
+.javal-v64-shell .javal-client,
+.javal-v64-shell .javal-date-chip { border-radius:999px; }
+.javal-v64-shell .javal-kpi { min-height:138px;padding:21px; }
+.javal-v64-shell .javal-kpi-icon { border-radius:50%; }
+.javal-v64-shell .javal-kpi strong { font-size:30px;font-weight:650; }
+.javal-v64-shell .javal-panel { padding:22px; }
+.javal-v64-shell .quick-link {
+    border:0;
+    border-radius:18px;
+    box-shadow:var(--jv-shadow-card);
+}
+.javal-v64-shell .quick-link:hover { box-shadow:var(--jv-shadow-pop);transform:translateY(-3px); }
+
+@keyframes jv-card-in {
+    from { opacity:0;transform:translateY(14px) scale(.99); }
+}
+.javal-v64-shell .panel,
+.javal-v64-shell .card,
+.javal-v64-shell .javal-panel,
+.javal-v64-shell .javal-kpi {
+    animation:jv-card-in .55s var(--jv-ease) both;
+}
+
+/* Responsive: shell limpio y navegación táctil */
+@media (max-width:1600px) {
+    .javal-v64-shell .javal-dashboard-nav { left:210px; }
+}
+@media (max-width:1380px) {
+    .javal-v64-shell .javal-global-search { display:none!important; }
+}
+@media (max-width:1080px) {
+    .javal-v64-shell #header .navbar-header { flex-basis:170px;width:170px; }
+    .javal-v64-shell .javal-dashboard-nav { left:170px; }
+    .javal-v64-shell .javal-header-logo { width:132px; }
+}
+@media (max-width:767px) {
+    html,body.javal-v64-shell { background:var(--jv-shell); }
+    .javal-v64-shell.page-header-fixed { padding-top:64px; }
+    .javal-v64-shell #header.javal-header {
+        border-bottom:1px solid var(--jv-line);
+        border-radius:0;
+        box-shadow:0 8px 22px rgba(13,55,41,.06);
+        height:64px;
+        left:0;
+        right:0;
+        top:0;
+    }
+    .javal-v64-shell #header .navbar-header { height:64px;width:100%; }
+    .javal-v64-shell #header .javal-header-brand { height:64px; }
+    .javal-v64-shell #header .navbar-nav { height:64px; }
+    .javal-v64-shell #header .navbar-nav>li>a { min-height:64px; }
+    .javal-v64-shell #header .navbar-user img { height:38px;width:38px; }
+    .javal-v64-shell .content { margin-left:0;padding:16px 12px 96px; }
+    .javal-v64-shell .panel,
+    .javal-v64-shell .card,
+    .javal-v64-shell .javal-panel,
+    .javal-v64-shell .javal-kpi { border-radius:18px; }
+    .javal-v64-shell .javal-hero { border-radius:22px;padding:24px 20px; }
+    .javal-v64-shell .javal-hero h1 { font-size:27px; }
+    .javal-v64-shell .nav-tabs { border-radius:15px;display:flex;overflow-x:auto;width:100%; }
+    .javal-v64-shell .nav-tabs .nav-item { flex:0 0 auto; }
+    .javal-v64-shell .table-responsive { border-radius:14px; }
+    .javal-v64-shell .ja-mobile-nav {
+        background:rgba(255,255,255,.97);
+        border:1px solid var(--jv-line);
+        border-radius:22px;
+        bottom:10px;
+        box-shadow:0 16px 38px rgba(9,47,36,.16);
+        height:70px;
+        left:10px;
+        right:10px;
+    }
+    .javal-v64-shell .ja-mobile-nav a.active,
+    .javal-v64-shell .ja-mobile-nav button.active { background:var(--jv-accent-soft);color:var(--jv-accent); }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    .javal-v64-shell *,
+    .javal-v64-shell *:before,
+    .javal-v64-shell *:after { animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important; }
+}
