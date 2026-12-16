@@ -7,35 +7,38 @@
     <meta name="theme-color" content="#063f2d">
     <meta name="description" content="Acceso a la plataforma de gestión JAVAL AGRO para Agroservice Ica Sur S.A.C.">
     <title>JAVAL AGRO | Acceso</title>
-    <link rel="icon" type="image/jpeg" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
-    <link rel="apple-touch-icon" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
-    <link rel="preload" as="image" href="{% static 'assets/img/login-bg/javal-agro-asparagus.jpg' %}">
+    <link rel="icon" type="image/png" href="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}">
+    <link rel="preload" as="image" href="{% static 'assets/img/login-bg/javal-agro-asparagus-hd.jpg' %}">
     <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
     <style>
         :root { --green-950:#043523; --green-900:#06452f; --green-800:#075f3d; --green-700:#087a4e; --green-500:#43bd45; --green-100:#eaf7ed; --ink:#111d23; --muted:#6f7f86; --line:#dce7e1; --surface:#fff; }
         * { box-sizing:border-box; }
         html, body { min-height:100%; }
-        body { background:#f3f7f5; color:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif; margin:0; }
+        body { background:#f3f7f5; color:var(--ink); font-family:Inter,"Segoe UI",Arial,sans-serif; margin:0; overflow-x:hidden; }
         button, input { font:inherit; }
         .login-shell { display:grid; grid-template-columns:minmax(0,58fr) minmax(420px,42fr); min-height:100vh; }
-        .agro-hero { background-color:#00613d; background-image:url("{% static 'assets/img/login-bg/javal-agro-asparagus.jpg' %}"); background-position:center calc(50% - 24px); background-repeat:no-repeat; background-size:cover; min-height:100vh; overflow:hidden; position:relative; }
-        .sr-only { clip:rect(0,0,0,0); clip-path:inset(50%); height:1px; overflow:hidden; position:absolute; white-space:nowrap; width:1px; }
-        .auth-side { align-items:center; background:radial-gradient(circle at 100% 0,rgba(67,189,69,.10),transparent 30%),var(--surface); display:flex; justify-content:center; min-height:100vh; padding:34px clamp(34px,5vw,88px); }
-        .auth-card { max-width:520px; width:100%; }
-        .brand-logo { display:block; height:auto; margin:0 auto 24px; max-width:268px; width:62%; }
-        .auth-heading { margin-bottom:28px; text-align:center; }
-        .auth-heading h1 { color:var(--ink); font-size:clamp(2rem,3vw,3rem); font-weight:800; letter-spacing:-.04em; line-height:1.05; margin:0 0 9px; }
+        .agro-hero { background-color:#00613d; background-image:linear-gradient(180deg,rgba(3,36,23,.02) 40%,rgba(3,67,40,.88) 100%),url("{% static 'assets/img/login-bg/javal-agro-asparagus-hd.jpg' %}"); background-position:center; background-repeat:no-repeat; background-size:cover; display:flex; min-height:100vh; overflow:hidden; padding:clamp(28px,5vw,76px); position:relative; }
+        .hero-copy { align-self:flex-end; color:#fff; padding-bottom:0; position:relative; text-shadow:0 2px 22px rgba(0,0,0,.35); z-index:1; }
+        .hero-copy h2 { font-size:clamp(2.05rem,3.2vw,4rem); font-style:italic; font-weight:800; letter-spacing:-.04em; line-height:1.05; margin:0 0 14px; }
+        .hero-copy h2::before { color:#9cdb37; content:"/"; font-style:normal; margin-right:16px; }
+        .hero-client { font-size:clamp(.9rem,1.25vw,1.15rem); font-weight:800; letter-spacing:.04em; margin:0 0 0 38px; text-transform:uppercase; }
+        .auth-side { align-items:center; background:radial-gradient(circle at 100% 0,rgba(67,189,69,.10),transparent 30%),var(--surface); display:flex; justify-content:center; min-height:100vh; overflow-y:auto; padding:clamp(28px,4vh,52px) clamp(28px,4.5vw,72px); }
+        .auth-card { margin:auto; max-width:430px; width:100%; }
+        .brand-logo { display:block; height:auto; margin:0 auto 20px; max-height:150px; max-width:190px; object-fit:contain; width:46%; }
+        .auth-heading { margin-bottom:24px; text-align:center; }
+        .auth-heading h1 { color:var(--ink); font-size:clamp(1.9rem,2.5vw,2.55rem); font-weight:800; letter-spacing:-.04em; line-height:1.05; margin:0 0 9px; }
         .auth-heading p { color:var(--muted); font-size:.98rem; margin:0; }
         .field { margin-bottom:15px; }
         .field label { color:#3d5148; display:block; font-size:.73rem; font-weight:800; letter-spacing:.07em; margin:0 0 7px 3px; text-transform:uppercase; }
         .input-shell { position:relative; }
         .input-shell > i { color:var(--green-700); font-size:1.1rem; left:18px; pointer-events:none; position:absolute; top:50%; transform:translateY(-50%); z-index:1; }
-        .auth-card .form-control { background:#fbfdfc; border:1px solid #cfdcd5; border-radius:14px; color:var(--ink); font-size:1rem; height:58px; outline:none; padding:0 50px 0 52px; transition:border-color .18s ease,box-shadow .18s ease,background .18s ease; width:100%; }
+        .auth-card .form-control { background:#fbfdfc; border:1px solid #cfdcd5; border-radius:14px; color:var(--ink); font-size:1rem; height:54px; outline:none; padding:0 50px 0 52px; transition:border-color .18s ease,box-shadow .18s ease,background .18s ease; width:100%; }
         .auth-card .form-control:focus { background:#fff; border-color:var(--green-500); box-shadow:0 0 0 4px rgba(67,189,69,.14); }
-        .password-toggle { align-items:center; background:transparent; border:0; color:#6f8078; cursor:pointer; display:flex; height:44px; justify-content:center; padding:0; position:absolute; right:8px; top:7px; width:44px; }
+        .password-toggle { align-items:center; background:transparent; border:0; color:#6f8078; cursor:pointer; display:flex; height:42px; justify-content:center; padding:0; position:absolute; right:7px; top:6px; width:42px; }
         .password-toggle:hover,.password-toggle:focus { color:var(--green-700); outline:none; }
         .form-alert { background:#fff1f0; border:1px solid #f4c7c3; border-radius:11px; color:#a5372f; font-size:.83rem; line-height:1.45; margin:13px 0; padding:11px 13px; }
-        .submit-btn { align-items:center; background:linear-gradient(135deg,var(--green-800),var(--green-700)); border:0; border-radius:14px; box-shadow:0 12px 25px rgba(7,95,61,.22); color:#fff; cursor:pointer; display:flex; font-size:.88rem; font-weight:800; height:58px; justify-content:center; letter-spacing:.06em; margin-top:21px; transition:transform .18s ease,box-shadow .18s ease; width:100%; }
+        .submit-btn { align-items:center; background:linear-gradient(135deg,var(--green-800),var(--green-700)); border:0; border-radius:14px; box-shadow:0 12px 25px rgba(7,95,61,.22); color:#fff; cursor:pointer; display:flex; font-size:.88rem; font-weight:800; height:54px; justify-content:center; letter-spacing:.06em; margin-top:20px; transition:transform .18s ease,box-shadow .18s ease; width:100%; }
         .submit-btn:hover { box-shadow:0 16px 30px rgba(7,95,61,.28); transform:translateY(-2px); }
         .submit-btn:active { transform:translateY(0); }
         .other-access { margin-top:18px; text-align:center; }
@@ -53,27 +56,42 @@
         .auth-footer strong { color:var(--green-700); font-weight:800; }
         @media (max-width:980px) {
             .login-shell { grid-template-columns:1fr; }
-            .agro-hero { background-position:center calc(100% - 18px); min-height:54vw; }
-            .auth-side { min-height:62vh; padding:38px 24px 46px; }
-            .brand-logo { margin-bottom:16px; max-width:220px; }
+            .agro-hero { background-position:center; min-height:54vw; padding:28px; }
+            .hero-copy { padding-bottom:2vh; }
+            .auth-side { min-height:auto; padding:38px 24px 46px; }
+            .auth-card { max-width:460px; }
+            .brand-logo { margin-bottom:16px; max-height:128px; max-width:172px; width:42%; }
         }
         @media (max-width:560px) {
-            .agro-hero { background-position:center calc(100% - 18px); min-height:82vw; }
+            .agro-hero { background-position:center; min-height:82vw; padding:22px 18px; }
+            .hero-copy h2 { font-size:clamp(1.55rem,7vw,2.35rem); }
+            .hero-client { font-size:.72rem; margin-left:24px; }
             .auth-side { align-items:flex-start; padding:30px 18px 38px; }
+            .auth-card { max-width:400px; }
+            .brand-logo { max-height:108px; max-width:150px; width:40%; }
             .auth-heading { margin-bottom:22px; }
             .auth-heading h1 { font-size:2rem; }
             .portal-grid { grid-template-columns:1fr; }
             .portal-link { flex-direction:row; min-height:52px; }
+        }
+        @media (min-width:981px) and (max-height:760px) {
+            .auth-side { padding-bottom:22px; padding-top:22px; }
+            .brand-logo { margin-bottom:12px; max-height:104px; max-width:150px; }
+            .auth-heading { margin-bottom:18px; }
+            .auth-heading h1 { font-size:2rem; }
+            .field { margin-bottom:11px; }
+            .auth-footer { margin-top:17px; }
+            .other-access { margin-top:12px; }
         }
         @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; } }
     </style>
 </head>
 <body>
     <main class="login-shell">
-        <section class="agro-hero" aria-label="Cultivo de espárragos de Agroservice Ica Sur"><span class="sr-only">Innovación que impulsa el campo. Cliente: Agroservice Ica Sur S.A.C.</span></section>
+        <section class="agro-hero" aria-label="Cultivo de espárragos de Agroservice Ica Sur"><div class="hero-copy"><h2>Innovación que impulsa el campo</h2><p class="hero-client">Cliente: Agroservice Ica Sur S.A.C.</p></div></section>
         <section class="auth-side">
             <div class="auth-card">
-                <img class="brand-logo" src="{% static 'assets/img/logo/javal-agro-logo.jpg' %}" alt="JAVAL AGRO">
+                <img class="brand-logo" src="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}" alt="JAVAL AGRO">
                 <header class="auth-heading"><h1>Bienvenido</h1><p>Ingresa a la plataforma de gestión</p></header>
                 <form method="post" novalidate>
                     {% csrf_token %}
