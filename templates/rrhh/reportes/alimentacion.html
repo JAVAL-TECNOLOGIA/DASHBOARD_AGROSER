@@ -33,7 +33,7 @@
             <div class="mr-3 text-white d-flex align-items-center justify-content-center" style="width:54px;height:54px;border-radius:12px;background:#238aa5;font-size:1.6rem;"><i class="fa fa-utensils"></i></div>
             <div><h1 class="page-header mb-1">Almuerzos y cenas</h1><p class="text-muted mb-0">Seguimiento de los servicios de alimentación consumidos por el personal.</p></div>
         </div>
-        <span class="badge badge-info p-2 mt-3 mt-md-0"><i class="fa fa-calendar-alt mr-1"></i>{{ date_from|date:'d/m/Y' }}{% if date_to != date_from %} al {{ date_to|date:'d/m/Y' }}{% endif %}</span>
+        <div class="d-flex align-items-center mt-3 mt-md-0"><span class="badge badge-info p-2"><i class="fa fa-calendar-alt mr-1"></i>{{ date_from|date:'d/m/Y' }}{% if date_to != date_from %} al {{ date_to|date:'d/m/Y' }}{% endif %}</span><a class="btn btn-danger ml-2" href="{% url 'rrhh_reporte_alimentacion_pdf' %}?desde={{ date_from|date:'Y-m-d' }}&amp;hasta={{ date_to|date:'Y-m-d' }}{% if selected_concessionaire %}&amp;concesionario={{ selected_concessionaire.pk }}{% endif %}"><i class="fa fa-file-pdf mr-1"></i> Descargar PDF</a></div>
     </div>
 
     <div class="card food-filter shadow-sm mb-4"><div class="card-body">

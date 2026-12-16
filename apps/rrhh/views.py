@@ -8,7 +8,7 @@ from django.contrib import messages
 
 from django.shortcuts import render
 from django.views.generic import View
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.utils import timezone
@@ -33,8 +33,9 @@ from apps.connection.connect_campoverde import get_thread_connection_cv
 from apps.boletas.analytics import build_payroll_summary
 from apps.boletas.periods import MONTH_NAMES, month_range
 from apps.boletas.services import PAYROLL_TYPES, PaySlipService
-from apps.boletas.models import FoodConcessionaire, MealConsumption
+from apps.boletas.models import FoodConcessionaire, MealConsumption, WorkerIdentityProfile
 from apps.contratos.services import ContractService
+from .food_report_pdf import build_food_report_pdf
 from .liquidation_projection import build_closure_projection
 
 MESES_ORDEN = [
@@ -149,6 +150,38 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
             'total_workers': consumptions.values('voucher__worker_document').distinct().count(),
         })
         return context
+
+
+class RRHHAlimentacionPdfView(RRHHReportesAccessMixin, View):
+    def get(self, request, *args, **kwargs):
+        report_view = RRHHAlimentacionView()
+        report_view.request = request
+        context = report_view.get_context_data()
+        rows = list(context['rows'])
+        documents = {
+            str(row.voucher.worker_document or '').strip()
+            for row in rows if row.voucher.worker_document
+        }
+        profiles = {
+            profile.worker_document: profile
+            for profile in WorkerIdentityProfile.objects.filter(
+                worker_document__in=documents,
+            ).only('worker_document', 'photo', 'signature')
+        }
+        content = build_food_report_pdf(
+            rows=rows,
+            date_from=context['date_from'],
+            date_to=context['date_to'],
+            concessionaire=context['selected_concessionaire'],
+            profiles=profiles,
+        )
+        filename = 'reporte_alimentacion_{}_{}.pdf'.format(
+            context['date_from'].strftime('%Y%m%d'),
+            context['date_to'].strftime('%Y%m%d'),
+        )
+        response = HttpResponse(content, content_type='application/pdf')
+        response['Content-Disposition'] = 'attachment; filename="{}"'.format(filename)
+        return response
 
 
 class RRHHLiquidacionesView(RRHHReportesAccessMixin, TemplateView):
