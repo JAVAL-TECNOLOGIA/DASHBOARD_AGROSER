@@ -140,7 +140,7 @@ body:is(.javal-enterprise-shell,.javal-agro-shell) {
     left:auto;
     max-width:230px;
     position:absolute;
-    right:235px;
+    right:270px;
     top:15px;
     width:18vw;
 }
@@ -150,6 +150,12 @@ body:is(.javal-enterprise-shell,.javal-agro-shell) {
     box-shadow:0 0 0 4px rgba(47,180,74,.11);
 }
 :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-nav { height:70px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-nav.navbar-right {
+    margin:0;
+    position:absolute;
+    right:8px;
+    top:0;
+}
 :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-nav > li > a {
     align-items:center;
     display:flex;
