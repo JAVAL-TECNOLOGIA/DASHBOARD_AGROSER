@@ -26,6 +26,24 @@
     --jv-ease:cubic-bezier(.22,1,.36,1);
 }
 
+html[data-javal-theme="dark"] {
+    color-scheme:dark;
+    --jv-page:#07130f;
+    --jv-shell:#0b1a15;
+    --jv-card:#10231c;
+    --jv-soft:#172d25;
+    --jv-soft-2:#1d372e;
+    --jv-line:#274239;
+    --jv-ink:#eef8f2;
+    --jv-ink-2:#bfd0c7;
+    --jv-muted:#8fa89d;
+    --jv-solid:#2fc77c;
+    --jv-accent:#45db91;
+    --jv-accent-soft:#183f2d;
+    --jv-shadow-pop:0 28px 70px -22px rgba(0,0,0,.75),0 5px 18px -8px rgba(0,0,0,.55);
+    --jv-shadow-card:0 1px 0 rgba(255,255,255,.025);
+}
+
 html { background:var(--jv-page); }
 body.javal-v64-shell {
     background:
@@ -47,6 +65,10 @@ body.javal-v64-shell {
     min-height:64px;
     right:24px;
     top:20px;
+}
+html[data-javal-theme="dark"] .javal-v64-shell #header.javal-header {
+    background:rgba(16,35,28,.97)!important;
+    box-shadow:0 16px 42px rgba(0,0,0,.32);
 }
 .javal-v64-shell #header .navbar-header {
     border-radius:999px 0 0 999px;
@@ -98,7 +120,7 @@ body.javal-v64-shell {
     border:0;
     border-radius:999px;
     height:42px;
-    right:286px;
+    right:426px;
     top:11px;
 }
 .javal-v64-shell .javal-global-search:focus-within {
@@ -133,6 +155,124 @@ body.javal-v64-shell {
     border-radius:18px;
     box-shadow:var(--jv-shadow-pop);
 }
+
+/* Herramientas V64: apariencia y notificaciones */
+.javal-v64-shell .javal-v64-tools {
+    align-items:center;
+    display:flex;
+    gap:8px;
+    height:44px;
+    position:absolute;
+    right:270px;
+    top:10px;
+    z-index:1052;
+}
+.javal-v64-shell .javal-theme-switch {
+    align-items:center;
+    background:var(--jv-soft);
+    border:1px solid var(--jv-line);
+    border-radius:999px;
+    display:flex;
+    gap:2px;
+    padding:3px;
+}
+.javal-v64-shell .javal-theme-btn,
+.javal-v64-shell .javal-tool-btn {
+    align-items:center;
+    background:transparent;
+    border:0;
+    border-radius:50%;
+    color:var(--jv-muted);
+    cursor:pointer;
+    display:inline-flex;
+    height:34px;
+    justify-content:center;
+    outline:0;
+    position:relative;
+    transition:background-color .2s,color .2s,transform .2s;
+    width:34px;
+}
+.javal-v64-shell .javal-theme-btn:hover,
+.javal-v64-shell .javal-tool-btn:hover { color:var(--jv-accent);transform:translateY(-1px); }
+.javal-v64-shell .javal-theme-btn.is-active {
+    background:var(--jv-card);
+    box-shadow:0 5px 12px rgba(10,45,34,.12);
+    color:var(--jv-accent);
+}
+.javal-v64-shell .javal-tool-btn {
+    background:var(--jv-soft);
+    border:1px solid var(--jv-line);
+    height:42px;
+    width:42px;
+}
+.javal-v64-shell .javal-tool-btn.is-open { background:var(--jv-accent-soft);color:var(--jv-accent); }
+.javal-v64-shell .javal-notification-dot {
+    background:#ef5350;
+    border:2px solid var(--jv-card);
+    border-radius:50%;
+    height:9px;
+    position:absolute;
+    right:7px;
+    top:6px;
+    width:9px;
+}
+.javal-v64-shell .javal-notification-panel {
+    background:var(--jv-card);
+    border:1px solid var(--jv-line);
+    border-radius:20px;
+    box-shadow:var(--jv-shadow-pop);
+    color:var(--jv-ink);
+    overflow:hidden;
+    position:absolute;
+    right:0;
+    top:52px;
+    width:350px;
+    z-index:1100;
+}
+.javal-v64-shell .javal-notification-panel[hidden] { display:none!important; }
+.javal-v64-shell .javal-notification-head {
+    align-items:flex-start;
+    border-bottom:1px solid var(--jv-line);
+    display:flex;
+    flex-direction:column;
+    padding:17px 18px 14px;
+}
+.javal-v64-shell .javal-notification-head strong { font-size:15px; }
+.javal-v64-shell .javal-notification-head span,
+.javal-v64-shell .javal-notification-item small { color:var(--jv-muted);font-size:11px; }
+.javal-v64-shell .javal-notification-item {
+    align-items:center;
+    border-bottom:1px solid var(--jv-line);
+    display:flex;
+    gap:12px;
+    padding:14px 18px;
+    position:relative;
+}
+.javal-v64-shell .javal-notification-item.is-new { background:var(--jv-accent-soft); }
+.javal-v64-shell .javal-notification-item.is-new:after {
+    background:var(--jv-accent);
+    border-radius:50%;
+    content:"";
+    height:7px;
+    position:absolute;
+    right:15px;
+    top:15px;
+    width:7px;
+}
+.javal-v64-shell .javal-notification-item>span:last-child { display:flex;flex-direction:column;padding-right:8px; }
+.javal-v64-shell .javal-notification-item strong { color:var(--jv-ink);font-size:12px; }
+.javal-v64-shell .javal-notification-icon {
+    align-items:center;
+    background:var(--jv-accent);
+    border-radius:12px;
+    color:#fff;
+    display:flex;
+    flex:0 0 38px;
+    height:38px;
+    justify-content:center;
+}
+.javal-v64-shell .javal-notification-icon.soft { background:var(--jv-soft-2);color:var(--jv-accent); }
+.javal-v64-shell .javal-notification-foot { color:var(--jv-muted);font-size:11px;padding:12px 18px;text-align:center; }
 
 /* Rail lateral compacto */
 @media (min-width:768px) {
@@ -171,9 +311,55 @@ body.javal-v64-shell {
     .javal-v64-shell.page-sidebar-minified .sidebar .nav>li.active>a>i { color:#fff; }
     .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>.sub-menu {
         border:1px solid var(--jv-line);
-        border-radius:18px;
+        border-radius:20px;
         box-shadow:var(--jv-shadow-pop);
-        padding:8px;
+        margin-left:14px;
+        min-width:268px;
+        padding:52px 10px 10px;
+        position:absolute;
+        top:-8px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>.sub-menu:before {
+        color:var(--jv-ink);
+        content:attr(data-javal-title);
+        font-size:13px;
+        font-weight:750;
+        left:16px;
+        letter-spacing:-.01em;
+        position:absolute;
+        top:17px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .nav>li>.sub-menu:after {
+        background:var(--jv-line);
+        content:"";
+        height:1px;
+        left:10px;
+        position:absolute;
+        right:10px;
+        top:43px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .sub-menu>li>a {
+        align-items:center;
+        border-radius:12px;
+        color:var(--jv-ink-2);
+        display:flex;
+        gap:9px;
+        min-height:39px;
+        padding:9px 11px;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .sub-menu>li>a:hover,
+    .javal-v64-shell.page-sidebar-minified .sidebar .sub-menu>li.active>a {
+        background:var(--jv-accent-soft)!important;
+        color:var(--jv-accent)!important;
+    }
+    .javal-v64-shell.page-sidebar-minified .sidebar .sub-menu .sub-menu {
+        background:var(--jv-soft);
+        border:0;
+        border-radius:14px;
+        box-shadow:none;
+        margin:4px 0 7px;
+        padding:5px;
+        position:static;
     }
     .javal-v64-shell .content { margin-left:96px;padding:20px 30px 44px; }
 }
@@ -196,6 +382,13 @@ body.javal-v64-shell {
     border-bottom:1px solid var(--jv-line);
     padding:17px 20px;
 }
+html[data-javal-theme="dark"] .javal-v64-shell .panel,
+html[data-javal-theme="dark"] .javal-v64-shell .card,
+html[data-javal-theme="dark"] .javal-v64-shell .widget,
+html[data-javal-theme="dark"] .javal-v64-shell .javal-panel,
+html[data-javal-theme="dark"] .javal-v64-shell .javal-kpi,
+html[data-javal-theme="dark"] .javal-v64-shell .modal-content,
+html[data-javal-theme="dark"] .javal-v64-shell .dropdown-menu { background:var(--jv-card)!important;color:var(--jv-ink)!important; }
 .javal-v64-shell h1,
 .javal-v64-shell h2,
 .javal-v64-shell h3,
@@ -211,11 +404,27 @@ body.javal-v64-shell {
 .javal-v64-shell input[type=search],
 .javal-v64-shell input[type=date],
 .javal-v64-shell input[type=number] {
-    background:#fff;
+    background:var(--jv-card);
     border:1px solid var(--jv-line);
     border-radius:14px;
     min-height:42px;
 }
+html[data-javal-theme="dark"] .javal-v64-shell .form-control,
+html[data-javal-theme="dark"] .javal-v64-shell .custom-select,
+html[data-javal-theme="dark"] .javal-v64-shell select,
+html[data-javal-theme="dark"] .javal-v64-shell input,
+html[data-javal-theme="dark"] .javal-v64-shell textarea {
+    background:var(--jv-soft)!important;
+    border-color:var(--jv-line)!important;
+    color:var(--jv-ink)!important;
+}
+html[data-javal-theme="dark"] .javal-v64-shell .text-muted { color:var(--jv-muted)!important; }
+html[data-javal-theme="dark"] .javal-v64-shell .table { color:var(--jv-ink); }
+html[data-javal-theme="dark"] .javal-v64-shell .table td,
+html[data-javal-theme="dark"] .javal-v64-shell .table th { border-color:var(--jv-line); }
+html[data-javal-theme="dark"] .javal-v64-shell .table-hover tbody tr:hover { background:var(--jv-soft);color:var(--jv-ink); }
+html[data-javal-theme="dark"] .javal-v64-shell .bg-white,
+html[data-javal-theme="dark"] .javal-v64-shell .panel-body { background:var(--jv-card)!important;color:var(--jv-ink)!important; }
 .javal-v64-shell .form-control:focus,
 .javal-v64-shell .custom-select:focus,
 .javal-v64-shell select:focus,
@@ -283,7 +492,7 @@ body.javal-v64-shell {
 
 /* Home y tarjetas operativas */
 .javal-v64-shell .javal-hero {
-    background:linear-gradient(135deg,#fff 0%,#f4f8f5 100%);
+    background:linear-gradient(135deg,var(--jv-card) 0%,var(--jv-soft) 100%);
     border:0;
     border-radius:28px;
     box-shadow:var(--jv-shadow-card);
@@ -321,6 +530,10 @@ body.javal-v64-shell {
 @media (max-width:1380px) {
     .javal-v64-shell .javal-global-search { display:none!important; }
 }
+@media (max-width:1180px) {
+    .javal-v64-shell .javal-v64-tools { right:238px; }
+    .javal-v64-shell #header #user-name { display:none!important; }
+}
 @media (max-width:1080px) {
     .javal-v64-shell #header .navbar-header { flex-basis:170px;width:170px; }
     .javal-v64-shell .javal-dashboard-nav { left:170px; }
@@ -343,6 +556,11 @@ body.javal-v64-shell {
     .javal-v64-shell #header .navbar-nav { height:64px; }
     .javal-v64-shell #header .navbar-nav>li>a { min-height:64px; }
     .javal-v64-shell #header .navbar-user img { height:38px;width:38px; }
+    .javal-v64-shell .javal-v64-tools { right:62px;top:10px; }
+    .javal-v64-shell .javal-theme-switch { background:transparent;border:0;padding:0; }
+    .javal-v64-shell .javal-theme-switch .javal-theme-btn.is-active { display:none; }
+    .javal-v64-shell .javal-theme-switch .javal-theme-btn:not(.is-active) { background:var(--jv-soft);border:1px solid var(--jv-line);height:42px;width:42px; }
+    .javal-v64-shell .javal-notification-panel { position:fixed;right:10px;top:70px;width:min(350px,calc(100vw - 20px)); }
     .javal-v64-shell .content { margin-left:0;padding:16px 12px 96px; }
     .javal-v64-shell .panel,
     .javal-v64-shell .card,

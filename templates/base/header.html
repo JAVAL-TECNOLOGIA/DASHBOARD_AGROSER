@@ -13,6 +13,17 @@
 	<meta content="" name="description" />
 	<meta content="" name="author" />
 	<link rel="icon" type="image/png" href="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}">
+	<script>
+		(function () {
+			try {
+				var savedTheme = localStorage.getItem('javal-agro-theme');
+				var preferredTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+				document.documentElement.setAttribute('data-javal-theme', savedTheme || preferredTheme);
+			} catch (error) {
+				document.documentElement.setAttribute('data-javal-theme', 'light');
+			}
+		})();
+	</script>
 
     <link rel="manifest" href="{% static 'manifest.json' %}">
 <meta name="theme-color" content="#073f2d">
@@ -45,7 +56,7 @@
 	<!-- ================== END BASE CSS STYLE ================== -->
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
 	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.2" rel="stylesheet" />
-	<link href="{% static 'core/css/javal-agro-v64.css' %}?v=1.0.0" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro-v64.css' %}?v=1.1.0" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -93,6 +104,29 @@
 				{% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a class="{% if '/contabilidad/' in request.path %}active{% endif %}" href="{% url 'contabilidad_reportes' %}">Contabilidad</a>{% endif %}
 			</nav>
 			<div class="javal-global-search d-none d-md-flex" role="search"><i class="fa fa-search"></i><input id="javal-menu-search" type="search" autocomplete="off" placeholder="Buscar en el ERP..." aria-label="Buscar módulo en el menú"></div>
+			<div class="javal-v64-tools" aria-label="Herramientas del sistema">
+				<div class="javal-theme-switch" role="group" aria-label="Apariencia">
+					<button type="button" class="javal-theme-btn" data-javal-theme-value="light" title="Tema claro" aria-label="Activar tema claro"><i class="fa fa-sun"></i></button>
+					<button type="button" class="javal-theme-btn" data-javal-theme-value="dark" title="Tema oscuro" aria-label="Activar tema oscuro"><i class="fa fa-moon"></i></button>
+				</div>
+				<div class="javal-notification-wrap">
+					<button type="button" id="javal-notification-toggle" class="javal-tool-btn" aria-label="Notificaciones" aria-expanded="false" aria-controls="javal-notification-panel">
+						<i class="fa fa-bell"></i><span class="javal-notification-dot" aria-hidden="true"></span>
+					</button>
+					<div id="javal-notification-panel" class="javal-notification-panel" role="dialog" aria-label="Notificaciones" hidden>
+						<div class="javal-notification-head"><strong>Notificaciones</strong><span>Centro de actividad</span></div>
+						<div class="javal-notification-item is-new">
+							<span class="javal-notification-icon"><i class="fa fa-shield-alt"></i></span>
+							<span><strong>Sesión segura activa</strong><small>Tu acceso a JAVAL AGRO está protegido.</small></span>
+						</div>
+						<div class="javal-notification-item">
+							<span class="javal-notification-icon soft"><i class="fa fa-check"></i></span>
+							<span><strong>Sistema operativo</strong><small>Los módulos disponibles están listos para trabajar.</small></span>
+						</div>
+						<div class="javal-notification-foot">No hay más notificaciones pendientes</div>
+					</div>
+				</div>
+			</div>
 			<!-- begin header-nav -->
 			<ul class="navbar-nav navbar-right">
 				<li class="dropdown navbar-user">
