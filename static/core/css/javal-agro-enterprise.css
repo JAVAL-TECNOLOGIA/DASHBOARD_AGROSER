@@ -131,12 +131,15 @@ body:is(.javal-enterprise-shell,.javal-agro-shell) {
 }
 :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a:hover { transform:translateY(-1px); }
 :is(.javal-enterprise-shell,.javal-agro-shell) .javal-global-search {
+    align-items:center;
     background:#f7faf8;
     border:1px solid var(--ja-line);
     border-radius:13px;
+    display:flex !important;
     height:40px;
     left:auto;
     max-width:230px;
+    position:absolute;
     right:235px;
     top:15px;
     width:18vw;
