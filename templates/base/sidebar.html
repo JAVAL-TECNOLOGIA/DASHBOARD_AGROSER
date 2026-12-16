@@ -1,6 +1,6 @@
 
-
-
+{% include 'base/sidebar_v2.html' %}
+{% if legacy_sidebar_disabled %}
 {% load static %}
 	</span>
     <!-- begin #sidebar -->
@@ -3667,3 +3667,5 @@
             line-height: 1.25;
         }
     </style>
+
+{% endif %}
