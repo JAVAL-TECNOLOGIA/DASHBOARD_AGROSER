@@ -35,7 +35,7 @@
 }
 
 html { background:var(--ja-canvas); }
-body.javal-enterprise-shell {
+body:is(.javal-enterprise-shell,.javal-agro-shell) {
     background:
         radial-gradient(circle at 78% -10%,rgba(47,180,74,.08),transparent 32rem),
         var(--ja-canvas);
@@ -44,19 +44,19 @@ body.javal-enterprise-shell {
     -webkit-font-smoothing:antialiased;
     text-rendering:optimizeLegibility;
 }
-.javal-enterprise-shell #sidebar,
-.javal-enterprise-shell #content { transition:margin .22s ease,left .22s ease; }
-.javal-enterprise-shell #header .navbar-header { align-items:center; display:flex !important; }
-.javal-enterprise-shell .ja-legacy-page-title { display:none !important; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #sidebar,
+:is(.javal-enterprise-shell,.javal-agro-shell) #content { transition:margin .22s ease,left .22s ease; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-header { align-items:center; display:flex !important; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .ja-legacy-page-title { display:none !important; }
 
 /* Utilidades operativas preservadas del sistema, normalizadas al nuevo tema. */
-.javal-enterprise-shell .col-search{max-width:175px;min-width:150px}.javal-enterprise-shell .col-descrip{max-width:450px;min-width:300px}.javal-enterprise-shell .col-show{max-width:155px;min-width:100px}.javal-enterprise-shell .col-fecha-inicio,.javal-enterprise-shell .col-fecha-fin{max-width:150px;min-width:125px}.javal-enterprise-shell .col-show-data{max-width:125px;min-width:120px}
-.javal-enterprise-shell #tableCNLot{cursor:pointer;min-width:470px}.javal-enterprise-shell #tbodyRegisterPallet{cursor:pointer;overflow-x:hidden}.javal-enterprise-shell #data-table-responsive{overflow-x:auto}.javal-enterprise-shell #form_nro_pallet,.javal-enterprise-shell #form_cantidad,.javal-enterprise-shell #form_tipo_envase{font-size:18px}
-.javal-enterprise-shell .bg-purple{background:#7651b9!important}.javal-enterprise-shell .bg-gradient-purple{background:linear-gradient(135deg,#7651b9,#9473d0)!important}.javal-enterprise-shell .border-purple{border-color:#7651b9!important}.javal-enterprise-shell .text-purple{color:#7651b9!important}.javal-enterprise-shell .btn-purple{background:#7651b9;border-color:#7651b9;color:#fff}.javal-enterprise-shell .btn-purple:hover{background:#6543a5;border-color:#6543a5;color:#fff}
+:is(.javal-enterprise-shell,.javal-agro-shell) .col-search{max-width:175px;min-width:150px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-descrip{max-width:450px;min-width:300px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-show{max-width:155px;min-width:100px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-fecha-inicio,:is(.javal-enterprise-shell,.javal-agro-shell) .col-fecha-fin{max-width:150px;min-width:125px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-show-data{max-width:125px;min-width:120px}
+:is(.javal-enterprise-shell,.javal-agro-shell) #tableCNLot{cursor:pointer;min-width:470px}:is(.javal-enterprise-shell,.javal-agro-shell) #tbodyRegisterPallet{cursor:pointer;overflow-x:hidden}:is(.javal-enterprise-shell,.javal-agro-shell) #data-table-responsive{overflow-x:auto}:is(.javal-enterprise-shell,.javal-agro-shell) #form_nro_pallet,:is(.javal-enterprise-shell,.javal-agro-shell) #form_cantidad,:is(.javal-enterprise-shell,.javal-agro-shell) #form_tipo_envase{font-size:18px}
+:is(.javal-enterprise-shell,.javal-agro-shell) .bg-purple{background:#7651b9!important}:is(.javal-enterprise-shell,.javal-agro-shell) .bg-gradient-purple{background:linear-gradient(135deg,#7651b9,#9473d0)!important}:is(.javal-enterprise-shell,.javal-agro-shell) .border-purple{border-color:#7651b9!important}:is(.javal-enterprise-shell,.javal-agro-shell) .text-purple{color:#7651b9!important}:is(.javal-enterprise-shell,.javal-agro-shell) .btn-purple{background:#7651b9;border-color:#7651b9;color:#fff}:is(.javal-enterprise-shell,.javal-agro-shell) .btn-purple:hover{background:#6543a5;border-color:#6543a5;color:#fff}
 
 /* Header principal */
-.javal-enterprise-shell .page-header-fixed { padding-top:108px; }
-.javal-enterprise-shell #header.javal-header {
+:is(.javal-enterprise-shell,.javal-agro-shell) .page-header-fixed { padding-top:108px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header.javal-header {
     align-items:center;
     backdrop-filter:blur(18px);
     background:rgba(255,255,255,.96) !important;
@@ -72,7 +72,7 @@ body.javal-enterprise-shell {
     top:18px;
     width:auto;
 }
-.javal-enterprise-shell #header .navbar-header {
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-header {
     background:transparent;
     border:0;
     border-radius:26px 0 0 26px;
@@ -80,20 +80,20 @@ body.javal-enterprise-shell {
     height:70px;
     width:220px;
 }
-.javal-enterprise-shell #header .javal-header-brand {
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .javal-header-brand {
     height:70px;
     justify-content:flex-start;
     padding:8px 18px;
 }
-.javal-enterprise-shell .javal-header-logo {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-header-logo {
     display:block;
     height:52px;
     object-fit:contain;
     width:156px;
 }
-.javal-enterprise-shell .javal-header-mark,
-.javal-enterprise-shell .javal-header-wordmark { display:none !important; }
-.javal-enterprise-shell .ja-header-client {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-header-mark,
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-header-wordmark { display:none !important; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .ja-header-client {
     border-left:1px solid var(--ja-line);
     display:flex;
     flex-direction:column;
@@ -104,9 +104,9 @@ body.javal-enterprise-shell {
     top:17px;
     width:265px;
 }
-.javal-enterprise-shell .ja-header-client small { color:var(--ja-ink-300); font-size:9px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
-.javal-enterprise-shell .ja-header-client strong { color:var(--ja-primary-800); font-size:11px; margin-top:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.javal-enterprise-shell .javal-dashboard-nav {
+:is(.javal-enterprise-shell,.javal-agro-shell) .ja-header-client small { color:var(--ja-ink-300); font-size:9px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .ja-header-client strong { color:var(--ja-primary-800); font-size:11px; margin-top:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav {
     align-items:center;
     display:flex;
     gap:4px;
@@ -115,7 +115,7 @@ body.javal-enterprise-shell {
     position:absolute;
     top:0;
 }
-.javal-enterprise-shell .javal-dashboard-nav a {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a {
     border-radius:11px;
     color:#61736b;
     font-size:13px;
@@ -123,14 +123,14 @@ body.javal-enterprise-shell {
     padding:10px 13px;
     transition:background .18s ease,color .18s ease,transform .18s ease;
 }
-.javal-enterprise-shell .javal-dashboard-nav a:hover,
-.javal-enterprise-shell .javal-dashboard-nav a.active {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a:hover,
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a.active {
     background:var(--ja-primary-100);
     color:var(--ja-primary-700);
     text-decoration:none;
 }
-.javal-enterprise-shell .javal-dashboard-nav a:hover { transform:translateY(-1px); }
-.javal-enterprise-shell .javal-global-search {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a:hover { transform:translateY(-1px); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-global-search {
     background:#f7faf8;
     border:1px solid var(--ja-line);
     border-radius:13px;
@@ -141,25 +141,25 @@ body.javal-enterprise-shell {
     top:15px;
     width:18vw;
 }
-.javal-enterprise-shell .javal-global-search:focus-within {
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-global-search:focus-within {
     background:#fff;
     border-color:var(--ja-primary-500);
     box-shadow:0 0 0 4px rgba(47,180,74,.11);
 }
-.javal-enterprise-shell #header .navbar-nav { height:70px; }
-.javal-enterprise-shell #header .navbar-nav > li > a {
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-nav { height:70px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-nav > li > a {
     align-items:center;
     display:flex;
     min-height:70px;
     padding:14px 18px;
 }
-.javal-enterprise-shell #header .navbar-user img {
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-user img {
     background:linear-gradient(145deg,#f6fff8,#e5f6e9);
     border:2px solid #cfe8d7;
     height:38px;
     width:38px;
 }
-.javal-enterprise-shell #header .dropdown-menu {
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .dropdown-menu {
     border:1px solid var(--ja-line);
     border-radius:14px;
     box-shadow:var(--ja-shadow-lg);
@@ -167,12 +167,12 @@ body.javal-enterprise-shell {
     overflow:hidden;
     padding:7px;
 }
-.javal-enterprise-shell #header .dropdown-item { border-radius:9px; padding:10px 12px; }
-.javal-enterprise-shell #header .dropdown-item:hover { background:var(--ja-primary-50); color:var(--ja-primary-700); }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .dropdown-item { border-radius:9px; padding:10px 12px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) #header .dropdown-item:hover { background:var(--ja-primary-50); color:var(--ja-primary-700); }
 
 /* Navegación lateral compacta y flyouts contextuales. */
 @media (min-width:768px) {
-    .javal-enterprise-shell .page-sidebar-minified .sidebar {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar {
         background:linear-gradient(180deg,#18231f 0%,#0e1815 100%) !important;
         border:1px solid rgba(255,255,255,.07);
         border-radius:22px;
@@ -184,14 +184,14 @@ body.javal-enterprise-shell {
         top:108px;
         width:var(--ja-rail-width);
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar-bg { display:none !important; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar:after,
-    .javal-enterprise-shell .page-sidebar-minified .nav-profile,
-    .javal-enterprise-shell .page-sidebar-minified .nav-header,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar-minify-btn { display:none !important; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:visible !important; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .slimScrollDiv { overflow:visible !important; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar-bg { display:none !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar:after,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .nav-profile,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .nav-header,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar-minify-btn { display:none !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:visible !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .slimScrollDiv { overflow:visible !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a {
         align-items:center;
         border-radius:14px;
         color:#b9c7c1;
@@ -203,24 +203,24 @@ body.javal-enterprise-shell {
         padding:0;
         width:46px;
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > i {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a > i {
         color:#b9c7c1;
         font-size:17px;
         margin:0;
         width:auto;
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > span,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a > .caret { display:none; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a:hover,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li.active > a {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a > span,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a > .caret { display:none; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a:hover,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li.active > a {
         background:linear-gradient(145deg,var(--ja-primary-700),var(--ja-primary-500)) !important;
         box-shadow:0 8px 18px rgba(8,122,78,.22);
         color:#fff !important;
         transform:translateY(-1px);
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > a:hover > i,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li.active > a > i { color:#fff; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .nav > li > .sub-menu {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > a:hover > i,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li.active > a > i { color:#fff; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .nav > li > .sub-menu {
         background:#fff !important;
         border:1px solid var(--ja-line);
         border-radius:14px;
@@ -229,89 +229,89 @@ body.javal-enterprise-shell {
         min-width:250px;
         padding:9px;
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li > a {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .sub-menu > li > a {
         border-radius:9px;
         color:#52665d;
         font-size:12px;
         padding:9px 13px;
     }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li.active > a,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar .sub-menu > li > a:hover {
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .sub-menu > li.active > a,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar .sub-menu > li > a:hover {
         background:var(--ja-primary-50);
         color:var(--ja-primary-700);
     }
-    .javal-enterprise-shell .content { margin-left:100px; padding:20px 28px 36px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .content { margin-left:100px; padding:20px 28px 36px; }
 }
 
 /* Superficies y componentes empresariales */
-.javal-enterprise-shell .content { max-width:none; }
-.javal-enterprise-shell .panel,
-.javal-enterprise-shell .card,
-.javal-enterprise-shell .widget,
-.javal-enterprise-shell .javal-panel,
-.javal-enterprise-shell .javal-kpi {
+:is(.javal-enterprise-shell,.javal-agro-shell) .content { max-width:none; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .panel,
+:is(.javal-enterprise-shell,.javal-agro-shell) .card,
+:is(.javal-enterprise-shell,.javal-agro-shell) .widget,
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-panel,
+:is(.javal-enterprise-shell,.javal-agro-shell) .javal-kpi {
     border:1px solid var(--ja-line);
     border-radius:var(--ja-radius-lg);
     box-shadow:var(--ja-shadow-sm);
 }
-.javal-enterprise-shell .panel,
-.javal-enterprise-shell .card { background:#fff; overflow:hidden; }
-.javal-enterprise-shell .panel-heading,
-.javal-enterprise-shell .card-header {
+:is(.javal-enterprise-shell,.javal-agro-shell) .panel,
+:is(.javal-enterprise-shell,.javal-agro-shell) .card { background:#fff; overflow:hidden; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .panel-heading,
+:is(.javal-enterprise-shell,.javal-agro-shell) .card-header {
     background:#fff;
     border-bottom:1px solid var(--ja-line-soft);
     color:var(--ja-ink-950);
     font-weight:750;
     padding:16px 20px;
 }
-.javal-enterprise-shell h1,
-.javal-enterprise-shell h2,
-.javal-enterprise-shell h3,
-.javal-enterprise-shell h4 { color:var(--ja-ink-950); letter-spacing:-.018em; }
-.javal-enterprise-shell .breadcrumb { background:transparent; color:var(--ja-ink-500); padding-left:0; }
-.javal-enterprise-shell .form-control,
-.javal-enterprise-shell .custom-select,
-.javal-enterprise-shell select,
-.javal-enterprise-shell input[type=text],
-.javal-enterprise-shell input[type=search],
-.javal-enterprise-shell input[type=date],
-.javal-enterprise-shell input[type=number] {
+:is(.javal-enterprise-shell,.javal-agro-shell) h1,
+:is(.javal-enterprise-shell,.javal-agro-shell) h2,
+:is(.javal-enterprise-shell,.javal-agro-shell) h3,
+:is(.javal-enterprise-shell,.javal-agro-shell) h4 { color:var(--ja-ink-950); letter-spacing:-.018em; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .breadcrumb { background:transparent; color:var(--ja-ink-500); padding-left:0; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .form-control,
+:is(.javal-enterprise-shell,.javal-agro-shell) .custom-select,
+:is(.javal-enterprise-shell,.javal-agro-shell) select,
+:is(.javal-enterprise-shell,.javal-agro-shell) input[type=text],
+:is(.javal-enterprise-shell,.javal-agro-shell) input[type=search],
+:is(.javal-enterprise-shell,.javal-agro-shell) input[type=date],
+:is(.javal-enterprise-shell,.javal-agro-shell) input[type=number] {
     border-color:var(--ja-line);
     border-radius:var(--ja-radius-sm);
     min-height:40px;
 }
-.javal-enterprise-shell .form-control:focus,
-.javal-enterprise-shell .custom-select:focus,
-.javal-enterprise-shell select:focus,
-.javal-enterprise-shell input:focus {
+:is(.javal-enterprise-shell,.javal-agro-shell) .form-control:focus,
+:is(.javal-enterprise-shell,.javal-agro-shell) .custom-select:focus,
+:is(.javal-enterprise-shell,.javal-agro-shell) select:focus,
+:is(.javal-enterprise-shell,.javal-agro-shell) input:focus {
     border-color:var(--ja-primary-500);
     box-shadow:0 0 0 4px rgba(47,180,74,.1);
     outline:0;
 }
-.javal-enterprise-shell label {
+:is(.javal-enterprise-shell,.javal-agro-shell) label {
     color:var(--ja-ink-700);
     font-size:11px;
     font-weight:750;
     letter-spacing:.025em;
 }
-.javal-enterprise-shell .btn {
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn {
     border-radius:10px;
     box-shadow:none;
     font-weight:700;
     min-height:38px;
     transition:box-shadow .18s ease,transform .18s ease,background .18s ease;
 }
-.javal-enterprise-shell .btn:hover { box-shadow:0 7px 16px rgba(17,62,47,.11); transform:translateY(-1px); }
-.javal-enterprise-shell .btn-success,
-.javal-enterprise-shell .btn-primary {
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn:hover { box-shadow:0 7px 16px rgba(17,62,47,.11); transform:translateY(-1px); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn-success,
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn-primary {
     background:var(--ja-primary-700);
     border-color:var(--ja-primary-700);
 }
-.javal-enterprise-shell .btn-success:hover,
-.javal-enterprise-shell .btn-primary:hover { background:var(--ja-primary-800); border-color:var(--ja-primary-800); }
-.javal-enterprise-shell .table-responsive { border-radius:14px; }
-.javal-enterprise-shell .table { color:#34483f; margin-bottom:0; }
-.javal-enterprise-shell .table thead th {
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn-success:hover,
+:is(.javal-enterprise-shell,.javal-agro-shell) .btn-primary:hover { background:var(--ja-primary-800); border-color:var(--ja-primary-800); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .table-responsive { border-radius:14px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .table { color:#34483f; margin-bottom:0; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .table thead th {
     background:#f4f8f6;
     border-bottom:1px solid var(--ja-line);
     border-top:0;
@@ -323,19 +323,19 @@ body.javal-enterprise-shell {
     text-transform:uppercase;
     vertical-align:middle;
 }
-.javal-enterprise-shell .table tbody td { border-top:1px solid var(--ja-line-soft); padding:12px; vertical-align:middle; }
-.javal-enterprise-shell .table-hover tbody tr:hover { background:var(--ja-primary-50); }
-.javal-enterprise-shell .nav-tabs { border-bottom:1px solid var(--ja-line); gap:4px; }
-.javal-enterprise-shell .nav-tabs .nav-link { border:0; border-radius:10px 10px 0 0; color:var(--ja-ink-500); font-weight:700; padding:11px 16px; }
-.javal-enterprise-shell .nav-tabs .nav-link.active { background:var(--ja-primary-100); color:var(--ja-primary-700); }
-.javal-enterprise-shell .badge,
-.javal-enterprise-shell .label { border-radius:999px; font-weight:750; padding:.38em .68em; }
-.javal-enterprise-shell .alert { border:0; border-radius:14px; box-shadow:inset 4px 0 0 currentColor; }
-.javal-enterprise-shell .modal-content { border:0; border-radius:20px; box-shadow:var(--ja-shadow-lg); overflow:hidden; }
-.javal-enterprise-shell .modal-header,
-.javal-enterprise-shell .modal-footer { border-color:var(--ja-line-soft); }
-.javal-enterprise-shell .pagination .page-link { border-color:var(--ja-line); color:var(--ja-primary-700); }
-.javal-enterprise-shell .pagination .active .page-link { background:var(--ja-primary-700); border-color:var(--ja-primary-700); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .table tbody td { border-top:1px solid var(--ja-line-soft); padding:12px; vertical-align:middle; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .table-hover tbody tr:hover { background:var(--ja-primary-50); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .nav-tabs { border-bottom:1px solid var(--ja-line); gap:4px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .nav-tabs .nav-link { border:0; border-radius:10px 10px 0 0; color:var(--ja-ink-500); font-weight:700; padding:11px 16px; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .nav-tabs .nav-link.active { background:var(--ja-primary-100); color:var(--ja-primary-700); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .badge,
+:is(.javal-enterprise-shell,.javal-agro-shell) .label { border-radius:999px; font-weight:750; padding:.38em .68em; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .alert { border:0; border-radius:14px; box-shadow:inset 4px 0 0 currentColor; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .modal-content { border:0; border-radius:20px; box-shadow:var(--ja-shadow-lg); overflow:hidden; }
+:is(.javal-enterprise-shell,.javal-agro-shell) .modal-header,
+:is(.javal-enterprise-shell,.javal-agro-shell) .modal-footer { border-color:var(--ja-line-soft); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .pagination .page-link { border-color:var(--ja-line); color:var(--ja-primary-700); }
+:is(.javal-enterprise-shell,.javal-agro-shell) .pagination .active .page-link { background:var(--ja-primary-700); border-color:var(--ja-primary-700); }
 
 /* Panel principal */
 .javal-dashboard { max-width:1680px; }
@@ -407,28 +407,28 @@ body.javal-enterprise-shell {
 
 /* Adaptación progresiva */
 @media (max-width:1600px) {
-    .javal-enterprise-shell .ja-header-client { display:none; }
-    .javal-enterprise-shell .javal-dashboard-nav { left:220px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .ja-header-client { display:none; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav { left:220px; }
 }
 @media (max-width:1380px) {
-    .javal-enterprise-shell .javal-global-search { display:none !important; }
-    .javal-enterprise-shell .javal-dashboard-nav a { font-size:12px; padding:9px 9px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-global-search { display:none !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a { font-size:12px; padding:9px 9px; }
 }
 @media (max-width:1080px) {
-    .javal-enterprise-shell #header .navbar-header { flex-basis:180px; width:180px; }
-    .javal-enterprise-shell .javal-dashboard-nav { left:180px; }
-    .javal-enterprise-shell .javal-header-logo { width:138px; }
-    .javal-enterprise-shell .javal-dashboard-nav a { padding:9px 7px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-header { flex-basis:180px; width:180px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav { left:180px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-header-logo { width:138px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav a { padding:9px 7px; }
     .javal-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .quick-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:991px) and (min-width:768px) {
-    .javal-enterprise-shell .javal-dashboard-nav { display:none; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav { display:none; }
 }
 @media (max-width:767px) {
-    body.javal-enterprise-shell { padding-bottom:82px; }
-    .javal-enterprise-shell .page-header-fixed { padding-top:64px; }
-    .javal-enterprise-shell #header.javal-header {
+    body:is(.javal-enterprise-shell,.javal-agro-shell) { padding-bottom:82px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-header-fixed { padding-top:64px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header.javal-header {
         border:0;
         border-bottom:1px solid var(--ja-line);
         border-radius:0;
@@ -439,16 +439,16 @@ body.javal-enterprise-shell {
         right:0;
         top:0;
     }
-    .javal-enterprise-shell #header .navbar-header { border-radius:0; height:64px; width:100%; }
-    .javal-enterprise-shell #header .javal-header-brand { height:64px; padding:7px 14px; }
-    .javal-enterprise-shell .javal-header-logo { height:46px; width:130px; }
-    .javal-enterprise-shell .javal-dashboard-nav,
-    .javal-enterprise-shell .javal-global-search,
-    .javal-enterprise-shell .ja-header-client { display:none !important; }
-    .javal-enterprise-shell #header .navbar-user #user-name,
-    .javal-enterprise-shell #header .navbar-user .caret { display:none !important; }
-    .javal-enterprise-shell .sidebar,
-    .javal-enterprise-shell .page-sidebar-minified .sidebar {
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-header { border-radius:0; height:64px; width:100%; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header .javal-header-brand { height:64px; padding:7px 14px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-header-logo { height:46px; width:130px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-dashboard-nav,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-global-search,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .ja-header-client { display:none !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-user #user-name,
+    :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-user .caret { display:none !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .sidebar,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar {
         background:linear-gradient(165deg,var(--ja-primary-950),var(--ja-primary-700)) !important;
         border:0;
         border-radius:0;
@@ -460,18 +460,18 @@ body.javal-enterprise-shell {
         top:64px;
         width:270px;
     }
-    .javal-enterprise-shell.page-sidebar-toggled .sidebar,
-    .javal-enterprise-shell .page-sidebar-toggled .sidebar { left:0 !important; }
-    .javal-enterprise-shell .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:hidden !important; }
-    .javal-enterprise-shell .page-sidebar-minified .nav-profile,
-    .javal-enterprise-shell .page-sidebar-minified .nav-header { display:block !important; }
-    .javal-enterprise-shell .content,
-    .javal-enterprise-shell.javal-dashboard-mode .content { margin-left:0; padding:16px 12px 28px; }
-    .javal-enterprise-shell .panel,
-    .javal-enterprise-shell .card,
-    .javal-enterprise-shell .javal-panel,
-    .javal-enterprise-shell .javal-kpi { border-radius:16px; }
-    .javal-enterprise-shell .table-responsive { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    :is(.javal-enterprise-shell,.javal-agro-shell).page-sidebar-toggled .sidebar,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-toggled .sidebar { left:0 !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .sidebar [data-scrollbar=true] { overflow:hidden !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .nav-profile,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .page-sidebar-minified .nav-header { display:block !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .content,
+    :is(.javal-enterprise-shell,.javal-agro-shell).javal-dashboard-mode .content { margin-left:0; padding:16px 12px 28px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .panel,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .card,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-panel,
+    :is(.javal-enterprise-shell,.javal-agro-shell) .javal-kpi { border-radius:16px; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) .table-responsive { overflow-x:auto; -webkit-overflow-scrolling:touch; }
     .javal-hero { border-radius:18px; padding:22px 20px; }
     .javal-hero h1 { font-size:24px; }
     .javal-hero-meta { align-items:flex-start; flex-direction:column; }
@@ -523,7 +523,7 @@ body.javal-enterprise-shell {
 }
 
 @media (prefers-reduced-motion:reduce) {
-    .javal-enterprise-shell *,
-    .javal-enterprise-shell *:before,
-    .javal-enterprise-shell *:after { scroll-behavior:auto !important; transition-duration:.01ms !important; }
+    :is(.javal-enterprise-shell,.javal-agro-shell) *,
+    :is(.javal-enterprise-shell,.javal-agro-shell) *:before,
+    :is(.javal-enterprise-shell,.javal-agro-shell) *:after { scroll-behavior:auto !important; transition-duration:.01ms !important; }
 }
