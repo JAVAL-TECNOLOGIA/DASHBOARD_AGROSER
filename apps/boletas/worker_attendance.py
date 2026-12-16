@@ -6,7 +6,7 @@ from django.db import connection
 from django.utils import timezone
 
 
-DINNER_ELIGIBILITY_TIME = time(17, 0)
+DINNER_ELIGIBILITY_TIME = time(15, 30)
 
 
 class WorkerAttendanceService:

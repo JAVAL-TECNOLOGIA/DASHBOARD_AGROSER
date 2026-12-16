@@ -191,28 +191,28 @@ def scan_voucher(request):
         message = (
             "No corresponde almuerzo: la marcación de ingreso fue posterior a las 11:30 a. m."
             if meal_type == "LUNCH"
-            else "No corresponde cena: debe continuar laborando desde las 5:00 p. m."
+            else "No corresponde cena: debe continuar laborando desde las 3:30 p. m."
         )
         return JsonResponse({"ok": False, "message": message}, status=409)
 
     with transaction.atomic():
-        voucher, _ = MealVoucher.objects.select_for_update().get_or_create(
+        voucher = MealVoucher.objects.select_for_update().filter(
             worker_document=document,
             meal_type=meal_type,
             service_date=today,
-            defaults={
-                "worker_name": worker_name,
-                "active": True,
-                "generated_by": request.user,
-            },
-        )
+            active=True,
+        ).first()
+        if not voucher:
+            return JsonResponse({
+                "ok": False,
+                "message": "%s no autorizado en Marcadores para hoy." % (
+                    "Almuerzo" if meal_type == "LUNCH" else "Cena"
+                ),
+            }, status=409)
         update_fields = []
         if voucher.worker_name != worker_name:
             voucher.worker_name = worker_name
             update_fields.append("worker_name")
-        if not voucher.active:
-            voucher.active = True
-            update_fields.append("active")
         if update_fields:
             voucher.save(update_fields=update_fields + ["generated_at"])
         consumption, created = MealConsumption.objects.get_or_create(

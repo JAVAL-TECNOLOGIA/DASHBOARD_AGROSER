@@ -22,6 +22,8 @@ from django.http import JsonResponse
 import traceback 
 
 from .nisira_sync import synchronize_marks
+from apps.boletas.models import MealVoucher
+from apps.boletas.worker_attendance import WorkerAttendanceService
 from apps.boletas.worker_attendance import DINNER_ELIGIBILITY_TIME
 
 
@@ -31,6 +33,7 @@ _portalaei_reconnect_lock = threading.Lock()
 
 MARKER_ENTRY_EDITORS = {'JALCANTARA', 'YGARCIA', 'LNEYRA'}
 MARKER_HISTORY_ADMINS = {'JALCANTARA', 'YGARCIA'}
+MARKER_MEAL_MANAGERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
 MARKER_ERP_SYNC_USERS = {'JALCANTARA', 'YGARCIA', 'LNEYRA', 'ASISTENTERH'}
 MARKER_RESTRICTED_GENERAL_PAYROLL_USERS = {'ASISTENTERH'}
 MARKER_GENERAL_PAYROLL_CODE = 'ERG'
@@ -67,6 +70,13 @@ def _can_sync_marker_erp(user):
     return bool(
         getattr(user, 'is_authenticated', False)
         and _marker_username(user) in MARKER_ERP_SYNC_USERS
+    )
+
+
+def _can_manage_marker_meals(user):
+    return bool(
+        getattr(user, 'is_authenticated', False)
+        and _marker_username(user) in MARKER_MEAL_MANAGERS
     )
 
 
@@ -845,6 +855,7 @@ class marcaciones_sede(TemplateView):
         context['puede_editar_ingreso'] = _can_edit_marker_entry(self.request.user)
         context['puede_ver_historial'] = _can_view_marker_history(self.request.user)
         context['puede_sincronizar_erp'] = _can_sync_marker_erp(self.request.user)
+        context['puede_gestionar_alimentacion'] = _can_manage_marker_meals(self.request.user)
         id_sede = self.kwargs.get('id_sede')
         context['alimentacion_habilitada'] = id_sede != TRANSPORT_SITE_ID
         
@@ -957,6 +968,21 @@ def obtener_asistencias(request):
             )
             today = timezone.localdate()
             current_time = timezone.localtime().time()
+            MealVoucher.cleanup_expired(today)
+            worker_documents = {
+                str(row[7] or '').strip() for row in rows if row[7]
+            }
+            service_dates = {
+                row[5].date() if isinstance(row[5], datetime) else row[5]
+                for row in rows if row[5]
+            }
+            selected_meals = set()
+            if worker_documents and service_dates:
+                selected_meals = set(MealVoucher.objects.filter(
+                    worker_document__in=worker_documents,
+                    service_date__in=service_dates,
+                    active=True,
+                ).values_list('worker_document', 'service_date', 'meal_type'))
             fecha_unica = None
             if fecha_inicio and fecha_fin and fecha_inicio == fecha_fin:
                 fecha_unica = date.fromisoformat(fecha_inicio)
@@ -1031,6 +1057,7 @@ def obtener_asistencias(request):
                 row_date = row[5].date() if isinstance(row[5], datetime) else row[5]
                 is_today = row_date == today
                 meal_enabled = int(row[2] or 0) != TRANSPORT_SITE_ID
+                meal_key = (str(row[7] or '').strip(), row_date)
                 asistencias.append({
                     'ID_ASISTENCIA': row[0],
                     'ID_PERSONAL': row[1],
@@ -1054,6 +1081,8 @@ def obtener_asistencias(request):
                     'SEDE_NOMBRE': row[12]
                     ,'ES_TURNO_NOCTURNO': es_turno_nocturno
                     ,'ALIMENTACION_HABILITADA': meal_enabled
+                    ,'ALMUERZO_SELECCIONADO': meal_key + ('LUNCH',) in selected_meals
+                    ,'CENA_SELECCIONADA': meal_key + ('DINNER',) in selected_meals
                     ,'ALMUERZO_ELEGIBLE': bool(
                         meal_enabled and row_date == meal_summary_date
                         and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time()
@@ -1078,12 +1107,18 @@ def obtener_asistencias(request):
             lunch_workers = {
                 str(item.get('CODIGO_PERSONAL') or '').strip()
                 for item in asistencias
-                if item.get('ALMUERZO_ELEGIBLE') and item.get('CODIGO_PERSONAL')
+                if item.get('ALMUERZO_SELECCIONADO') and item.get('CODIGO_PERSONAL')
+            }
+            dinner_workers = {
+                str(item.get('CODIGO_PERSONAL') or '').strip()
+                for item in asistencias
+                if item.get('CENA_SELECCIONADA') and item.get('CODIGO_PERSONAL')
             }
             meal_summary = {
                 'date': meal_summary_date.isoformat(),
                 'attendance_total': len(attendance_ids),
                 'lunch_requested': len(lunch_workers),
+                'dinner_requested': len(dinner_workers),
             }
 
             return JsonResponse({
@@ -1110,6 +1145,95 @@ def generar_qr_alimentacion_masivo(request):
         'status': 'error',
         'message': 'La generación masiva de QR fue retirada. Use el código de barras del fotocheck.',
     }, status=410)
+
+
+@require_POST
+def actualizar_asignacion_alimentacion(request):
+    if not _can_manage_marker_meals(request.user):
+        return JsonResponse({
+            'status': 'error',
+            'message': 'No tiene permiso para asignar alimentación.',
+        }, status=403)
+    try:
+        payload = json.loads(request.body or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
+
+    document = str(payload.get('document') or '').strip()
+    meal_type = str(payload.get('meal_type') or '').strip().upper()
+    selected = payload.get('selected') is True
+    service_date_raw = str(payload.get('service_date') or '').strip()
+    if not document or meal_type not in {'LUNCH', 'DINNER'}:
+        return JsonResponse({'status': 'error', 'message': 'Trabajador o servicio inválido.'}, status=400)
+    try:
+        service_date = date.fromisoformat(service_date_raw)
+    except ValueError:
+        return JsonResponse({'status': 'error', 'message': 'Fecha inválida.'}, status=400)
+    today = timezone.localdate()
+    if service_date != today:
+        return JsonResponse({
+            'status': 'error',
+            'message': 'La alimentación solo se puede asignar para el día actual.',
+        }, status=409)
+
+    try:
+        with transaction.atomic():
+            voucher = MealVoucher.objects.select_for_update().filter(
+                worker_document=document,
+                meal_type=meal_type,
+                service_date=service_date,
+            ).first()
+            if not selected:
+                if voucher and hasattr(voucher, 'consumption'):
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'No se puede retirar el check porque el consumo ya fue registrado.',
+                    }, status=409)
+                if voucher and voucher.active:
+                    voucher.active = False
+                    voucher.save(update_fields=['active', 'generated_at'])
+                return JsonResponse({'status': 'success', 'selected': False})
+
+            eligibility = WorkerAttendanceService().meal_eligibility(document, service_date)
+            if not eligibility.get(meal_type):
+                message = (
+                    'No corresponde almuerzo: el ingreso fue posterior a las 11:30 a. m.'
+                    if meal_type == 'LUNCH'
+                    else 'La cena se habilita desde las 3:30 p. m. y requiere permanencia hasta esa hora.'
+                )
+                return JsonResponse({'status': 'error', 'message': message}, status=409)
+
+            row = _run_portalaei_query(lambda cursor: (
+                cursor.execute(
+                    "SELECT TOP 1 NOMBRES, APELLIDOS FROM PERSONAL "
+                    "WHERE LTRIM(RTRIM(CODIGO_PERSONAL)) = ? AND ESTADO = 1",
+                    [document],
+                ),
+                cursor.fetchone(),
+            )[1])
+            if not row:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'El trabajador no está activo en Marcadores.',
+                }, status=404)
+            worker_name = '{} {}'.format(row[0] or '', row[1] or '').strip()
+            if voucher:
+                voucher.worker_name = worker_name
+                voucher.active = True
+                voucher.generated_by = request.user
+                voucher.save(update_fields=['worker_name', 'active', 'generated_by', 'generated_at'])
+            else:
+                MealVoucher.objects.create(
+                    worker_document=document,
+                    worker_name=worker_name,
+                    meal_type=meal_type,
+                    service_date=service_date,
+                    active=True,
+                    generated_by=request.user,
+                )
+        return JsonResponse({'status': 'success', 'selected': True})
+    except Exception as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
 
 
 def editar_asistencia(request):

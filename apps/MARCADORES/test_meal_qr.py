@@ -1,6 +1,11 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+
+from apps.boletas.models import MealVoucher
 
 
 class RetiredMealQrEndpointsTests(TestCase):
@@ -22,6 +27,44 @@ class RetiredMealQrEndpointsTests(TestCase):
         })
         self.assertEqual(response.status_code, 410)
         self.assertIn("fotocheck", response.json()["message"].lower())
+
+
+class MealAssignmentTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="JALCANTARA",
+            email="admin@example.test",
+            password="test-password",
+        )
+        self.client.force_login(self.user)
+
+    @patch("apps.MARCADORES.views._run_portalaei_query", return_value=("ANA", "PRUEBA"))
+    @patch("apps.MARCADORES.views.WorkerAttendanceService.meal_eligibility", return_value={"LUNCH": True, "DINNER": True})
+    def test_assigns_and_removes_lunch(self, _eligibility, _worker):
+        payload = {
+            "document": "12345678",
+            "meal_type": "LUNCH",
+            "service_date": timezone.localdate().isoformat(),
+            "selected": True,
+        }
+        response = self.client.post(
+            reverse("actualizar_asignacion_alimentacion"),
+            data=payload,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        voucher = MealVoucher.objects.get(worker_document="12345678")
+        self.assertTrue(voucher.active)
+
+        payload["selected"] = False
+        response = self.client.post(
+            reverse("actualizar_asignacion_alimentacion"),
+            data=payload,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        voucher.refresh_from_db()
+        self.assertFalse(voucher.active)
 
     def test_bulk_qr_generation_is_gone(self):
         response = self.client.post(

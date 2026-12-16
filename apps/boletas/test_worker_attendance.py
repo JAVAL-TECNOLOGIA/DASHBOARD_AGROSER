@@ -59,8 +59,8 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
         self.assertEqual(len(shifts), 2)
         self.assertEqual(service.summary(shifts), {"total": 2, "complete": 1, "pending": 1, "overnight": 1})
 
-    def test_dinner_is_available_from_1700(self):
-        before_limit = [(1, time(8), time(16, 59), date(2026, 12, 12), "PLANTA")]
+    def test_dinner_is_available_from_1530(self):
+        before_limit = [(1, time(8), time(15, 29), date(2026, 12, 12), "PLANTA")]
         open_shift = [(2, time(8), None, date(2026, 12, 12), "PLANTA")]
 
         self.assertFalse(
@@ -72,13 +72,13 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
         self.assertFalse(
             WorkerAttendanceService(query_runner=lambda *args: open_shift)
             .meal_eligibility(
-                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 16, 59)
+                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 15, 29)
             )["DINNER"]
         )
         self.assertTrue(
             WorkerAttendanceService(query_runner=lambda *args: open_shift)
             .meal_eligibility(
-                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 17)
+                "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 15, 30)
             )["DINNER"]
         )
 
