@@ -1,100 +1,52 @@
 {% load static %}
 {% include 'base/header.html' %}
-<script>document.body.classList.add('javal-dashboard-mode');</script>
 {% block page %}Panel principal{% endblock %}
 {% include 'base/sidebar.html' %}
 
-<aside class="javal-dashboard-rail" aria-label="Accesos principales">
-    <a class="active" href="{% url 'home' %}" title="Panel principal" aria-label="Panel principal"><i class="fa fa-th-large"></i></a>
-    {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a href="{% url 'boletas:index' %}" title="Recursos Humanos" aria-label="Recursos Humanos"><i class="fa fa-users"></i></a>{% endif %}
-    {% if perms.boletas.gestionar_alimentacion or user.admin %}<a href="{% url 'alimentacion_dashboard' %}" title="Alimentación" aria-label="Alimentación"><i class="fa fa-utensils"></i></a>{% endif %}
-    {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a href="{% url 'almacen_ordenes_compra' %}" title="Almacén" aria-label="Almacén"><i class="fa fa-cube"></i></a>{% endif %}
-    {% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a href="{% url 'contabilidad_reportes' %}" title="Contabilidad" aria-label="Contabilidad"><i class="fa fa-calculator"></i></a>{% endif %}
-    {% if perms.TIC.ver_tic or user.admin %}<a href="{% url 'procesos_tic' %}" title="Tecnología" aria-label="Tecnología"><i class="fa fa-laptop"></i></a>{% endif %}
-    {% if perms.user.aei_user or user.admin %}<a class="rail-bottom" href="{% url 'home_user' %}" title="Usuarios" aria-label="Usuarios"><i class="fa fa-cog"></i></a>{% endif %}
-</aside>
+<main id="content" class="content javal-dashboard">
+    <header class="javal-hero">
+        <div class="javal-hero-content">
+            <div class="javal-eyebrow">Panel general</div>
+            <h1>Buenos días, <span>{{ user.first_name|default:'Usuario' }}</span></h1>
+            <p>Consulta el estado de tus operaciones y accede rápidamente a cada módulo.</p>
+            <div class="javal-hero-meta">
+                <span class="javal-client"><i class="fa fa-leaf"></i>Cliente: AGROSERVICE ICA SUR S.A.C.</span>
+                <span class="javal-date-chip"><i class="fa fa-calendar-alt"></i>{{ today|date:'d/m/Y' }}</span>
+            </div>
+        </div>
+    </header>
 
-{% block css %}
-<style>
-    .javal-dashboard { --dash-green:#087a4e; --dash-lime:#43bd45; --dash-navy:#102f4d; max-width:1680px; }
-    .javal-hero { background:#fff; border:1px solid #e2ebe7; border-radius:24px; box-shadow:0 12px 34px rgba(10,56,40,.07); min-height:174px; overflow:hidden; padding:32px 36px; position:relative; }
-    .javal-hero:after { background:linear-gradient(90deg,#fff 0%,rgba(255,255,255,.9) 35%,rgba(255,255,255,.05) 100%),url("{% static 'assets/img/logo/fondo-esp.jpg' %}") center right/cover; content:""; inset:0; left:47%; opacity:.92; position:absolute; }
-    .javal-hero:before { background:radial-gradient(circle,rgba(67,189,69,.18),transparent 67%); content:""; height:220px; left:31%; position:absolute; top:-80px; width:220px; z-index:1; }
-    .javal-hero-content { max-width:650px; position:relative; z-index:2; }
-    .javal-eyebrow { color:var(--dash-green); font-size:.72rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
-    .javal-hero h1 { color:#101d25; font-size:2rem; font-weight:800; letter-spacing:-.035em; line-height:1.08; margin:9px 0 8px; }
-    .javal-hero h1 span { color:var(--dash-green); }
-    .javal-hero p { color:#61727e; font-size:1rem; margin:0; max-width:570px; }
-    .javal-client { align-items:center; color:#164b37; display:flex; font-size:.77rem; font-weight:800; gap:7px; letter-spacing:.045em; margin-top:13px; text-transform:uppercase; }
-    .javal-client i { color:var(--dash-lime); font-size:.72rem; }
-    .javal-date-chip { align-items:center; background:#eaf7ed; border:1px solid #d3ecd9; border-radius:999px; color:#087049; display:inline-flex; font-size:.75rem; font-weight:700; gap:7px; margin-top:18px; padding:7px 12px; }
-    .javal-kpi { background:#fff; border:1px solid #e1ebe6; border-radius:20px; box-shadow:0 8px 26px rgba(14,57,43,.055); min-height:140px; overflow:hidden; padding:22px; position:relative; transition:transform .2s ease,box-shadow .2s ease; }
-    .javal-kpi:hover { box-shadow:0 15px 32px rgba(14,57,43,.11); transform:translateY(-3px); }
-    .javal-kpi:after { background:linear-gradient(135deg,transparent 10%,rgba(77,199,66,.15)); border-radius:100% 0 0 0; bottom:0; content:""; height:55px; position:absolute; right:0; width:90px; }
-    .javal-kpi-head { align-items:center; display:flex; justify-content:space-between; }
-    .javal-kpi-icon { align-items:center; background:#eaf7ed; border-radius:12px; color:var(--dash-green); display:flex; font-size:1.25rem; height:42px; justify-content:center; width:42px; }
-    .javal-kpi small { color:#748692; font-size:.68rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
-    .javal-kpi strong { color:#101d25; display:block; font-size:1.75rem; line-height:1; margin-top:14px; }
-    .javal-kpi p { color:#8b9aa4; font-size:.72rem; margin:7px 0 0; }
-    .javal-kpi.kpi-lime { background:linear-gradient(145deg,#fff 62%,#effbd8); border-color:#e3efce; }
-    .javal-kpi.kpi-teal { background:linear-gradient(145deg,#fff 62%,#def8ef); border-color:#d8eee7; }
-    .javal-kpi.kpi-amber { background:linear-gradient(145deg,#fff 62%,#fff3d9); border-color:#f1e5c9; }
-    .javal-kpi.kpi-violet { background:linear-gradient(145deg,#fff 62%,#f0eaff); border-color:#e6ddf6; }
-    .javal-kpi.kpi-lime .javal-kpi-icon{background:#eaf8d4;color:#669d15}.javal-kpi.kpi-teal .javal-kpi-icon{background:#ddf6ee;color:#087a61}.javal-kpi.kpi-amber .javal-kpi-icon{background:#fff0cf;color:#b77a06}.javal-kpi.kpi-violet .javal-kpi-icon{background:#eee6fb;color:#7651b9}
-    .javal-panel { background:#fff; border:1px solid #e1ebe6; border-radius:18px; box-shadow:0 10px 30px rgba(14,57,43,.055); height:100%; padding:24px; }
-    .javal-panel-head { align-items:flex-start; display:flex; justify-content:space-between; margin-bottom:22px; }
-    .javal-panel h3 { color:#17252d; font-size:1.05rem; font-weight:800; margin:0 0 4px; }
-    .javal-panel-subtitle { color:#91a0a9; font-size:.72rem; }
-    .javal-panel-link { color:var(--dash-green); font-size:.75rem; font-weight:700; }
-    .meal-chart { align-items:flex-end; background:repeating-linear-gradient(to bottom,transparent 0,transparent 43px,#edf2ef 44px); border-bottom:1px solid #dce8e1; display:flex; gap:12px; height:220px; padding:18px 8px 0; }
-    .meal-bar-item { align-items:center; display:flex; flex:1; flex-direction:column; height:100%; justify-content:flex-end; min-width:30px; }
-    .meal-bar-value { color:#567065; font-size:.66rem; font-weight:700; margin-bottom:5px; }
-    .meal-bar-track { align-items:flex-end; background:#edf4f0; border-radius:9px 9px 3px 3px; display:flex; height:165px; overflow:hidden; width:min(42px,75%); }
-    .meal-bar { background:linear-gradient(180deg,#75d94e 0%,#087a4e 100%); border-radius:9px 9px 3px 3px; box-shadow:0 5px 12px rgba(8,122,78,.15); min-height:6px; transition:height .35s ease; width:100%; }
-    .meal-bar-label { color:#667b71; font-size:.67rem; margin-top:8px; }
-    .empty-chart { align-items:center; color:#91a0a9; display:flex; height:220px; justify-content:center; text-align:center; width:100%; }
-    .activity-list { list-style:none; margin:0; padding:0; }
-    .activity-item { align-items:center; border-bottom:1px solid #edf2ef; display:grid; gap:12px; grid-template-columns:42px 1fr auto; padding:13px 0; }
-    .activity-item:last-child { border-bottom:0; }
-    .activity-icon { align-items:center; background:#eaf7ed; border-radius:11px; color:var(--dash-green); display:flex; height:40px; justify-content:center; width:40px; }
-    .activity-copy strong { color:#26363e; display:block; font-size:.79rem; }
-    .activity-copy span { color:#83929b; display:block; font-size:.68rem; margin-top:3px; }
-    .activity-time { color:#84958d; font-size:.65rem; white-space:nowrap; }
-    .quick-title { color:#17252d; font-size:1.12rem; font-weight:800; margin:30px 0 14px; }
-    .quick-grid { display:grid; gap:14px; grid-template-columns:repeat(6,minmax(130px,1fr)); padding-bottom:18px; }
-    .quick-link { align-items:center; background:#fff; border:1px solid #e1ebe6; border-radius:15px; color:#26363e; display:flex; flex-direction:column; font-size:.78rem; font-weight:700; gap:10px; justify-content:center; min-height:112px; padding:18px 10px; text-align:center; transition:all .2s ease; }
-    .quick-link:hover { border-color:#9ad69f; box-shadow:0 12px 25px rgba(14,89,53,.1); color:var(--dash-green); text-decoration:none; transform:translateY(-3px); }
-    .quick-link i { color:var(--dash-green); font-size:1.55rem; }
-    @media(max-width:1199px){.quick-grid{grid-template-columns:repeat(3,1fr)}}
-    @media(max-width:767px){.javal-hero{padding:27px 22px}.javal-hero:after{left:68%;opacity:.25}.javal-hero h1{font-size:1.7rem}.meal-chart{gap:5px}.meal-bar-track{width:24px}.quick-grid{grid-template-columns:repeat(2,1fr)}}
-</style>
-{% endblock %}
+    <section class="javal-kpi-grid" aria-label="Indicadores principales">
+        <article class="javal-kpi kpi-lime"><div class="javal-kpi-head"><small>Áreas integradas</small><span class="javal-kpi-icon"><i class="fa fa-th-large"></i></span></div><strong>6</strong><p>Gestión centralizada del ERP</p></article>
+        <article class="javal-kpi kpi-teal"><div class="javal-kpi-head"><small>Consumos del día</small><span class="javal-kpi-icon"><i class="fa fa-utensils"></i></span></div><strong>{% if can_food_dashboard %}{{ today_meals }}{% else %}—{% endif %}</strong><p>{% if can_food_dashboard %}Almuerzos y cenas registrados{% else %}Acceso según permisos{% endif %}</p></article>
+        <article class="javal-kpi kpi-amber"><div class="javal-kpi-head"><small>Identidades digitales</small><span class="javal-kpi-icon"><i class="fa fa-id-card"></i></span></div><strong>{% if can_boletas_dashboard %}{{ identity_count }}{% else %}—{% endif %}</strong><p>{% if can_boletas_dashboard %}Trabajadores con registro{% else %}Acceso según permisos{% endif %}</p></article>
+        <article class="javal-kpi kpi-violet"><div class="javal-kpi-head"><small>Reportes RRHH</small><span class="javal-kpi-icon"><i class="fa fa-chart-bar"></i></span></div><strong>{% if can_reports_dashboard %}{{ reports_count }}{% else %}—{% endif %}</strong><p>{% if can_reports_dashboard %}Reportes operativos disponibles{% else %}Acceso según permisos{% endif %}</p></article>
+    </section>
 
-<div id="content" class="content javal-dashboard">
-    <section class="javal-hero mb-4"><div class="javal-hero-content"><div class="javal-eyebrow">Panel general</div><h1>Buenos días, <span>{{ user.first_name|default:'Usuario' }}</span></h1><p>Consulta el estado general de tus operaciones y accede rápidamente a cada módulo.</p><div class="javal-client"><i class="fa fa-leaf"></i>Cliente: AGROSERVICE ICA SUR S.A.C.</div><span class="javal-date-chip"><i class="fa fa-calendar-alt"></i>{{ today|date:'d/m/Y' }}</span></div></section>
+    <section class="javal-dashboard-grid">
+        <article class="javal-panel javal-chart-panel">
+            <div class="javal-panel-head"><div><h2>Resumen operativo</h2><span>Servicios de alimentación · últimos 7 días</span></div>{% if can_reports_dashboard %}<a href="{% url 'rrhh_reporte_alimentacion' %}">Ver reporte <i class="fa fa-angle-right"></i></a>{% endif %}</div>
+            {% if daily_activity %}<div class="meal-chart">{% for item in daily_activity %}<div class="meal-bar-item"><span class="meal-bar-value">{{ item.total }}</span><div class="meal-bar-track"><div class="meal-bar" style="height:{{ item.height }}%"></div></div><span class="meal-bar-label">{{ item.label }}</span></div>{% endfor %}</div>{% else %}<div class="empty-chart"><div><i class="fa fa-chart-bar"></i><span>Sin información disponible.</span></div></div>{% endif %}
+        </article>
 
-    <div class="row">
-        <div class="col-xl-3 col-md-6 mb-3"><article class="javal-kpi kpi-lime"><div class="javal-kpi-head"><small>Áreas integradas</small><span class="javal-kpi-icon"><i class="fa fa-th-large"></i></span></div><strong>6</strong><p>Gestión centralizada del ERP</p></article></div>
-        <div class="col-xl-3 col-md-6 mb-3"><article class="javal-kpi kpi-teal"><div class="javal-kpi-head"><small>Consumos del día</small><span class="javal-kpi-icon"><i class="fa fa-utensils"></i></span></div><strong>{% if can_food_dashboard %}{{ today_meals }}{% else %}—{% endif %}</strong><p>{% if can_food_dashboard %}Almuerzos y cenas registrados{% else %}Acceso según permisos{% endif %}</p></article></div>
-        <div class="col-xl-3 col-md-6 mb-3"><article class="javal-kpi kpi-amber"><div class="javal-kpi-head"><small>Identidades digitales</small><span class="javal-kpi-icon"><i class="fa fa-id-card"></i></span></div><strong>{% if can_boletas_dashboard %}{{ identity_count }}{% else %}—{% endif %}</strong><p>{% if can_boletas_dashboard %}Trabajadores con registro{% else %}Acceso según permisos{% endif %}</p></article></div>
-        <div class="col-xl-3 col-md-6 mb-3"><article class="javal-kpi kpi-violet"><div class="javal-kpi-head"><small>Reportes RRHH</small><span class="javal-kpi-icon"><i class="fa fa-chart-bar"></i></span></div><strong>{% if can_reports_dashboard %}{{ reports_count }}{% else %}—{% endif %}</strong><p>{% if can_reports_dashboard %}Reportes operativos disponibles{% else %}Acceso según permisos{% endif %}</p></article></div>
-    </div>
+        <article class="javal-panel">
+            <div class="javal-panel-head"><div><h2>Actividad reciente</h2><span>Últimos consumos confirmados</span></div>{% if can_food_dashboard %}<a href="{% url 'alimentacion_dashboard' %}">Ver todo <i class="fa fa-angle-right"></i></a>{% endif %}</div>
+            {% if recent_consumptions %}<ul class="activity-list">{% for row in recent_consumptions %}<li class="activity-item"><span class="activity-icon"><i class="fa fa-utensils"></i></span><span class="activity-copy"><strong>{{ row.voucher.worker_name|default:'Trabajador' }}</strong><small>{{ row.voucher.get_meal_type_display }} · {% if row.concessionaire %}{{ row.concessionaire.business_name }}{% else %}Sin concesionario{% endif %}</small></span><time>{{ row.scanned_at|date:'H:i' }}</time></li>{% endfor %}</ul>{% else %}<div class="empty-chart"><div><i class="fa fa-list"></i><span>No hay actividad reciente visible.</span></div></div>{% endif %}
+        </article>
+    </section>
 
-    <div class="row mt-2">
-        <div class="col-xl-7 mb-3"><section class="javal-panel"><div class="javal-panel-head"><div><h3>Resumen operativo</h3><span class="javal-panel-subtitle">Servicios de alimentación · últimos 7 días</span></div>{% if can_reports_dashboard %}<a class="javal-panel-link" href="{% url 'rrhh_reporte_alimentacion' %}">Ver reporte <i class="fa fa-angle-right ml-1"></i></a>{% endif %}</div>{% if daily_activity %}<div class="meal-chart">{% for item in daily_activity %}<div class="meal-bar-item"><span class="meal-bar-value">{{ item.total }}</span><div class="meal-bar-track"><div class="meal-bar" style="height:{{ item.height }}%"></div></div><span class="meal-bar-label">{{ item.label }}</span></div>{% endfor %}</div>{% else %}<div class="empty-chart"><div><i class="fa fa-chart-bar fa-2x mb-2"></i><br>Sin información disponible para visualizar.</div></div>{% endif %}</section></div>
-        <div class="col-xl-5 mb-3"><section class="javal-panel"><div class="javal-panel-head"><div><h3>Actividad reciente</h3><span class="javal-panel-subtitle">Últimos consumos confirmados</span></div>{% if can_food_dashboard %}<a class="javal-panel-link" href="{% url 'alimentacion_dashboard' %}">Ver todo <i class="fa fa-angle-right ml-1"></i></a>{% endif %}</div>{% if recent_consumptions %}<ul class="activity-list">{% for row in recent_consumptions %}<li class="activity-item"><span class="activity-icon"><i class="fa fa-utensils"></i></span><span class="activity-copy"><strong>{{ row.voucher.worker_name|default:'Trabajador' }}</strong><span>{{ row.voucher.get_meal_type_display }} · {% if row.concessionaire %}{{ row.concessionaire.business_name }}{% else %}Sin concesionario{% endif %}</span></span><time class="activity-time">{{ row.scanned_at|date:'H:i' }}</time></li>{% endfor %}</ul>{% else %}<div class="empty-chart"><div><i class="fa fa-list fa-2x mb-2"></i><br>No hay actividad reciente visible.</div></div>{% endif %}</section></div>
-    </div>
-
-    <h2 class="quick-title">Accesos rápidos</h2>
-    <nav class="quick-grid" aria-label="Accesos rápidos">
-        {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="quick-link" href="{% url 'boletas:index' %}"><i class="fa fa-users"></i><span>RRHH</span></a>{% endif %}
-        {% if perms.boletas.gestionar_alimentacion or user.admin %}<a class="quick-link" href="{% url 'alimentacion_dashboard' %}"><i class="fa fa-utensils"></i><span>Alimentación</span></a>{% endif %}
-        {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a class="quick-link" href="{% url 'almacen_ordenes_compra' %}"><i class="fa fa-cube"></i><span>Almacén</span></a>{% endif %}
-        {% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a class="quick-link" href="{% url 'contabilidad_reportes' %}"><i class="fa fa-calculator"></i><span>Contabilidad</span></a>{% endif %}
-        {% if perms.TIC.ver_tic or user.admin %}<a class="quick-link" href="{% url 'procesos_tic' %}"><i class="fa fa-laptop"></i><span>TIC</span></a>{% endif %}
-        {% if perms.user.aei_user or user.admin %}<a class="quick-link" href="{% url 'home_user' %}"><i class="fa fa-users"></i><span>Usuarios</span></a>{% endif %}
-    </nav>
-</div>
+    <section class="javal-quick-section">
+        <div class="javal-section-heading"><div><span class="javal-eyebrow">Navegación</span><h2>Accesos rápidos</h2></div></div>
+        <nav class="quick-grid" aria-label="Accesos rápidos">
+            {% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="quick-link" href="{% url 'boletas:index' %}"><i class="fa fa-users"></i><span>RRHH</span><small>Personas y documentos</small></a>{% endif %}
+            {% if perms.boletas.gestionar_alimentacion or user.admin %}<a class="quick-link" href="{% url 'alimentacion_dashboard' %}"><i class="fa fa-utensils"></i><span>Alimentación</span><small>Consumos diarios</small></a>{% endif %}
+            {% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a class="quick-link" href="{% url 'almacen_ordenes_compra' %}"><i class="fa fa-cube"></i><span>Almacén</span><small>Órdenes y recepción</small></a>{% endif %}
+            {% if perms.contabilidad.ver_reportes_contabilidad or user.admin %}<a class="quick-link" href="{% url 'contabilidad_reportes' %}"><i class="fa fa-calculator"></i><span>Contabilidad</span><small>Reportes financieros</small></a>{% endif %}
+            {% if perms.TIC.ver_tic or user.admin %}<a class="quick-link" href="{% url 'procesos_tic' %}"><i class="fa fa-laptop"></i><span>TIC</span><small>Procesos tecnológicos</small></a>{% endif %}
+            {% if perms.user.aei_user or user.admin %}<a class="quick-link" href="{% url 'home_user' %}"><i class="fa fa-user-cog"></i><span>Usuarios</span><small>Accesos y permisos</small></a>{% endif %}
+        </nav>
+    </section>
+</main>
 
 {% include 'base/footer.html' %}
 {% block js %}<script>$(document).ready(function(){App.init();});</script>{% endblock %}

@@ -1,4 +1,11 @@
 {% load static %}		
+	<nav class="ja-mobile-nav" aria-label="Navegación móvil">
+		<a class="{% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}"><i class="fa fa-home"></i><span>Inicio</span></a>
+		{% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="{% if '/boletas/' in request.path or '/contratos/' in request.path or '/marcadores/' in request.path or '/rrhh/' in request.path %}active{% endif %}" href="{% url 'boletas:index' %}"><i class="fa fa-users"></i><span>RRHH</span></a>{% endif %}
+		{% if perms.boletas.gestionar_alimentacion or user.admin %}<a class="{% if '/alimentacion/' in request.path %}active{% endif %}" href="{% url 'alimentacion_dashboard' %}"><i class="fa fa-utensils"></i><span>Alimentación</span></a>{% endif %}
+		{% if perms.ALMACEN.modulo_almacen or perms.ALMACEN.almacen_orden_compra or user.admin %}<a class="{% if '/almacen/' in request.path %}active{% endif %}" href="{% url 'almacen_ordenes_compra' %}"><i class="fa fa-cube"></i><span>Almacén</span></a>{% endif %}
+		<button type="button" data-click="sidebar-toggled" aria-label="Abrir todos los módulos"><i class="fa fa-th-large"></i><span>Más</span></button>
+	</nav>
 		<!-- begin scroll to top btn -->
 		<a href="javascript:;" class="btn btn-icon btn-circle btn-success btn-scroll-to-top fade" data-click="scroll-top"><i class="fa fa-angle-up"></i></a>
 		<!-- end scroll to top btn -->

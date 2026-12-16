@@ -44,71 +44,15 @@
 	{% endif %}
 	<!-- ================== END BASE CSS STYLE ================== -->
 	<!-- ================== INIT BASE AUTO CSS TYLE ================== -->
-	<link href="{% static 'core/css/css.css' %}" rel="stylesheet" />
-	<link href="{% static 'core/css/javal-agro.css' %}" rel="stylesheet" />
-	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=1.0.0" rel="stylesheet" />
+	<link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.0.0" rel="stylesheet" />
 	<!-- ================== BEGIN BASE CSS STYLE ================== -->
 	{% if not disable_external_assets %}
 	<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 	{% endif %}
-	{% block css %}
-
-    <style>
-#sidebar, #content, .sidebar-bg { transition: all .3s ease !important; }
-.sidebar-toggled #sidebar { margin-left: -260px !important; }
-.sidebar-toggled .sidebar-bg { left: -260px !important; }
-.sidebar-toggled #content { margin-left: 0 !important; }
-
-
-/* convierte el header en un contenedor flex */
-#header .navbar-header {
-    display: flex !important;
-    align-items: center !important;  /* centra verticalmente */
-}
-
-/* separa un poco el logo y el botón */
-#header .navbar-brand {
-    margin-right: 12px !important;
-}
-
-/* === MÓVIL === */
-@media (max-width: 767px) {
-
-    /* Sidebar oculto */
-    #sidebar {
-        left: -260px;
-        transition: all .3s ease;
-    }
-
-    /* Sidebar visible (cuando se hace toggle) */
-    .page-sidebar-toggled #sidebar {
-        left: 0 !important;
-    }
-
-    /* Fondo de sidebar en móvil */
-    .page-sidebar-toggled .sidebar-bg {
-        left: 0 !important;
-    }
-
-    /* Para evitar que el contenido quede debajo */
-    #content {
-        margin-left: 0 !important;
-    }
-	#header .navbar-toggle .icon-bar {
-    background-color: #ffffff !important;
-}
-
-}
-
-</style>
-
-
-
-
-	{% endblock %}
+	{% block css %}{% endblock %}
 </head>
 
-<body class="javal-agro-shell javal-enterprise-shell">
+<body class="javal-enterprise-shell">
 	<!-- begin #page-loader -->
 	{% if not disable_page_loader %}
 	<div id="page-loader" class="fade show"><span class="spinner"></span></div>
@@ -139,6 +83,7 @@
 				</button>
 			</div>
 			<!-- end navbar-header -->
+			<div class="ja-header-client"><small>Cliente</small><strong>AGROSERVICE ICA SUR S.A.C.</strong></div>
 			<nav class="javal-dashboard-nav" aria-label="Navegación principal">
 				<a class="{% if request.path == '/' %}active{% endif %}" href="{% url 'home' %}">Resumen</a>
 				{% if perms.boletas.visualizar_boletas or perms.boletas.administrar_boletas or user.admin %}<a class="{% if '/boletas/' in request.path or '/contratos/' in request.path or '/marcadores/' in request.path or '/rrhh/' in request.path %}active{% endif %}" href="{% url 'boletas:index' %}">RRHH</a>{% endif %}
@@ -177,33 +122,5 @@
 		</div>
 		<!-- end #header -->
 		<!-- #modal-dialog -->
-		<div class="modal fade" id="modalUpdatePassword">
-		</div>
-    {% comment %} </div>
-</body>
-{% block js %}
-<script>
-document.addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-click='toggle-sidebar']");
-    if (!btn) return;
-
-    // Ancho actual
-    const width = window.innerWidth;
-
-    if (width <= 767) {
-        // Modo MÓVIL
-        document.body.classList.toggle("page-sidebar-toggled");
-    } else {
-        // Modo DESKTOP
-        document.body.classList.toggle("sidebar-toggled");
-    }
-});
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register("{% static 'service-worker.js' %}")
-  .then(() => console.log("Service Worker registrado"))
-  .catch(err => console.log("Error:", err));
-}
-
-</script>
-{% endblock %} {% endcomment %}
+		<div class="modal fade" id="modalUpdatePassword"></div>
+	<span class="ja-legacy-page-title" aria-hidden="true">
