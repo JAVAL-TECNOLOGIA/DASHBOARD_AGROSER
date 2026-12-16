@@ -3,12 +3,13 @@
 <html lang="es">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Portal RRHH · Mis marcaciones</title>
+    <title>JAVAL AGRO | Mis marcaciones</title>
+    <link rel="icon" type="image/jpeg" href="{% static 'assets/img/logo/javal-agro-logo.jpg' %}">
     <link href="{% static 'assets/plugins/bootstrap/4.0.0/css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'assets/plugins/font-awesome/5.0/css/fontawesome-all.min.css' %}" rel="stylesheet">
     <style>
         :root{--navy:#17324d;--green:#087a54;--teal:#11a6a0;--orange:#e18a16;--ink:#203247;--muted:#708396;--surface:#fff;--bg:#eef3f7}
-        *{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.navbar{background:var(--navy)}
+        *{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.navbar{background:var(--navy)}.portal-brand{align-items:center;display:flex;font-weight:700}.portal-brand img{background:#fff;border-radius:8px;height:42px;margin-right:10px;object-fit:contain;padding:2px;width:42px}
         .hero{background:linear-gradient(135deg,#17324d,#087a54);color:#fff;border-radius:18px;padding:24px;box-shadow:0 12px 30px rgba(23,50,77,.16)}.hero small{color:rgba(255,255,255,.75)}
         .portal-switch{display:flex;gap:8px;padding:5px;background:#dfe8ef;border-radius:14px}.portal-switch a{flex:1;padding:11px 16px;border-radius:10px;color:#40566d;font-weight:600;text-align:center;text-decoration:none}.portal-switch a.active{background:#fff;color:var(--green);box-shadow:0 3px 10px rgba(23,50,77,.12)}
         .filter-card,.summary-card,.shift-card{border:0;border-radius:16px;background:var(--surface);box-shadow:0 4px 18px rgba(23,50,77,.08)}.summary-card{height:100%;padding:18px}.summary-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}.summary-value{font-size:1.7rem;font-weight:800;color:var(--navy)}
@@ -19,7 +20,7 @@
     </style>
 </head>
 <body>
-<nav class="navbar navbar-dark"><div class="container"><span class="navbar-brand"><i class="fa fa-user-shield mr-2"></i>Portal RRHH</span><a class="btn btn-sm btn-outline-light" href="{% url 'logout' %}">Salir</a></div></nav>
+<nav class="navbar navbar-dark"><div class="container"><span class="navbar-brand portal-brand"><img src="{% static 'assets/img/logo/javal-agro-logo.jpg' %}" alt="JAVAL AGRO"><span>Portal RRHH</span></span><a class="btn btn-sm btn-outline-light" href="{% url 'logout' %}">Salir</a></div></nav>
 <main class="container py-4">
     {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
     <section class="hero mb-4">
