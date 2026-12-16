@@ -70,6 +70,13 @@ html[data-javal-theme="dark"] .javal-v64-shell #header.javal-header {
     background:rgba(16,35,28,.97)!important;
     box-shadow:0 16px 42px rgba(0,0,0,.32);
 }
+html[data-javal-theme="dark"] .javal-v64-shell #header .javal-header-brand {
+    background:#fff;
+    border-radius:999px;
+    height:50px;
+    margin:6px 8px;
+    padding:2px 12px;
+}
 .javal-v64-shell #header .navbar-header {
     border-radius:999px 0 0 999px;
     flex-basis:210px;
@@ -273,6 +280,55 @@ html[data-javal-theme="dark"] .javal-v64-shell #header.javal-header {
 }
 .javal-v64-shell .javal-notification-icon.soft { background:var(--jv-soft-2);color:var(--jv-accent); }
 .javal-v64-shell .javal-notification-foot { color:var(--jv-muted);font-size:11px;padding:12px 18px;text-align:center; }
+.javal-v64-shell .javal-menu-empty { display:none!important; }
+
+/* El tema legado crea un clon flotante del submenú al pasar por el rail. */
+.javal-v64-shell .float-sub-menu {
+    background:var(--jv-card)!important;
+    border:1px solid var(--jv-line)!important;
+    border-radius:20px!important;
+    box-shadow:var(--jv-shadow-pop)!important;
+    min-width:270px!important;
+    overflow:hidden;
+    padding:49px 9px 9px!important;
+}
+.javal-v64-shell .float-sub-menu:before {
+    color:var(--jv-ink);
+    content:attr(data-javal-title);
+    font-size:13px;
+    font-weight:750;
+    left:17px;
+    position:absolute;
+    top:16px;
+}
+.javal-v64-shell .float-sub-menu:after {
+    background:var(--jv-line);
+    content:"";
+    height:1px;
+    left:10px;
+    position:absolute;
+    right:10px;
+    top:42px;
+}
+.javal-v64-shell .float-sub-menu .sub-menu { background:transparent!important;padding:0!important; }
+.javal-v64-shell .float-sub-menu .sub-menu>li { border:0!important; }
+.javal-v64-shell .float-sub-menu .sub-menu>li>a {
+    align-items:center;
+    border:0!important;
+    border-radius:12px;
+    color:var(--jv-ink-2)!important;
+    display:flex!important;
+    font-size:12px!important;
+    gap:9px;
+    min-height:40px;
+    padding:9px 12px!important;
+}
+.javal-v64-shell .float-sub-menu .sub-menu>li>a:hover,
+.javal-v64-shell .float-sub-menu .sub-menu>li.active>a {
+    background:var(--jv-accent-soft)!important;
+    color:var(--jv-accent)!important;
+}
+.javal-v64-shell .float-sub-menu .sub-menu>li>a:before { display:none!important; }
 
 /* Rail lateral compacto */
 @media (min-width:768px) {

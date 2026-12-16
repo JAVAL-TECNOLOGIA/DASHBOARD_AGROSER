@@ -63,6 +63,21 @@
             if (!submenu) return;
             submenu.setAttribute('data-javal-title', label ? label.textContent.trim() : 'Opciones');
         });
+
+        function decorateFloatingSubmenus() {
+            document.querySelectorAll('.float-sub-menu').forEach(function (floatingMenu) {
+                if (floatingMenu.getAttribute('data-javal-title')) return;
+                var hovered = document.querySelector('#sidebar .nav > li.has-sub:hover');
+                var active = document.querySelector('#sidebar .nav > li.has-sub.active');
+                var owner = hovered || active;
+                var label = owner ? owner.querySelector(':scope > a > span') : null;
+                floatingMenu.setAttribute('data-javal-title', label ? label.textContent.trim() : 'Opciones del módulo');
+            });
+        }
+
+        var observer = new MutationObserver(decorateFloatingSubmenus);
+        observer.observe(document.body, { childList: true, subtree: true });
+        decorateFloatingSubmenus();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
