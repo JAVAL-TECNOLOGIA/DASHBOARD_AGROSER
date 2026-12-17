@@ -15,10 +15,10 @@
 
     <div class="row">
         {% for reporte in reportes %}
-        <div class="col-xl-4 col-md-6 mb-4">
+        <div class="col-xl-4 col-md-6 mb-3">
             <a class="text-decoration-none" href="{% url 'contabilidad_reporte_detalle' reporte.slug %}">
                 <div class="card h-100 border-0 reporte-card" style="--report-color: {{ reporte.color }};">
-                    <div class="card-body p-4">
+                    <div class="card-body reporte-card-body">
                         <div class="reporte-card-top">
                             <div class="reporte-icon"><i class="fa {{ reporte.icono }}"></i></div>
                             <span class="reporte-chip">Reporte</span>
@@ -37,24 +37,26 @@
 </div>
 
 <style>
-    .reporte-card { background:var(--je-surface,#fff);border:1px solid var(--je-line,#dfe8e2)!important;border-radius:18px;box-shadow:0 8px 24px rgba(8,55,38,.06);min-height:240px;overflow:hidden;position:relative;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease; }
+    .reporte-card { background:var(--je-surface,#fff);border:1px solid var(--je-line,#dfe8e2)!important;border-radius:16px;box-shadow:0 6px 18px rgba(8,55,38,.06);min-height:185px;overflow:hidden;position:relative;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease; }
+    .reporte-card-body { padding:18px 20px; }
     .reporte-card:before { background:var(--report-color);content:"";height:4px;left:0;position:absolute;right:0;top:0; }
     .reporte-card:hover {
         border-color:var(--report-color)!important;
-        box-shadow:0 18px 38px rgba(8,55,38,.13)!important;
-        transform:translateY(-5px);
+        box-shadow:0 14px 30px rgba(8,55,38,.12)!important;
+        transform:translateY(-3px);
     }
-    .reporte-card-top { align-items:center;display:flex;justify-content:space-between;margin-bottom:20px; }
-    .reporte-icon { align-items:center;background:color-mix(in srgb,var(--report-color) 13%,white);border:1px solid color-mix(in srgb,var(--report-color) 24%,white);border-radius:15px;color:var(--report-color);display:flex;font-size:1.45rem;height:58px;justify-content:center;transition:transform .22s ease;width:58px; }
+    .reporte-card-top { align-items:center;display:flex;justify-content:space-between;margin-bottom:12px; }
+    .reporte-icon { align-items:center;background:color-mix(in srgb,var(--report-color) 13%,white);border:1px solid color-mix(in srgb,var(--report-color) 24%,white);border-radius:12px;color:var(--report-color);display:flex;font-size:1.15rem;height:46px;justify-content:center;transition:transform .22s ease;width:46px; }
     .reporte-card:hover .reporte-icon { transform:scale(1.06) rotate(-2deg); }
-    .reporte-chip { background:var(--je-soft,#f2f7f4);border-radius:20px;color:var(--je-muted,#74877b);font-size:.67rem;font-weight:800;letter-spacing:.08em;padding:6px 10px;text-transform:uppercase; }
-    .reporte-description { line-height:1.55;min-height:48px; }
-    .reporte-link { align-items:center;color:var(--report-color);display:inline-flex;font-weight:800;gap:9px; }
+    .reporte-chip { background:var(--je-soft,#f2f7f4);border-radius:18px;color:var(--je-muted,#74877b);font-size:.62rem;font-weight:800;letter-spacing:.08em;padding:5px 9px;text-transform:uppercase; }
+    .reporte-card h4 { font-size:1.05rem; }
+    .reporte-description { font-size:.82rem;line-height:1.4;margin-bottom:12px;min-height:36px; }
+    .reporte-link { align-items:center;color:var(--report-color);display:inline-flex;font-size:.82rem;font-weight:800;gap:7px; }
     .reporte-link i { font-size:.8rem;transition:transform .2s ease; }
     .reporte-card:hover .reporte-link i { transform:translateX(4px); }
     html[data-javal-theme="dark"] .reporte-card h4 { color:var(--je-ink)!important; }
     html[data-javal-theme="dark"] .reporte-icon { background:color-mix(in srgb,var(--report-color) 24%,#15231d); }
-    @media(max-width:575px) { .reporte-card { min-height:215px; }.reporte-description { min-height:0; } }
+    @media(max-width:575px) { .reporte-card { min-height:170px; }.reporte-card-body { padding:16px; }.reporte-description { min-height:0; } }
 </style>
 
 {% include 'base/footer.html' %}
