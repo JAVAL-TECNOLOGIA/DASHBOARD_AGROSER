@@ -230,12 +230,7 @@ body.javal-sidebar-collapsed .javal-sidebar-nav a span,body.javal-sidebar-collap
 }
 
 @media (max-width:1099px) {
-    :root { --je-sidebar:86px; }
-    .javal-sidebar-brand img { height:48px;object-fit:cover;object-position:left;width:48px; }
-    .javal-sidebar-brand button,.javal-profile-copy,.javal-sidebar-profile>i,.javal-sidebar-label,.javal-sidebar-footer { display:none; }
-    .javal-sidebar-profile { justify-content:center;padding:9px 5px; }
-    .javal-sidebar-nav a,.javal-sidebar-nav button { justify-content:center;padding:9px; }
-    .javal-sidebar-nav a span,.javal-sidebar-nav button span,.javal-sidebar-nav .caret-icon,.javal-sub-menu { display:none!important; }
+    :root { --je-sidebar:245px; }
     .javal-market-shell .javal-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .javal-market-shell .javal-dashboard-grid { grid-template-columns:1fr; }
 }

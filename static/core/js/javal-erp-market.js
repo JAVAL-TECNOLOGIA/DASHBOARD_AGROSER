@@ -28,15 +28,18 @@
     document.querySelectorAll('.javal-sub-toggle').forEach(function (button) {
         button.addEventListener('click', function () {
             var item = button.closest('.has-sub');
-            if (item) item.classList.toggle('open');
+            if (item) {
+                item.classList.toggle('open');
+                button.setAttribute('aria-expanded', item.classList.contains('open') ? 'true' : 'false');
+            }
         });
     });
 
     if (collapse) collapse.addEventListener('click', function () {
         body.classList.toggle('javal-sidebar-collapsed');
-        try { localStorage.setItem('javal-sidebar-collapsed', body.classList.contains('javal-sidebar-collapsed') ? '1' : '0'); } catch (error) {}
+        try { localStorage.setItem('javal-sidebar-collapsed-v2', body.classList.contains('javal-sidebar-collapsed') ? '1' : '0'); } catch (error) {}
     });
-    try { if (localStorage.getItem('javal-sidebar-collapsed') === '1' && window.innerWidth >= 1100) body.classList.add('javal-sidebar-collapsed'); } catch (error) {}
+    try { if (localStorage.getItem('javal-sidebar-collapsed-v2') === '1' && window.innerWidth >= 1100) body.classList.add('javal-sidebar-collapsed'); } catch (error) {}
 
     function updateThemeIcon() {
         if (!themeToggle) return;
