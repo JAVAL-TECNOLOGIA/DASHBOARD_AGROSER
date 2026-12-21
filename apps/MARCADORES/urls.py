@@ -25,6 +25,7 @@ urlpatterns = [
     path('api/alimentacion/generar-qr/', generar_qr_alimentacion, name='generar_qr_alimentacion'),
     path('api/alimentacion/generar-qr-masivo/', generar_qr_alimentacion_masivo, name='generar_qr_alimentacion_masivo'),
     path('api/alimentacion/asignar/', actualizar_asignacion_alimentacion, name='actualizar_asignacion_alimentacion'),
+    path('api/alimentacion/asignar-servicio-tarde/', actualizar_servicio_tarde, name='actualizar_servicio_tarde'),
     path('api/alimentacion/asignar-masivo/', actualizar_asignacion_alimentacion_masiva, name='actualizar_asignacion_alimentacion_masiva'),
     path('api/exportar-txt/', exportar_txt_nisira, name='exportar_txt_nisira'),
     

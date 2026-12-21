@@ -36,6 +36,8 @@ class MealAssignmentTests(TestCase):
             username="JALCANTARA",
             email="admin@example.test",
             password="test-password",
+            first_name="JAVIER",
+            last_name="ADMIN",
         )
         self.client.force_login(self.user)
 
@@ -74,6 +76,37 @@ class MealAssignmentTests(TestCase):
         )
         self.assertEqual(response.status_code, 410)
         self.assertIn("fotocheck", response.json()["message"].lower())
+
+    @patch("apps.MARCADORES.views._run_portalaei_query", return_value=("ANA", "PRUEBA"))
+    @patch("apps.MARCADORES.views.WorkerAttendanceService.meal_eligibility", return_value={
+        "LUNCH": True, "DINNER": True, "SNACK": True,
+    })
+    def test_selects_dinner_and_snack_together(self, _eligibility, _worker):
+        payload = {
+            "document": "12345678",
+            "choice": "BOTH",
+            "service_date": timezone.localdate().isoformat(),
+        }
+        response = self.client.post(
+            reverse("actualizar_servicio_tarde"),
+            data=payload,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["choice"], "BOTH")
+        self.assertSetEqual(
+            set(MealVoucher.objects.filter(active=True).values_list("meal_type", flat=True)),
+            {"DINNER", "SNACK"},
+        )
+
+        payload["choice"] = "NONE"
+        response = self.client.post(
+            reverse("actualizar_servicio_tarde"),
+            data=payload,
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(MealVoucher.objects.filter(active=True).exists())
 
     @patch("apps.MARCADORES.views._run_portalaei_query", side_effect=[
         (datetime.strptime("11:15:00", "%H:%M:%S").time(), 1),

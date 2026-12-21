@@ -280,8 +280,7 @@
                             <th>Estado</th>
                             {% if alimentacion_habilitada %}
                             <th class="text-center">Almuerzo{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los almuerzos elegibles"><input type="checkbox" id="meal-all-LUNCH"> Todos</label>{% endif %}</th>
-                            <th class="text-center">Cena{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox" id="meal-all-DINNER"> Todos</label>{% endif %}</th>
-                            <th class="text-center">Lonche{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los lonches elegibles"><input type="checkbox" id="meal-all-SNACK"> Todos</label>{% endif %}</th>
+                            <th class="text-center">Cena / Lonche{% if puede_gestionar_alimentacion %}<br><span class="small font-weight-normal text-nowrap"><label class="mb-0 mr-2" title="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox" id="meal-all-DINNER"> Cena</label><label class="mb-0" title="Seleccionar o retirar todos los lonches elegibles"><input type="checkbox" id="meal-all-SNACK"> Lonche</label></span>{% endif %}</th>
                             {% endif %}
                             {% if puede_editar_ingreso %}<th>Acciones</th>{% endif %}
                         </tr>
@@ -398,6 +397,9 @@ $(document).ready(function() {
     $('#solo-incompletas').on('change', function() { renderizarAsistencias(asistenciasActuales); });
     $('#asistenciasTable tbody').on('change', '.meal-assignment', function() {
         actualizarAsignacionAlimentacion(this);
+    });
+    $('#asistenciasTable tbody').on('change', '.evening-meal-assignment', function() {
+        actualizarServicioTarde(this);
     });
     $('#meal-all-LUNCH, #meal-all-DINNER, #meal-all-SNACK').on('change', function() {
         actualizarAsignacionMasiva(this);
@@ -557,8 +559,7 @@ function renderizarAsistencias(asistencias) {
         ];
         if (ALIMENTACION_HABILITADA) {
             row.push(crearCheckAlimentacion(asistencia, 'LUNCH'));
-            row.push(crearCheckAlimentacion(asistencia, 'DINNER'));
-            row.push(crearCheckAlimentacion(asistencia, 'SNACK'));
+            row.push(crearSelectorServicioTarde(asistencia));
         }
         if (PUEDE_EDITAR_MARCACIONES) {
             let acciones = '';
@@ -635,6 +636,26 @@ function crearCheckAlimentacion(asistencia, tipo) {
     </div>`;
 }
 
+function crearSelectorServicioTarde(asistencia) {
+    const cena = Boolean(asistencia.CENA_SELECCIONADA);
+    const lonche = Boolean(asistencia.LONCHE_SELECCIONADO);
+    const valor = asistencia.SERVICIO_TARDE || (cena && lonche ? 'BOTH' : cena ? 'DINNER' : lonche ? 'SNACK' : 'NONE');
+    const elegible = Boolean(asistencia.CENA_ELEGIBLE || asistencia.LONCHE_ELEGIBLE);
+    const puedeCambiar = PUEDE_GESTIONAR_ALIMENTACION && (elegible || cena || lonche);
+    const estadoClass = valor === 'BOTH' ? 'border-success text-success' : valor === 'NONE' ? 'text-muted' : 'border-primary text-primary';
+    return `<select class="form-control form-control-sm evening-meal-assignment ${estadoClass}"
+        data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}"
+        data-date="${escapeHtml(asistencia.LOG_FECHA)}"
+        data-current="${valor}"
+        title="Definir el servicio de alimentación de la tarde"
+        ${puedeCambiar ? '' : 'disabled'}>
+        <option value="NONE" ${valor === 'NONE' ? 'selected' : ''}>Ninguna</option>
+        <option value="DINNER" ${valor === 'DINNER' ? 'selected' : ''}>Cena</option>
+        <option value="SNACK" ${valor === 'SNACK' ? 'selected' : ''}>Lonche</option>
+        <option value="BOTH" ${valor === 'BOTH' ? 'selected' : ''}>Cena y Lonche</option>
+    </select>`;
+}
+
 $(document).on('click', '.late-lunch-authorization', function() {
     const button = this;
     Swal.fire({
@@ -707,6 +728,41 @@ function actualizarAsignacionAlimentacion(input) {
         },
         error: function(xhr) {
             input.checked = !selected;
+            $input.prop('disabled', false);
+            Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
+        }
+    });
+}
+
+function actualizarServicioTarde(input) {
+    const $input = $(input);
+    const previous = String($input.data('current') || 'NONE');
+    const choice = String(input.value || 'NONE');
+    $input.prop('disabled', true);
+    $.ajax({
+        url: '/marcadores/api/alimentacion/asignar-servicio-tarde/',
+        method: 'POST',
+        contentType: 'application/json',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        data: JSON.stringify({
+            document: String($input.data('document')),
+            service_date: String($input.data('date')),
+            choice: choice
+        }),
+        success: function() {
+            const labels = {NONE: 'Ninguna alimentación', DINNER: 'Cena', SNACK: 'Lonche', BOTH: 'Cena y lonche'};
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: `${labels[choice]} seleccionado`,
+                showConfirmButton: false,
+                timer: 1400
+            });
+            filtrarAsistencias();
+        },
+        error: function(xhr) {
+            input.value = previous;
             $input.prop('disabled', false);
             Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
         }
