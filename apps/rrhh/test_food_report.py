@@ -1,6 +1,7 @@
 from datetime import timedelta
 from io import BytesIO
 import tempfile
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -44,10 +45,13 @@ class RRHHFoodReportTests(TestCase):
             last_name='Prueba',
             password='test-password',
         )
-        self.vendor = FoodConcessionaire.objects.create(
+        self.vendor, _ = FoodConcessionaire.objects.update_or_create(
             ruc='20535072800',
-            business_name='CORPORACION SMP S.A.C.',
-            user=self.operator,
+            defaults={
+                'business_name': 'CORPORACION SMP S.A.C.',
+                'user': self.operator,
+                'active': True,
+            },
         )
         WorkerIdentityProfile.objects.create(
             user=self.operator,
@@ -88,6 +92,28 @@ class RRHHFoodReportTests(TestCase):
         self.assertEqual(response.context['total_snacks'], 0)
         self.assertContains(response, 'ANA PRUEBA')
         self.assertNotContains(response, 'LUIS PRUEBA')
+
+    @patch('apps.rrhh.views.RRHHAlimentacionView._attendance_rows')
+    def test_builds_didactic_coverage_from_attendance(self, attendance_rows):
+        today = timezone.localdate()
+        attendance_rows.return_value = [
+            (today, '12345678', 'ANA', 'PRUEBA'),
+            (today, '87654321', 'LUIS', 'PRUEBA'),
+        ]
+        response = self.client.get(reverse('rrhh_reporte_alimentacion'), {
+            'tab': 'cobertura',
+            'desde': today.isoformat(),
+            'hasta': today.isoformat(),
+            'concesionario': self.vendor.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_tab'], 'cobertura')
+        self.assertEqual(response.context['attendance_total'], 2)
+        self.assertEqual(response.context['coverage']['lunch']['attended'], 1)
+        self.assertEqual(response.context['coverage']['lunch']['pending'], 1)
+        self.assertEqual(response.context['coverage']['dinner']['pending'], 2)
+        self.assertContains(response, 'Cobertura diaria')
+        self.assertContains(response, 'Sin almuerzo')
 
     def test_downloads_pdf_with_worker_identity_columns(self):
         today = timezone.localdate()

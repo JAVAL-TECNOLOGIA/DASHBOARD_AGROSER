@@ -20,7 +20,35 @@
     .food-badge.lunch { background: #e4f5ee; color: #087251; }
     .food-badge.dinner { background: #fff1dc; color: #a55c00; }
     .food-badge.snack { background: #e8f7e9; color: #267044; }
-    @media (max-width: 767px) { .food-value { font-size: 1.35rem; } }
+    .food-tabs { border: 0; gap: .5rem; }
+    .food-tabs .nav-link { border: 1px solid #dce7e2; border-radius: 10px; color: #52687b; font-weight: 700; padding: .7rem 1rem; }
+    .food-tabs .nav-link.active { background: #0b7551; border-color: #0b7551; color: #fff; }
+    .coverage-card { border: 0; border-radius: 16px; overflow: hidden; }
+    .coverage-ring { align-items: center; background: conic-gradient(var(--ring-color) calc(var(--coverage) * 1%), #e8efec 0); border-radius: 50%; display: flex; height: 92px; justify-content: center; position: relative; width: 92px; }
+    .coverage-ring::after { background: #fff; border-radius: 50%; content: ''; height: 68px; position: absolute; width: 68px; }
+    .coverage-ring strong { color: #183d32; font-size: 1.05rem; position: relative; z-index: 1; }
+    .coverage-card.lunch { --ring-color: #0b8f67; }
+    .coverage-card.dinner { --ring-color: #df8500; }
+    .coverage-card.snack { --ring-color: #238aa5; }
+    .coverage-number { font-size: 1.45rem; font-weight: 800; line-height: 1; }
+    .coverage-status { border-radius: 999px; display: inline-flex; font-size: .72rem; font-weight: 800; gap: .3rem; padding: .35rem .6rem; white-space: nowrap; }
+    .coverage-status.yes { background: #e3f6ed; color: #087251; }
+    .coverage-status.no { background: #fff0ee; color: #ba3b31; }
+    .coverage-mobile-list { display: none; }
+    .coverage-person { border: 1px solid #e1e9e5; border-radius: 14px; padding: .9rem; }
+    .coverage-person + .coverage-person { margin-top: .75rem; }
+    .coverage-filter-button.active { background: #0b7551; border-color: #0b7551; color: #fff; }
+    @media (max-width: 767px) {
+        .food-value { font-size: 1.35rem; }
+        .food-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+        .food-tabs .nav-link { text-align: center; }
+        .coverage-desktop { display: none; }
+        .coverage-mobile-list { display: block; }
+        .coverage-ring { height: 78px; width: 78px; }
+        .coverage-ring::after { height: 58px; width: 58px; }
+        .coverage-toolbar .form-control { margin-bottom: .6rem; width: 100%; }
+        .coverage-toolbar .btn-group { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+    }
 </style>
 {% endblock %}
 
@@ -39,7 +67,7 @@
     </div>
 
     <div class="card food-filter shadow-sm mb-4"><div class="card-body">
-        <form method="get"><div class="form-row align-items-end">
+        <form method="get"><input type="hidden" name="tab" value="{{ active_tab }}"><div class="form-row align-items-end">
             <div class="form-group col-xl-3 col-md-4"><label class="food-label" for="desde">Desde</label><input class="form-control" type="date" id="desde" name="desde" value="{{ date_from|date:'Y-m-d' }}" required></div>
             <div class="form-group col-xl-3 col-md-4"><label class="food-label" for="hasta">Hasta</label><input class="form-control" type="date" id="hasta" name="hasta" value="{{ date_to|date:'Y-m-d' }}" required></div>
             <div class="form-group col-xl-4 col-md-4"><label class="food-label" for="concesionario">Concesionario</label><select class="form-control" id="concesionario" name="concesionario"><option value="">Todos los concesionarios</option>{% for item in concessionaires %}<option value="{{ item.pk }}" {% if selected_concessionaire.pk == item.pk %}selected{% endif %}>{{ item.ruc }} · {{ item.business_name }}{% if not item.active %} (Inactivo){% endif %}</option>{% endfor %}</select></div>
@@ -47,6 +75,12 @@
         </div></form>
     </div></div>
 
+    <ul class="nav food-tabs mb-4" role="tablist">
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'consumos' %}active{% endif %}" href="?tab=consumos&amp;desde={{ date_from|date:'Y-m-d' }}&amp;hasta={{ date_to|date:'Y-m-d' }}{% if selected_concessionaire %}&amp;concesionario={{ selected_concessionaire.pk }}{% endif %}"><i class="fa fa-receipt mr-1"></i> Consumos registrados</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'cobertura' %}active{% endif %}" href="?tab=cobertura&amp;desde={{ date_from|date:'Y-m-d' }}&amp;hasta={{ date_to|date:'Y-m-d' }}{% if selected_concessionaire %}&amp;concesionario={{ selected_concessionaire.pk }}{% endif %}"><i class="fa fa-users mr-1"></i> Cobertura diaria</a></li>
+    </ul>
+
+    {% if active_tab == 'consumos' %}
     <div class="row mb-4">
         <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Servicios registrados</div><div class="food-value">{{ total_services }}</div><small class="text-muted">Consumos confirmados</small></div></div></div>
         <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card is-blue shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Almuerzos</div><div class="food-value">{{ total_lunches }}</div><small class="text-muted">Servicios de almuerzo</small></div></div></div>
@@ -61,6 +95,18 @@
             <tbody>{% for row in rows %}<tr><td data-order="{{ row.voucher.service_date|date:'Ymd' }}">{{ row.voucher.service_date|date:'d/m/Y' }}</td><td>{{ row.voucher.worker_document }}</td><td><strong>{{ row.voucher.worker_name|default:'Sin nombre' }}</strong></td><td><span class="food-badge {% if row.voucher.meal_type == 'LUNCH' %}lunch{% elif row.voucher.meal_type == 'SNACK' %}snack{% else %}dinner{% endif %}">{{ row.voucher.get_meal_type_display }}</span></td><td>{% if row.concessionaire %}{{ row.concessionaire.business_name }}{% else %}Sin asignar{% endif %}</td><td>{% if row.scanned_by.first_name or row.scanned_by.last_name %}{{ row.scanned_by.first_name }} {{ row.scanned_by.last_name }}{% else %}{{ row.scanned_by.username }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No hay consumos para los filtros seleccionados.</td></tr>{% endfor %}</tbody>
         </table></div>
     </div></div>
+    {% else %}
+    {% if coverage_error %}<div class="alert alert-warning"><i class="fa fa-exclamation-triangle mr-1"></i>{{ coverage_error }}</div>{% endif %}
+    <div class="row mb-4">
+        <div class="col-xl-4 mb-3 mb-xl-0"><div class="card coverage-card lunch shadow-sm h-100"><div class="card-body d-flex align-items-center"><div class="coverage-ring mr-3" style="--coverage:{{ coverage.lunch.percentage }}"><strong>{{ coverage.lunch.percentage }}%</strong></div><div><div class="food-label mb-2">Almuerzo</div><div><span class="coverage-number text-success">{{ coverage.lunch.attended }}</span> <small class="text-muted">almorzaron</small></div><div class="mt-2"><span class="coverage-number text-danger">{{ coverage.lunch.pending }}</span> <small class="text-muted">no almorzaron</small></div></div></div></div></div>
+        <div class="col-xl-4 mb-3 mb-xl-0"><div class="card coverage-card dinner shadow-sm h-100"><div class="card-body d-flex align-items-center"><div class="coverage-ring mr-3" style="--coverage:{{ coverage.dinner.percentage }}"><strong>{{ coverage.dinner.percentage }}%</strong></div><div><div class="food-label mb-2">Cena</div><div><span class="coverage-number text-success">{{ coverage.dinner.attended }}</span> <small class="text-muted">cenaron</small></div><div class="mt-2"><span class="coverage-number text-danger">{{ coverage.dinner.pending }}</span> <small class="text-muted">no cenaron</small></div></div></div></div></div>
+        <div class="col-xl-4"><div class="card coverage-card snack shadow-sm h-100"><div class="card-body d-flex align-items-center"><div class="coverage-ring mr-3" style="--coverage:{{ coverage.snack.percentage }}"><strong>{{ coverage.snack.percentage }}%</strong></div><div><div class="food-label mb-2">Lonche</div><div><span class="coverage-number text-success">{{ coverage.snack.attended }}</span> <small class="text-muted">recibieron</small></div><div class="mt-2"><span class="coverage-number text-danger">{{ coverage.snack.pending }}</span> <small class="text-muted">no recibieron</small></div></div></div></div></div>
+    </div>
+    <div class="card food-panel shadow-sm"><div class="card-header bg-white border-0 pt-4 px-4"><div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center"><div><h4 class="mb-1">Seguimiento por trabajador</h4><small class="text-muted">{{ attendance_total }} trabajadores con marcación de ingreso en el periodo.</small></div><div class="coverage-toolbar d-flex flex-column flex-md-row mt-3 mt-lg-0"><input id="coverage-search" class="form-control mr-md-2" type="search" placeholder="Buscar trabajador o DNI"><div class="btn-group btn-group-sm" role="group"><button type="button" class="btn btn-outline-secondary coverage-filter-button active" data-filter="all">Todos</button><button type="button" class="btn btn-outline-secondary coverage-filter-button" data-filter="lunch">Sin almuerzo</button><button type="button" class="btn btn-outline-secondary coverage-filter-button" data-filter="dinner">Sin cena</button><button type="button" class="btn btn-outline-secondary coverage-filter-button" data-filter="snack">Sin lonche</button></div></div></div></div><div class="card-body pt-3">
+        <div class="food-table-wrap coverage-desktop"><table id="coverage-report-table" class="table table-hover food-table mb-0"><thead><tr><th>Fecha</th><th>DNI</th><th>Trabajador</th><th>Almuerzo</th><th>Cena</th><th>Lonche</th><th>Resumen</th></tr></thead><tbody>{% for row in coverage_rows %}<tr class="coverage-row" data-search="{{ row.document }} {{ row.worker_name|lower }}" data-lunch="{% if row.lunch %}yes{% else %}no{% endif %}" data-dinner="{% if row.dinner %}yes{% else %}no{% endif %}" data-snack="{% if row.snack %}yes{% else %}no{% endif %}"><td>{{ row.date|date:'d/m/Y' }}</td><td>{{ row.document }}</td><td><strong>{{ row.worker_name|default:'Sin nombre' }}</strong></td><td>{% if row.lunch %}<span class="coverage-status yes"><i class="fa fa-check"></i> Sí</span>{% else %}<span class="coverage-status no"><i class="fa fa-times"></i> No</span>{% endif %}</td><td>{% if row.dinner %}<span class="coverage-status yes"><i class="fa fa-check"></i> Sí</span>{% else %}<span class="coverage-status no"><i class="fa fa-times"></i> No</span>{% endif %}</td><td>{% if row.snack %}<span class="coverage-status yes"><i class="fa fa-check"></i> Sí</span>{% else %}<span class="coverage-status no"><i class="fa fa-times"></i> No</span>{% endif %}</td><td><strong>{{ row.consumed_count }}/3</strong> servicios</td></tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-5">No hay trabajadores con marcación en el periodo seleccionado.</td></tr>{% endfor %}</tbody></table></div>
+        <div class="coverage-mobile-list">{% for row in coverage_rows %}<article class="coverage-person coverage-row" data-search="{{ row.document }} {{ row.worker_name|lower }}" data-lunch="{% if row.lunch %}yes{% else %}no{% endif %}" data-dinner="{% if row.dinner %}yes{% else %}no{% endif %}" data-snack="{% if row.snack %}yes{% else %}no{% endif %}"><div class="d-flex justify-content-between"><div><strong>{{ row.worker_name|default:'Sin nombre' }}</strong><div class="small text-muted">{{ row.document }} · {{ row.date|date:'d/m/Y' }}</div></div><span class="badge badge-light align-self-start">{{ row.consumed_count }}/3</span></div><div class="d-flex flex-wrap mt-3" style="gap:.4rem"><span class="coverage-status {% if row.lunch %}yes{% else %}no{% endif %}"><i class="fa fa-{% if row.lunch %}check{% else %}times{% endif %}"></i> Almuerzo</span><span class="coverage-status {% if row.dinner %}yes{% else %}no{% endif %}"><i class="fa fa-{% if row.dinner %}check{% else %}times{% endif %}"></i> Cena</span><span class="coverage-status {% if row.snack %}yes{% else %}no{% endif %}"><i class="fa fa-{% if row.snack %}check{% else %}times{% endif %}"></i> Lonche</span></div></article>{% empty %}<div class="text-center text-muted py-5">No hay trabajadores con marcación.</div>{% endfor %}</div>
+    </div></div>
+    {% endif %}
 </div>
 
 {% include 'base/footer.html' %}
@@ -80,6 +126,22 @@ $(document).ready(function () {
             }
         });
     }
+    let coverageFilter = 'all';
+    function filterCoverage() {
+        const query = String($('#coverage-search').val() || '').toLowerCase().trim();
+        $('.coverage-row').each(function () {
+            const matchesText = !query || String($(this).data('search') || '').includes(query);
+            const matchesService = coverageFilter === 'all' || String($(this).data(coverageFilter)) === 'no';
+            $(this).toggle(matchesText && matchesService);
+        });
+    }
+    $('#coverage-search').on('input', filterCoverage);
+    $('.coverage-filter-button').on('click', function () {
+        coverageFilter = String($(this).data('filter') || 'all');
+        $('.coverage-filter-button').removeClass('active');
+        $(this).addClass('active');
+        filterCoverage();
+    });
 });
 </script>
 {% endblock %}

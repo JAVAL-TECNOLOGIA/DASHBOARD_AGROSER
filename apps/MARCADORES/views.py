@@ -1024,12 +1024,21 @@ def obtener_asistencias(request):
                 for row in rows if row[5]
             }
             selected_meals = set()
+            consumed_meals = set()
             if worker_documents and service_dates:
                 selected_meals = set(MealVoucher.objects.filter(
                     worker_document__in=worker_documents,
                     service_date__in=service_dates,
                     active=True,
                 ).values_list('worker_document', 'service_date', 'meal_type'))
+                consumed_meals = set(MealConsumption.objects.filter(
+                    voucher__worker_document__in=worker_documents,
+                    voucher__service_date__in=service_dates,
+                ).values_list(
+                    'voucher__worker_document',
+                    'voucher__service_date',
+                    'voucher__meal_type',
+                ))
             fecha_unica = None
             if fecha_inicio and fecha_fin and fecha_inicio == fecha_fin:
                 fecha_unica = date.fromisoformat(fecha_inicio)
@@ -1131,6 +1140,9 @@ def obtener_asistencias(request):
                     ,'ALMUERZO_SELECCIONADO': meal_key + ('LUNCH',) in selected_meals
                     ,'CENA_SELECCIONADA': meal_key + ('DINNER',) in selected_meals
                     ,'LONCHE_SELECCIONADO': meal_key + ('SNACK',) in selected_meals
+                    ,'ALMUERZO_CONSUMIDO': meal_key + ('LUNCH',) in consumed_meals
+                    ,'CENA_CONSUMIDA': meal_key + ('DINNER',) in consumed_meals
+                    ,'LONCHE_CONSUMIDO': meal_key + ('SNACK',) in consumed_meals
                     ,'ALMUERZO_ELEGIBLE': bool(
                         meal_enabled and row_date == meal_summary_date
                         and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
@@ -1179,12 +1191,30 @@ def obtener_asistencias(request):
                 for item in asistencias
                 if item.get('LONCHE_SELECCIONADO') and item.get('CODIGO_PERSONAL')
             }
+            attendance_meal_keys = {
+                (
+                    str(item.get('CODIGO_PERSONAL') or '').strip(),
+                    date.fromisoformat(item['LOG_FECHA']),
+                )
+                for item in asistencias
+                if item.get('CODIGO_PERSONAL') and item.get('LOG_FECHA')
+                and item.get('ALIMENTACION_HABILITADA')
+            }
             meal_summary = {
                 'date': meal_summary_date.isoformat(),
                 'attendance_total': len(attendance_ids),
                 'lunch_requested': len(lunch_workers),
                 'dinner_requested': len(dinner_workers),
                 'snack_requested': len(snack_workers),
+                'lunch_not_consumed': sum(
+                    key + ('LUNCH',) not in consumed_meals for key in attendance_meal_keys
+                ),
+                'dinner_not_consumed': sum(
+                    key + ('DINNER',) not in consumed_meals for key in attendance_meal_keys
+                ),
+                'snack_not_consumed': sum(
+                    key + ('SNACK',) not in consumed_meals for key in attendance_meal_keys
+                ),
             }
 
             return JsonResponse({

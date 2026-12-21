@@ -115,6 +115,30 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
         except (TypeError, ValueError):
             return fallback
 
+    @staticmethod
+    def _attendance_rows(date_from, date_to):
+        """Trabajadores con ingreso registrado, base del control de cobertura."""
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT CAST(a.LOG_FECHA AS DATE),
+                       LTRIM(RTRIM(p.CODIGO_PERSONAL)),
+                       p.NOMBRES,
+                       p.APELLIDOS
+                FROM ASISTENCIA a WITH (NOLOCK)
+                INNER JOIN PERSONAL p WITH (NOLOCK)
+                    ON p.ID_PERSONAL = a.ID_PERSONAL
+                WHERE CAST(a.LOG_FECHA AS DATE) BETWEEN %s AND %s
+                  AND a.HORA_INGRESO IS NOT NULL
+                  AND p.ESTADO = 1
+                  AND ISNULL(a.ID_SEDE, 0) <> 2
+                GROUP BY CAST(a.LOG_FECHA AS DATE),
+                         LTRIM(RTRIM(p.CODIGO_PERSONAL)),
+                         p.NOMBRES, p.APELLIDOS
+                ORDER BY CAST(a.LOG_FECHA AS DATE) DESC,
+                         p.APELLIDOS, p.NOMBRES
+            """, [date_from, date_to])
+            return cursor.fetchall()
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         today = timezone.localdate()
@@ -122,6 +146,9 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
         date_to = self._parse_date(self.request.GET.get('hasta'), date_from)
         if date_from > date_to:
             date_from, date_to = date_to, date_from
+        active_tab = str(self.request.GET.get('tab') or 'consumos').strip().lower()
+        if active_tab not in ('consumos', 'cobertura'):
+            active_tab = 'consumos'
 
         concessionaires = FoodConcessionaire.objects.order_by('business_name', 'ruc')
         selected_concessionaire = None
@@ -136,19 +163,74 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
         )
         if selected_concessionaire:
             consumptions = consumptions.filter(concessionaire=selected_concessionaire)
-        consumptions = consumptions.order_by('-voucher__service_date', '-scanned_at')
+        consumption_rows = list(consumptions.order_by('-voucher__service_date', '-scanned_at'))
+        consumed_keys = {
+            (row.voucher.service_date, str(row.voucher.worker_document or '').strip(), row.voucher.meal_type)
+            for row in consumption_rows
+        }
+        coverage_rows = []
+        coverage_error = ''
+        try:
+            attendance_rows = self._attendance_rows(date_from, date_to)
+        except Exception:
+            attendance_rows = []
+            coverage_error = 'No fue posible consultar las marcaciones para construir la cobertura.'
+
+        seen_attendance = set()
+        for work_date, document, names, surnames in attendance_rows:
+            if isinstance(work_date, datetime):
+                work_date = work_date.date()
+            elif isinstance(work_date, str):
+                work_date = self._parse_date(work_date[:10], date_from)
+            document = str(document or '').strip()
+            attendance_key = (work_date, document)
+            if not document or attendance_key in seen_attendance:
+                continue
+            seen_attendance.add(attendance_key)
+            lunch = (work_date, document, 'LUNCH') in consumed_keys
+            dinner = (work_date, document, 'DINNER') in consumed_keys
+            snack = (work_date, document, 'SNACK') in consumed_keys
+            consumed_count = sum((lunch, dinner, snack))
+            coverage_rows.append({
+                'date': work_date,
+                'document': document,
+                'worker_name': '{} {}'.format(names or '', surnames or '').strip(),
+                'lunch': lunch,
+                'dinner': dinner,
+                'snack': snack,
+                'consumed_count': consumed_count,
+                'pending_count': 3 - consumed_count,
+            })
+
+        attendance_total = len(coverage_rows)
+        coverage = {}
+        for key in ('lunch', 'dinner', 'snack'):
+            attended = sum(1 for row in coverage_rows if row[key])
+            coverage[key] = {
+                'attended': attended,
+                'pending': max(attendance_total - attended, 0),
+                'percentage': round(attended * 100.0 / attendance_total, 1) if attendance_total else 0,
+            }
 
         context.update({
-            'rows': consumptions,
+            'rows': consumption_rows,
             'date_from': date_from,
             'date_to': date_to,
+            'active_tab': active_tab,
             'concessionaires': concessionaires,
             'selected_concessionaire': selected_concessionaire,
-            'total_services': consumptions.count(),
-            'total_lunches': consumptions.filter(voucher__meal_type='LUNCH').count(),
-            'total_dinners': consumptions.filter(voucher__meal_type='DINNER').count(),
-            'total_snacks': consumptions.filter(voucher__meal_type='SNACK').count(),
-            'total_workers': consumptions.values('voucher__worker_document').distinct().count(),
+            'total_services': len(consumption_rows),
+            'total_lunches': sum(row.voucher.meal_type == 'LUNCH' for row in consumption_rows),
+            'total_dinners': sum(row.voucher.meal_type == 'DINNER' for row in consumption_rows),
+            'total_snacks': sum(row.voucher.meal_type == 'SNACK' for row in consumption_rows),
+            'total_workers': len({
+                str(row.voucher.worker_document or '').strip() for row in consumption_rows
+                if row.voucher.worker_document
+            }),
+            'coverage_rows': coverage_rows,
+            'coverage_error': coverage_error,
+            'attendance_total': attendance_total,
+            'coverage': coverage,
         })
         return context
 

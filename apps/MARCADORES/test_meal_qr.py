@@ -1,12 +1,12 @@
 from unittest.mock import patch
-from datetime import datetime
+from datetime import datetime, time
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.boletas.models import MealVoucher
+from apps.boletas.models import MealConsumption, MealVoucher
 
 
 class RetiredMealQrEndpointsTests(TestCase):
@@ -36,6 +36,8 @@ class MealAssignmentTests(TestCase):
             username="JALCANTARA",
             email="admin@example.test",
             password="test-password",
+            first_name="JAVIER",
+            last_name="ADMIN",
         )
         self.client.force_login(self.user)
 
@@ -74,6 +76,37 @@ class MealAssignmentTests(TestCase):
         )
         self.assertEqual(response.status_code, 410)
         self.assertIn("fotocheck", response.json()["message"].lower())
+
+    @patch("apps.MARCADORES.views._run_portalaei_query")
+    def test_attendance_cards_count_real_missing_consumptions(self, run_query):
+        today = timezone.localdate()
+        run_query.return_value = [(
+            1, 10, 1, time(8, 0), None,
+            datetime.combine(today, time(8, 0)), 1,
+            "12345678", "ANA", "PRUEBA", 1,
+            "AGROSERVICE ICA SUR S.A.C.", "PLANTA AGROSERVICE",
+        )]
+        voucher = MealVoucher.objects.create(
+            worker_document="12345678",
+            worker_name="ANA PRUEBA",
+            meal_type="LUNCH",
+            service_date=today,
+            generated_by=self.user,
+        )
+        MealConsumption.objects.create(voucher=voucher, scanned_by=self.user)
+
+        response = self.client.get(reverse("obtener_asistencias"), {
+            "fecha_inicio": today.isoformat(),
+            "fecha_fin": today.isoformat(),
+            "sede": "1",
+        })
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["data"][0]["ALMUERZO_CONSUMIDO"])
+        self.assertFalse(payload["data"][0]["CENA_CONSUMIDA"])
+        self.assertEqual(payload["meal_summary"]["lunch_not_consumed"], 0)
+        self.assertEqual(payload["meal_summary"]["dinner_not_consumed"], 1)
+        self.assertEqual(payload["meal_summary"]["snack_not_consumed"], 1)
 
     @patch("apps.MARCADORES.views._run_portalaei_query", side_effect=[
         (datetime.strptime("11:15:00", "%H:%M:%S").time(), 1),
