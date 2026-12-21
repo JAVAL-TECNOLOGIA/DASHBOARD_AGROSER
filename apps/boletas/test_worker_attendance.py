@@ -82,6 +82,17 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
             )["DINNER"]
         )
 
+    def test_lunch_after_1100_requires_manual_authorization(self):
+        service = WorkerAttendanceService(query_runner=lambda *args: [
+            (1, time(11, 1), None, date(2026, 12, 12), "PLANTA")
+        ])
+
+        eligibility = service.meal_eligibility(
+            "12345678", date(2026, 12, 12), datetime(2026, 12, 12, 12)
+        )
+
+        self.assertFalse(eligibility["LUNCH"])
+
 
 class WorkerAttendanceViewTests(TestCase):
     def setUp(self):

@@ -7,6 +7,7 @@ from django.utils import timezone
 
 
 DINNER_ELIGIBILITY_TIME = time(15, 30)
+LUNCH_ELIGIBILITY_TIME = time(11, 0)
 
 
 class WorkerAttendanceService:
@@ -93,7 +94,7 @@ class WorkerAttendanceService:
         """Calcula alimentación usando jornadas ya consultadas, sin repetir SQL."""
         workday_shifts = [item for item in shifts if item["entry_date"] == service_date]
         lunch = any(
-            item["entry_time"] is not None and item["entry_time"] <= time(11, 30)
+            item["entry_time"] is not None and item["entry_time"] <= LUNCH_ELIGIBILITY_TIME
             for item in workday_shifts
         )
         now = current_at or timezone.localtime()

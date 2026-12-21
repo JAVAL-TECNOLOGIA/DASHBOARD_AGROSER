@@ -44,6 +44,7 @@ TRANSPORT_SITE_NAME = 'CONTROL DE TRANSPORTE'
 TRANSPORT_SITE_COMPANY_ID = 1
 MAX_OVERNIGHT_SHIFT_HOURS = 16
 OVERNIGHT_EXIT_CUTOFF = datetime.strptime('06:00:00', '%H:%M:%S').time()
+LUNCH_STANDARD_CUTOFF = datetime.strptime('11:00:00', '%H:%M:%S').time()
 
 
 def _marker_username(user):
@@ -76,7 +77,7 @@ def _can_sync_marker_erp(user):
 def _can_manage_marker_meals(user):
     return bool(
         getattr(user, 'is_authenticated', False)
-        and _marker_username(user) in MARKER_MEAL_MANAGERS
+        and (es_admin(user) or _marker_username(user) in MARKER_MEAL_MANAGERS)
     )
 
 
@@ -107,12 +108,11 @@ def _eligible_meal_workers(documents, service_date, meal_type):
         )[1]
     )
     eligible = {}
-    lunch_limit = datetime.strptime('11:30:00', '%H:%M:%S').time()
     for document, names, surnames, entry_time, exit_time, site_id in rows:
         if int(site_id or 0) == TRANSPORT_SITE_ID or not entry_time:
             continue
         applies = (
-            entry_time <= lunch_limit
+            entry_time <= LUNCH_STANDARD_CUTOFF
             if meal_type == 'LUNCH'
             else (
                 not exit_time
@@ -1132,7 +1132,11 @@ def obtener_asistencias(request):
                     ,'CENA_SELECCIONADA': meal_key + ('DINNER',) in selected_meals
                     ,'ALMUERZO_ELEGIBLE': bool(
                         meal_enabled and row_date == meal_summary_date
-                        and row[3] and row[3] <= datetime.strptime('11:30:00', '%H:%M:%S').time()
+                        and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
+                    )
+                    ,'ALMUERZO_REQUIERE_AUTORIZACION': bool(
+                        meal_enabled and row_date == meal_summary_date
+                        and row[3] and row[3] > LUNCH_STANDARD_CUTOFF
                     )
                     ,'CENA_ELEGIBLE': bool(
                         meal_enabled and is_today and current_time >= DINNER_ELIGIBILITY_TIME
@@ -1209,6 +1213,7 @@ def actualizar_asignacion_alimentacion(request):
     document = str(payload.get('document') or '').strip()
     meal_type = str(payload.get('meal_type') or '').strip().upper()
     selected = payload.get('selected') is True
+    late_lunch_authorization = payload.get('late_lunch_authorization') is True
     service_date_raw = str(payload.get('service_date') or '').strip()
     if not document or meal_type not in {'LUNCH', 'DINNER'}:
         return JsonResponse({'status': 'error', 'message': 'Trabajador o servicio inválido.'}, status=400)
@@ -1242,13 +1247,39 @@ def actualizar_asignacion_alimentacion(request):
                 return JsonResponse({'status': 'success', 'selected': False})
 
             eligibility = WorkerAttendanceService().meal_eligibility(document, service_date)
+            late_authorization_used = False
+            if meal_type == 'LUNCH' and late_lunch_authorization:
+                attendance = _run_portalaei_query(lambda cursor: (
+                    cursor.execute(
+                        "SELECT TOP 1 a.HORA_INGRESO, a.ID_SEDE "
+                        "FROM ASISTENCIA a "
+                        "INNER JOIN PERSONAL p ON p.ID_PERSONAL = a.ID_PERSONAL "
+                        "WHERE CAST(a.LOG_FECHA AS DATE) = ? "
+                        "AND LTRIM(RTRIM(p.CODIGO_PERSONAL)) = ? "
+                        "AND p.ESTADO = 1 ORDER BY a.ID_ASISTENCIA DESC",
+                        [service_date, document],
+                    ),
+                    cursor.fetchone(),
+                )[1])
+                if not attendance or not attendance[0]:
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'No existe una marcación de ingreso para autorizar el almuerzo.',
+                    }, status=409)
+                if int(attendance[1] or 0) == TRANSPORT_SITE_ID:
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': 'La sede de transporte no gestiona alimentación.',
+                    }, status=409)
+                late_authorization_used = attendance[0] > LUNCH_STANDARD_CUTOFF
             if not eligibility.get(meal_type):
-                message = (
-                    'No corresponde almuerzo: el ingreso fue posterior a las 11:30 a. m.'
-                    if meal_type == 'LUNCH'
-                    else 'La cena se habilita desde las 3:30 p. m. y requiere permanencia hasta esa hora.'
-                )
-                return JsonResponse({'status': 'error', 'message': message}, status=409)
+                if not (meal_type == 'LUNCH' and late_authorization_used):
+                    message = (
+                        'El ingreso fue posterior a las 11:00 a. m.; requiere autorización manual.'
+                        if meal_type == 'LUNCH'
+                        else 'La cena se habilita desde las 3:30 p. m. y requiere permanencia hasta esa hora.'
+                    )
+                    return JsonResponse({'status': 'error', 'message': message}, status=409)
 
             row = _run_portalaei_query(lambda cursor: (
                 cursor.execute(
@@ -1278,7 +1309,12 @@ def actualizar_asignacion_alimentacion(request):
                     active=True,
                     generated_by=request.user,
                 )
-        return JsonResponse({'status': 'success', 'selected': True})
+        return JsonResponse({
+            'status': 'success',
+            'selected': True,
+            'late_lunch_authorized': late_authorization_used,
+            'authorized_by': _marker_username(request.user),
+        })
     except Exception as exc:
         return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
 

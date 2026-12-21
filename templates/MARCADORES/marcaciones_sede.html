@@ -229,7 +229,7 @@
                 <div class="col-md-4 mb-2">
                     <div class="card border-warning h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted">Ingresos registrados hasta las 11:30 a. m.</small></div>
+                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted">Ingreso hasta las 11:00 a. m. o autorización posterior</small></div>
                             <i class="fa fa-utensils fa-2x text-warning"></i>
                         </div>
                     </div>
@@ -595,8 +595,18 @@ function crearCheckAlimentacion(asistencia, tipo) {
         ? `${esAlmuerzo ? 'Almuerzo' : 'Cena'} autorizado`
         : (elegible
             ? `Autorizar ${esAlmuerzo ? 'almuerzo' : 'cena'}`
-            : (esAlmuerzo ? 'Ingreso posterior a las 11:30 a. m.' : 'Cena disponible desde las 3:30 p. m.'));
-    return `<div class="custom-control custom-checkbox d-inline-block">
+            : (esAlmuerzo ? 'Ingreso posterior a las 11:00 a. m.' : 'Cena disponible desde las 3:30 p. m.'));
+    const requiereAutorizacion = esAlmuerzo && asistencia.ALMUERZO_REQUIERE_AUTORIZACION && !seleccionado;
+    const botonAutorizacion = PUEDE_GESTIONAR_ALIMENTACION && requiereAutorizacion
+        ? `<button type="button" class="btn btn-sm btn-outline-warning ml-2 late-lunch-authorization"
+                data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}"
+                data-date="${escapeHtml(asistencia.LOG_FECHA)}"
+                title="Autorizar excepcionalmente el almuerzo">
+                <i class="fa fa-user-check"></i> Autorizar
+           </button>`
+        : '';
+    return `<div class="d-inline-flex align-items-center justify-content-center">
+      <div class="custom-control custom-checkbox d-inline-block">
         <input type="checkbox" class="custom-control-input meal-assignment"
             id="meal-${tipo}-${asistencia.ID_ASISTENCIA}"
             data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}"
@@ -605,8 +615,52 @@ function crearCheckAlimentacion(asistencia, tipo) {
             ${seleccionado ? 'checked' : ''}
             ${puedeCambiar ? '' : 'disabled'}>
         <label class="custom-control-label" for="meal-${tipo}-${asistencia.ID_ASISTENCIA}" title="${titulo}"><span class="sr-only">${titulo}</span></label>
+      </div>${botonAutorizacion}
     </div>`;
 }
+
+$(document).on('click', '.late-lunch-authorization', function() {
+    const button = this;
+    Swal.fire({
+        title: 'Autorizar almuerzo',
+        text: 'El trabajador ingresó después de las 11:00 a. m. ¿Desea autorizar el almuerzo de forma excepcional?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, autorizar',
+        cancelButtonText: 'Cancelar'
+    }).then(function(result) {
+        if (!result.isConfirmed) return;
+        button.disabled = true;
+        $.ajax({
+            url: '/marcadores/api/alimentacion/asignar/',
+            method: 'POST',
+            contentType: 'application/json',
+            headers: {'X-CSRFToken': getCookie('csrftoken')},
+            data: JSON.stringify({
+                document: String($(button).data('document')),
+                service_date: String($(button).data('date')),
+                meal_type: 'LUNCH',
+                selected: true,
+                late_lunch_authorization: true
+            }),
+            success: function(response) {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `Almuerzo autorizado por ${response.authorized_by || 'usuario autorizado'}`,
+                    showConfirmButton: false,
+                    timer: 1800
+                });
+                filtrarAsistencias();
+            },
+            error: function(xhr) {
+                button.disabled = false;
+                Swal.fire('No se pudo autorizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
+            }
+        });
+    });
+});
 
 function actualizarAsignacionAlimentacion(input) {
     const $input = $(input);

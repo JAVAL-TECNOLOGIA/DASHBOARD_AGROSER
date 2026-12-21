@@ -187,9 +187,16 @@ def scan_voucher(request):
         }, status=409)
 
     eligibility = attendance_service.meal_eligibility_from_shifts(shifts, today)
-    if not eligibility.get(meal_type):
+    assigned_voucher = MealVoucher.objects.filter(
+        worker_document=document,
+        meal_type=meal_type,
+        service_date=today,
+        active=True,
+    ).first()
+    late_lunch_authorized = bool(meal_type == "LUNCH" and assigned_voucher)
+    if not eligibility.get(meal_type) and not late_lunch_authorized:
         message = (
-            "No corresponde almuerzo: la marcación de ingreso fue posterior a las 11:30 a. m."
+            "No corresponde almuerzo: ingresó después de las 11:00 a. m. y no tiene autorización."
             if meal_type == "LUNCH"
             else "No corresponde cena: debe continuar laborando desde las 3:30 p. m."
         )

@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -73,6 +74,29 @@ class MealAssignmentTests(TestCase):
         )
         self.assertEqual(response.status_code, 410)
         self.assertIn("fotocheck", response.json()["message"].lower())
+
+    @patch("apps.MARCADORES.views._run_portalaei_query", side_effect=[
+        (datetime.strptime("11:15:00", "%H:%M:%S").time(), 1),
+        ("ANA", "PRUEBA"),
+    ])
+    @patch("apps.MARCADORES.views.WorkerAttendanceService.meal_eligibility", return_value={"LUNCH": False, "DINNER": False})
+    def test_authorizes_late_lunch_for_allowed_user(self, _eligibility, _queries):
+        response = self.client.post(
+            reverse("actualizar_asignacion_alimentacion"),
+            data={
+                "document": "12345678",
+                "meal_type": "LUNCH",
+                "service_date": timezone.localdate().isoformat(),
+                "selected": True,
+                "late_lunch_authorization": True,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["late_lunch_authorized"])
+        self.assertEqual(response.json()["authorized_by"], "JALCANTARA")
+        voucher = MealVoucher.objects.get(worker_document="12345678")
+        self.assertEqual(voucher.generated_by, self.user)
 
     @patch("apps.MARCADORES.views._eligible_meal_workers", return_value={
         "12345678": "ANA PRUEBA",

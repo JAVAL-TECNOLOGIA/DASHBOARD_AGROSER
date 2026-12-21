@@ -81,12 +81,12 @@ class AlimentacionViewsTests(TestCase):
         "exit_date": None, "exit_time": None,
     }])
     @patch("apps.ALIMENTACION.views.WorkerAttendanceService.meal_eligibility_from_shifts", return_value={"LUNCH": False, "DINNER": False})
-    def test_rejects_meal_when_attendance_is_not_eligible(self, _eligibility, _shifts, _worker):
+    def test_accepts_late_lunch_when_it_was_manually_authorized(self, _eligibility, _shifts, _worker):
         response = self.client.post(reverse("alimentacion_scan"), {
             "code": "12345678", "meal_type": "LUNCH",
         })
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(MealConsumption.objects.count(), 0)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(MealConsumption.objects.count(), 1)
 
     def test_vendor_dashboard_only_shows_its_own_consumptions(self):
         MealConsumption.objects.create(
