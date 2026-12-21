@@ -116,3 +116,22 @@ class MealAssignmentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["updated"], 2)
         self.assertEqual(MealVoucher.objects.filter(active=True).count(), 2)
+
+    @patch("apps.MARCADORES.views._eligible_meal_workers", return_value={
+        "12345678": "ANA PRUEBA",
+    })
+    def test_assigns_snack_independently_from_dinner(self, _eligible):
+        response = self.client.post(
+            reverse("actualizar_asignacion_alimentacion_masiva"),
+            data={
+                "documents": ["12345678"],
+                "meal_type": "SNACK",
+                "service_date": timezone.localdate().isoformat(),
+                "selected": True,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(MealVoucher.objects.filter(
+            worker_document="12345678", meal_type="SNACK", active=True
+        ).exists())

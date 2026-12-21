@@ -65,7 +65,7 @@ RRHH_REPORTES = (
     },
     {
         'slug': 'alimentacion',
-        'nombre': 'Almuerzos y cenas',
+        'nombre': 'Almuerzos, cenas y lonches',
         'descripcion': 'Control de los servicios de alimentación consumidos por el personal.',
         'icono': 'bi-cup-hot',
         'color': '#238aa5',
@@ -147,6 +147,7 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
             'total_services': consumptions.count(),
             'total_lunches': consumptions.filter(voucher__meal_type='LUNCH').count(),
             'total_dinners': consumptions.filter(voucher__meal_type='DINNER').count(),
+            'total_snacks': consumptions.filter(voucher__meal_type='SNACK').count(),
             'total_workers': consumptions.values('voucher__worker_document').distinct().count(),
         })
         return context

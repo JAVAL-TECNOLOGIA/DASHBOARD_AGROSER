@@ -112,7 +112,7 @@ class WorkerAttendanceService:
                 for item in workday_shifts
             )
         )
-        return {"LUNCH": lunch, "DINNER": dinner}
+        return {"LUNCH": lunch, "DINNER": dinner, "SNACK": dinner}
 
     @staticmethod
     def _date(value):

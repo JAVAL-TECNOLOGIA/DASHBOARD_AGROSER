@@ -116,7 +116,7 @@ def dashboard(request):
 
     meal_type = request.GET.get("tipo", "ALL").upper()
     search = request.GET.get("buscar", "").strip()
-    if meal_type in {"LUNCH", "DINNER"}:
+    if meal_type in {"LUNCH", "DINNER", "SNACK"}:
         consumptions = consumptions.filter(voucher__meal_type=meal_type)
     if search:
         consumptions = consumptions.filter(
@@ -136,6 +136,7 @@ def dashboard(request):
         "total": len(rows),
         "lunch_total": sum(1 for row in rows if row.voucher.meal_type == "LUNCH"),
         "dinner_total": sum(1 for row in rows if row.voucher.meal_type == "DINNER"),
+        "snack_total": sum(1 for row in rows if row.voucher.meal_type == "SNACK"),
         "workers_total": len({row.voucher.worker_document for row in rows}),
         "admin_mode": admin_mode,
         "current_concessionaire": current_concessionaire,
@@ -165,8 +166,8 @@ def scan_voucher(request):
     meal_type = str(request.POST.get("meal_type") or "").strip().upper()
     if not document:
         return JsonResponse({"ok": False, "message": "El código de barras debe contener un DNI de 8 dígitos."}, status=400)
-    if meal_type not in {"LUNCH", "DINNER"}:
-        return JsonResponse({"ok": False, "message": "Seleccione Almuerzo o Cena antes de pistolear."}, status=400)
+    if meal_type not in {"LUNCH", "DINNER", "SNACK"}:
+        return JsonResponse({"ok": False, "message": "Seleccione Almuerzo, Cena o Lonche antes de pistolear."}, status=400)
 
     today = timezone.localdate()
     MealVoucher.cleanup_expired(today)
@@ -195,11 +196,12 @@ def scan_voucher(request):
     ).first()
     late_lunch_authorized = bool(meal_type == "LUNCH" and assigned_voucher)
     if not eligibility.get(meal_type) and not late_lunch_authorized:
-        message = (
-            "No corresponde almuerzo: ingresó después de las 11:00 a. m. y no tiene autorización."
-            if meal_type == "LUNCH"
-            else "No corresponde cena: debe continuar laborando desde las 3:30 p. m."
-        )
+        if meal_type == "LUNCH":
+            message = "No corresponde almuerzo: ingresó después de las 11:00 a. m. y no tiene autorización."
+        elif meal_type == "DINNER":
+            message = "No corresponde cena: debe continuar laborando desde las 3:30 p. m."
+        else:
+            message = "No corresponde lonche: debe continuar laborando desde las 3:30 p. m."
         return JsonResponse({"ok": False, "message": message}, status=409)
 
     with transaction.atomic():
@@ -212,9 +214,9 @@ def scan_voucher(request):
         if not voucher:
             return JsonResponse({
                 "ok": False,
-                "message": "%s no autorizado en Marcadores para hoy." % (
-                    "Almuerzo" if meal_type == "LUNCH" else "Cena"
-                ),
+                "message": "%s no autorizado en Marcadores para hoy." % dict(
+                    LUNCH="Almuerzo", DINNER="Cena", SNACK="Lonche"
+                )[meal_type],
             }, status=409)
         update_fields = []
         if voucher.worker_name != worker_name:

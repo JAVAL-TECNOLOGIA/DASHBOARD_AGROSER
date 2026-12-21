@@ -23,13 +23,13 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
             service.meal_eligibility(
                 "99999999", date(2026, 12, 1), datetime(2026, 12, 1, 18)
             ),
-            {"LUNCH": True, "DINNER": True},
+            {"LUNCH": True, "DINNER": True, "SNACK": True},
         )
         self.assertEqual(
             service.meal_eligibility(
                 "99999999", date(2026, 12, 2), datetime(2026, 12, 2, 18)
             ),
-            {"LUNCH": False, "DINNER": True},
+            {"LUNCH": False, "DINNER": True, "SNACK": True},
         )
 
     def test_builds_normal_and_overnight_shifts(self):
@@ -92,6 +92,7 @@ class WorkerAttendanceServiceTests(SimpleTestCase):
         )
 
         self.assertFalse(eligibility["LUNCH"])
+        self.assertFalse(eligibility["SNACK"])
 
 
 class WorkerAttendanceViewTests(TestCase):

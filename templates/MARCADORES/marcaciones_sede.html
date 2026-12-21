@@ -218,7 +218,7 @@
 
             {% if alimentacion_habilitada %}
             <div class="row mb-3" id="resumen-alimentacion-dia">
-                <div class="col-md-4 mb-2">
+                <div class="col-xl-3 col-md-6 mb-2">
                     <div class="card border-info h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div><small class="text-uppercase text-muted font-weight-bold">Total de marcaciones</small><h3 class="mb-0" id="marcador-total-marcaciones">0</h3><small class="text-muted">Registros del filtro seleccionado</small></div>
@@ -226,7 +226,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-4 mb-2">
+                <div class="col-xl-3 col-md-6 mb-2">
                     <div class="card border-warning h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted">Ingreso hasta las 11:00 a. m. o autorización posterior</small></div>
@@ -234,11 +234,19 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-4 mb-2">
+                <div class="col-xl-3 col-md-6 mb-2">
                     <div class="card border-dark h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div><small class="text-uppercase text-muted font-weight-bold">Cenas a solicitar</small><h3 class="mb-0" id="marcador-cenas-solicitar">0</h3><small class="text-muted">Seleccionados desde las 3:30 p. m.</small></div>
                             <i class="fa fa-moon fa-2x text-dark"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-2">
+                    <div class="card border-success h-100">
+                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                            <div><small class="text-uppercase text-muted font-weight-bold">Lonches a solicitar</small><h3 class="mb-0" id="marcador-lonches-solicitar">0</h3><small class="text-muted">Selección independiente desde las 3:30 p. m.</small></div>
+                            <i class="fa fa-coffee fa-2x text-success"></i>
                         </div>
                     </div>
                 </div>
@@ -273,6 +281,7 @@
                             {% if alimentacion_habilitada %}
                             <th class="text-center">Almuerzo{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los almuerzos elegibles"><input type="checkbox" id="meal-all-LUNCH"> Todos</label>{% endif %}</th>
                             <th class="text-center">Cena{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox" id="meal-all-DINNER"> Todos</label>{% endif %}</th>
+                            <th class="text-center">Lonche{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los lonches elegibles"><input type="checkbox" id="meal-all-SNACK"> Todos</label>{% endif %}</th>
                             {% endif %}
                             {% if puede_editar_ingreso %}<th>Acciones</th>{% endif %}
                         </tr>
@@ -390,7 +399,7 @@ $(document).ready(function() {
     $('#asistenciasTable tbody').on('change', '.meal-assignment', function() {
         actualizarAsignacionAlimentacion(this);
     });
-    $('#meal-all-LUNCH, #meal-all-DINNER').on('change', function() {
+    $('#meal-all-LUNCH, #meal-all-DINNER, #meal-all-SNACK').on('change', function() {
         actualizarAsignacionMasiva(this);
     });
 });
@@ -417,10 +426,11 @@ function filtrarAsistencias() {
         success: function(response) {
             if (response.status === 'success') {
                 renderizarAsistencias(response.data);
-                const meals = response.meal_summary || {attendance_total: 0, lunch_requested: 0, dinner_requested: 0};
+                const meals = response.meal_summary || {attendance_total: 0, lunch_requested: 0, dinner_requested: 0, snack_requested: 0};
                 $('#marcador-total-marcaciones').text(meals.attendance_total || 0);
                 $('#marcador-almuerzos-solicitar').text(meals.lunch_requested || 0);
                 $('#marcador-cenas-solicitar').text(meals.dinner_requested || 0);
+                $('#marcador-lonches-solicitar').text(meals.snack_requested || 0);
                 
                 // Actualizar información de registros
                 const total = response.data.length;
@@ -548,6 +558,7 @@ function renderizarAsistencias(asistencias) {
         if (ALIMENTACION_HABILITADA) {
             row.push(crearCheckAlimentacion(asistencia, 'LUNCH'));
             row.push(crearCheckAlimentacion(asistencia, 'DINNER'));
+            row.push(crearCheckAlimentacion(asistencia, 'SNACK'));
         }
         if (PUEDE_EDITAR_MARCACIONES) {
             let acciones = '';
@@ -567,16 +578,20 @@ function renderizarAsistencias(asistencias) {
     sincronizarChecksMasivos(visibles);
 }
 
+const MEAL_UI = {
+    LUNCH: {label: 'Almuerzo', selected: 'ALMUERZO_SELECCIONADO', eligible: 'ALMUERZO_ELEGIBLE'},
+    DINNER: {label: 'Cena', selected: 'CENA_SELECCIONADA', eligible: 'CENA_ELEGIBLE'},
+    SNACK: {label: 'Lonche', selected: 'LONCHE_SELECCIONADO', eligible: 'LONCHE_ELEGIBLE'}
+};
+
 function sincronizarChecksMasivos(asistencias) {
-    ['LUNCH', 'DINNER'].forEach(function(tipo) {
-        const esAlmuerzo = tipo === 'LUNCH';
+    Object.keys(MEAL_UI).forEach(function(tipo) {
+        const config = MEAL_UI[tipo];
         const aplicables = asistencias.filter(function(item) {
-            return esAlmuerzo
-                ? (item.ALMUERZO_ELEGIBLE || item.ALMUERZO_SELECCIONADO)
-                : (item.CENA_ELEGIBLE || item.CENA_SELECCIONADA);
+            return item[config.eligible] || item[config.selected];
         });
         const seleccionados = aplicables.filter(function(item) {
-            return esAlmuerzo ? item.ALMUERZO_SELECCIONADO : item.CENA_SELECCIONADA;
+            return item[config.selected];
         });
         const input = document.getElementById(`meal-all-${tipo}`);
         if (!input) return;
@@ -587,15 +602,16 @@ function sincronizarChecksMasivos(asistencias) {
 }
 
 function crearCheckAlimentacion(asistencia, tipo) {
+    const config = MEAL_UI[tipo];
     const esAlmuerzo = tipo === 'LUNCH';
-    const seleccionado = esAlmuerzo ? asistencia.ALMUERZO_SELECCIONADO : asistencia.CENA_SELECCIONADA;
-    const elegible = esAlmuerzo ? asistencia.ALMUERZO_ELEGIBLE : asistencia.CENA_ELEGIBLE;
+    const seleccionado = asistencia[config.selected];
+    const elegible = asistencia[config.eligible];
     const puedeCambiar = PUEDE_GESTIONAR_ALIMENTACION && (seleccionado || elegible);
     const titulo = seleccionado
-        ? `${esAlmuerzo ? 'Almuerzo' : 'Cena'} autorizado`
+        ? `${config.label} autorizado`
         : (elegible
-            ? `Autorizar ${esAlmuerzo ? 'almuerzo' : 'cena'}`
-            : (esAlmuerzo ? 'Ingreso posterior a las 11:00 a. m.' : 'Cena disponible desde las 3:30 p. m.'));
+            ? `Autorizar ${config.label.toLowerCase()}`
+            : (esAlmuerzo ? 'Ingreso posterior a las 11:00 a. m.' : `${config.label} disponible desde las 3:30 p. m.`));
     const requiereAutorizacion = esAlmuerzo && asistencia.ALMUERZO_REQUIERE_AUTORIZACION && !seleccionado;
     const botonAutorizacion = PUEDE_GESTIONAR_ALIMENTACION && requiereAutorizacion
         ? `<button type="button" class="btn btn-sm btn-outline-warning ml-2 late-lunch-authorization"
@@ -678,7 +694,7 @@ function actualizarAsignacionAlimentacion(input) {
             selected: selected
         }),
         success: function() {
-            const servicio = String($input.data('type')) === 'LUNCH' ? 'Almuerzo' : 'Cena';
+            const servicio = MEAL_UI[String($input.data('type'))].label;
             Swal.fire({
                 toast: true,
                 position: 'top-end',
@@ -699,6 +715,7 @@ function actualizarAsignacionAlimentacion(input) {
 
 function actualizarAsignacionMasiva(input) {
     const tipo = String(input.id).replace('meal-all-', '');
+    const config = MEAL_UI[tipo];
     const esAlmuerzo = tipo === 'LUNCH';
     const selected = input.checked;
     const serviceDate = $('#filtro-fecha-inicio').val();
@@ -707,8 +724,8 @@ function actualizarAsignacionMasiva(input) {
         : asistenciasActuales;
     const items = asistenciasVisibles.filter(function(item) {
         if (item.LOG_FECHA !== serviceDate) return false;
-        if (selected) return esAlmuerzo ? item.ALMUERZO_ELEGIBLE : item.CENA_ELEGIBLE;
-        return esAlmuerzo ? item.ALMUERZO_SELECCIONADO : item.CENA_SELECCIONADA;
+        if (selected) return item[config.eligible];
+        return item[config.selected];
     });
     const documents = [...new Set(items.map(item => String(item.CODIGO_PERSONAL || '').trim()).filter(Boolean))];
     if (!documents.length) {
@@ -729,7 +746,7 @@ function actualizarAsignacionMasiva(input) {
             selected: selected
         }),
         success: function(response) {
-            const servicio = esAlmuerzo ? 'almuerzos' : 'cenas';
+            const servicio = `${config.label.toLowerCase()}s`;
             const detalle = selected
                 ? `${response.updated || 0} ${servicio} autorizados${response.rejected ? ` · ${response.rejected} no elegibles` : ''}`
                 : `${response.updated || 0} ${servicio} retirados${response.locked ? ` · ${response.locked} consumos bloqueados` : ''}`;

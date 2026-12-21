@@ -85,6 +85,7 @@ class RRHHFoodReportTests(TestCase):
         self.assertEqual(response.context['total_services'], 1)
         self.assertEqual(response.context['total_lunches'], 1)
         self.assertEqual(response.context['total_dinners'], 0)
+        self.assertEqual(response.context['total_snacks'], 0)
         self.assertContains(response, 'ANA PRUEBA')
         self.assertNotContains(response, 'LUIS PRUEBA')
 

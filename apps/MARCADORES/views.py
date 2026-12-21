@@ -89,7 +89,7 @@ def _eligible_meal_workers(documents, service_date, meal_type):
     if not documents:
         return {}
     current_time = timezone.localtime().time()
-    if meal_type == 'DINNER' and current_time < DINNER_ELIGIBILITY_TIME:
+    if meal_type in {'DINNER', 'SNACK'} and current_time < DINNER_ELIGIBILITY_TIME:
         return {}
     placeholders = ','.join('?' for _ in documents)
     query = f"""
@@ -1130,6 +1130,7 @@ def obtener_asistencias(request):
                     ,'ALIMENTACION_HABILITADA': meal_enabled
                     ,'ALMUERZO_SELECCIONADO': meal_key + ('LUNCH',) in selected_meals
                     ,'CENA_SELECCIONADA': meal_key + ('DINNER',) in selected_meals
+                    ,'LONCHE_SELECCIONADO': meal_key + ('SNACK',) in selected_meals
                     ,'ALMUERZO_ELEGIBLE': bool(
                         meal_enabled and row_date == meal_summary_date
                         and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
@@ -1139,6 +1140,14 @@ def obtener_asistencias(request):
                         and row[3] and row[3] > LUNCH_STANDARD_CUTOFF
                     )
                     ,'CENA_ELEGIBLE': bool(
+                        meal_enabled and is_today and current_time >= DINNER_ELIGIBILITY_TIME
+                        and row[3] and (
+                            not row[4]
+                            or row[4] >= DINNER_ELIGIBILITY_TIME
+                            or row[4] < row[3]
+                        )
+                    )
+                    ,'LONCHE_ELEGIBLE': bool(
                         meal_enabled and is_today and current_time >= DINNER_ELIGIBILITY_TIME
                         and row[3] and (
                             not row[4]
@@ -1165,11 +1174,17 @@ def obtener_asistencias(request):
                 for item in asistencias
                 if item.get('CENA_SELECCIONADA') and item.get('CODIGO_PERSONAL')
             }
+            snack_workers = {
+                str(item.get('CODIGO_PERSONAL') or '').strip()
+                for item in asistencias
+                if item.get('LONCHE_SELECCIONADO') and item.get('CODIGO_PERSONAL')
+            }
             meal_summary = {
                 'date': meal_summary_date.isoformat(),
                 'attendance_total': len(attendance_ids),
                 'lunch_requested': len(lunch_workers),
                 'dinner_requested': len(dinner_workers),
+                'snack_requested': len(snack_workers),
             }
 
             return JsonResponse({
@@ -1215,7 +1230,7 @@ def actualizar_asignacion_alimentacion(request):
     selected = payload.get('selected') is True
     late_lunch_authorization = payload.get('late_lunch_authorization') is True
     service_date_raw = str(payload.get('service_date') or '').strip()
-    if not document or meal_type not in {'LUNCH', 'DINNER'}:
+    if not document or meal_type not in {'LUNCH', 'DINNER', 'SNACK'}:
         return JsonResponse({'status': 'error', 'message': 'Trabajador o servicio inválido.'}, status=400)
     try:
         service_date = date.fromisoformat(service_date_raw)
@@ -1277,7 +1292,9 @@ def actualizar_asignacion_alimentacion(request):
                     message = (
                         'El ingreso fue posterior a las 11:00 a. m.; requiere autorización manual.'
                         if meal_type == 'LUNCH'
-                        else 'La cena se habilita desde las 3:30 p. m. y requiere permanencia hasta esa hora.'
+                        else '{} se habilita desde las 3:30 p. m. y requiere permanencia hasta esa hora.'.format(
+                            'La cena' if meal_type == 'DINNER' else 'El lonche'
+                        )
                     )
                     return JsonResponse({'status': 'error', 'message': message}, status=409)
 
@@ -1341,7 +1358,7 @@ def actualizar_asignacion_alimentacion_masiva(request):
         service_date = date.fromisoformat(str(payload.get('service_date') or '').strip())
     except ValueError:
         return JsonResponse({'status': 'error', 'message': 'Fecha inválida.'}, status=400)
-    if meal_type not in {'LUNCH', 'DINNER'} or not documents:
+    if meal_type not in {'LUNCH', 'DINNER', 'SNACK'} or not documents:
         return JsonResponse({
             'status': 'error',
             'message': 'No hay trabajadores para actualizar.',

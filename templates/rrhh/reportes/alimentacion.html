@@ -1,6 +1,6 @@
 {% load static %}
 {% include 'base/header.html' %}
-{% block page %}Almuerzos y cenas{% endblock %}
+{% block page %}Almuerzos, cenas y lonches{% endblock %}
 {% include 'base/sidebar.html' %}
 
 {% block css %}
@@ -9,6 +9,7 @@
     .food-card { border-top: 4px solid #0b7551; }
     .food-card.is-blue { border-top-color: #238aa5; }
     .food-card.is-orange { border-top-color: #df8500; }
+    .food-card.is-green { border-top-color: #2f9e63; }
     .food-card.is-purple { border-top-color: #7850c7; }
     .food-label { color: #708090; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .food-value { color: #102f4d; font-size: 1.65rem; font-weight: 700; line-height: 1.15; }
@@ -18,6 +19,7 @@
     .food-badge { border-radius: 999px; display: inline-block; font-size: .72rem; font-weight: 700; padding: .35rem .65rem; }
     .food-badge.lunch { background: #e4f5ee; color: #087251; }
     .food-badge.dinner { background: #fff1dc; color: #a55c00; }
+    .food-badge.snack { background: #e8f7e9; color: #267044; }
     @media (max-width: 767px) { .food-value { font-size: 1.35rem; } }
 </style>
 {% endblock %}
@@ -25,13 +27,13 @@
 <div id="content" class="content">
     <nav aria-label="breadcrumb"><ol class="breadcrumb bg-transparent px-0 pt-0 mb-2">
         <li class="breadcrumb-item"><a href="{% url 'rrhh_reportes' %}">Reportes de RRHH</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Almuerzos y cenas</li>
+        <li class="breadcrumb-item active" aria-current="page">Almuerzos, cenas y lonches</li>
     </ol></nav>
 
     <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4">
         <div class="d-flex align-items-center">
             <div class="mr-3 text-white d-flex align-items-center justify-content-center" style="width:54px;height:54px;border-radius:12px;background:#238aa5;font-size:1.6rem;"><i class="fa fa-utensils"></i></div>
-            <div><h1 class="page-header mb-1">Almuerzos y cenas</h1><p class="text-muted mb-0">Seguimiento de los servicios de alimentación consumidos por el personal.</p></div>
+            <div><h1 class="page-header mb-1">Almuerzos, cenas y lonches</h1><p class="text-muted mb-0">Seguimiento de los servicios de alimentación consumidos por el personal.</p></div>
         </div>
         <div class="d-flex align-items-center mt-3 mt-md-0"><span class="badge badge-info p-2"><i class="fa fa-calendar-alt mr-1"></i>{{ date_from|date:'d/m/Y' }}{% if date_to != date_from %} al {{ date_to|date:'d/m/Y' }}{% endif %}</span><a class="btn btn-danger ml-2" href="{% url 'rrhh_reporte_alimentacion_pdf' %}?desde={{ date_from|date:'Y-m-d' }}&amp;hasta={{ date_to|date:'Y-m-d' }}{% if selected_concessionaire %}&amp;concesionario={{ selected_concessionaire.pk }}{% endif %}"><i class="fa fa-file-pdf mr-1"></i> Descargar PDF</a></div>
     </div>
@@ -46,16 +48,17 @@
     </div></div>
 
     <div class="row mb-4">
-        <div class="col-xl-3 col-md-6 mb-3 mb-xl-0"><div class="card food-card shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Servicios registrados</div><div class="food-value">{{ total_services }}</div><small class="text-muted">Consumos confirmados</small></div></div></div>
-        <div class="col-xl-3 col-md-6 mb-3 mb-xl-0"><div class="card food-card is-blue shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Almuerzos</div><div class="food-value">{{ total_lunches }}</div><small class="text-muted">Servicios de almuerzo</small></div></div></div>
-        <div class="col-xl-3 col-md-6 mb-3 mb-md-0"><div class="card food-card is-orange shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Cenas</div><div class="food-value">{{ total_dinners }}</div><small class="text-muted">Servicios de cena</small></div></div></div>
-        <div class="col-xl-3 col-md-6"><div class="card food-card is-purple shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Trabajadores atendidos</div><div class="food-value">{{ total_workers }}</div><small class="text-muted">DNI únicos del periodo</small></div></div></div>
+        <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Servicios registrados</div><div class="food-value">{{ total_services }}</div><small class="text-muted">Consumos confirmados</small></div></div></div>
+        <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card is-blue shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Almuerzos</div><div class="food-value">{{ total_lunches }}</div><small class="text-muted">Servicios de almuerzo</small></div></div></div>
+        <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card is-orange shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Cenas</div><div class="food-value">{{ total_dinners }}</div><small class="text-muted">Servicios de cena</small></div></div></div>
+        <div class="col-xl col-md-6 mb-3 mb-xl-0"><div class="card food-card is-green shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Lonches</div><div class="food-value">{{ total_snacks }}</div><small class="text-muted">Servicios de lonche</small></div></div></div>
+        <div class="col-xl col-md-6"><div class="card food-card is-purple shadow-sm h-100"><div class="card-body"><div class="food-label mb-2">Trabajadores atendidos</div><div class="food-value">{{ total_workers }}</div><small class="text-muted">DNI únicos del periodo</small></div></div></div>
     </div>
 
-    <div class="card food-panel shadow-sm"><div class="card-header bg-white border-0 pt-4 px-4"><h4 class="mb-1">Detalle de consumos</h4><small class="text-muted">Almuerzos y cenas efectivamente registrados por el concesionario.</small></div><div class="card-body pt-3">
+    <div class="card food-panel shadow-sm"><div class="card-header bg-white border-0 pt-4 px-4"><h4 class="mb-1">Detalle de consumos</h4><small class="text-muted">Almuerzos, cenas y lonches efectivamente registrados por el concesionario.</small></div><div class="card-body pt-3">
         <div class="food-table-wrap"><table id="food-report-table" class="table table-hover food-table mb-0">
             <thead><tr><th>Fecha</th><th>DNI</th><th>Trabajador</th><th>Servicio</th><th>Concesionario</th><th>Operador</th></tr></thead>
-            <tbody>{% for row in rows %}<tr><td data-order="{{ row.voucher.service_date|date:'Ymd' }}">{{ row.voucher.service_date|date:'d/m/Y' }}</td><td>{{ row.voucher.worker_document }}</td><td><strong>{{ row.voucher.worker_name|default:'Sin nombre' }}</strong></td><td><span class="food-badge {% if row.voucher.meal_type == 'LUNCH' %}lunch{% else %}dinner{% endif %}">{{ row.voucher.get_meal_type_display }}</span></td><td>{% if row.concessionaire %}{{ row.concessionaire.business_name }}{% else %}Sin asignar{% endif %}</td><td>{% if row.scanned_by.first_name or row.scanned_by.last_name %}{{ row.scanned_by.first_name }} {{ row.scanned_by.last_name }}{% else %}{{ row.scanned_by.username }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No hay consumos para los filtros seleccionados.</td></tr>{% endfor %}</tbody>
+            <tbody>{% for row in rows %}<tr><td data-order="{{ row.voucher.service_date|date:'Ymd' }}">{{ row.voucher.service_date|date:'d/m/Y' }}</td><td>{{ row.voucher.worker_document }}</td><td><strong>{{ row.voucher.worker_name|default:'Sin nombre' }}</strong></td><td><span class="food-badge {% if row.voucher.meal_type == 'LUNCH' %}lunch{% elif row.voucher.meal_type == 'SNACK' %}snack{% else %}dinner{% endif %}">{{ row.voucher.get_meal_type_display }}</span></td><td>{% if row.concessionaire %}{{ row.concessionaire.business_name }}{% else %}Sin asignar{% endif %}</td><td>{% if row.scanned_by.first_name or row.scanned_by.last_name %}{{ row.scanned_by.first_name }} {{ row.scanned_by.last_name }}{% else %}{{ row.scanned_by.username }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-5">No hay consumos para los filtros seleccionados.</td></tr>{% endfor %}</tbody>
         </table></div>
     </div></div>
 </div>

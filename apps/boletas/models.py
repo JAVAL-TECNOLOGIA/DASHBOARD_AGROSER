@@ -20,7 +20,7 @@ class BoletaPermission(models.Model):
 
 
 class MealVoucher(models.Model):
-    MEAL_CHOICES = (("LUNCH", "Almuerzo"), ("DINNER", "Cena"))
+    MEAL_CHOICES = (("LUNCH", "Almuerzo"), ("DINNER", "Cena"), ("SNACK", "Lonche"))
 
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     worker_document = models.CharField(max_length=20, db_index=True)

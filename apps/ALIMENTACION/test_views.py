@@ -88,6 +88,23 @@ class AlimentacionViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(MealConsumption.objects.count(), 1)
 
+    @patch("apps.ALIMENTACION.views._active_worker_name", return_value="TRABAJADOR PRUEBA")
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.list", return_value=[{
+        "entry_date": timezone.localdate(), "entry_time": time(8, 0),
+        "exit_date": None, "exit_time": None,
+    }])
+    @patch("apps.ALIMENTACION.views.WorkerAttendanceService.meal_eligibility_from_shifts", return_value={"LUNCH": True, "DINNER": True, "SNACK": True})
+    def test_scan_registers_snack_as_an_independent_service(self, _eligibility, _shifts, _worker):
+        MealVoucher.objects.create(
+            worker_document="12345678", worker_name="TRABAJADOR PRUEBA",
+            meal_type="SNACK", service_date=timezone.localdate(), generated_by=self.admin,
+        )
+        response = self.client.post(reverse("alimentacion_scan"), {
+            "code": "12345678", "meal_type": "SNACK",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["meal"], "Lonche")
+
     def test_vendor_dashboard_only_shows_its_own_consumptions(self):
         MealConsumption.objects.create(
             voucher=self.voucher, scanned_by=self.user, concessionaire=self.vendor
