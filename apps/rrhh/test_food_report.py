@@ -93,13 +93,16 @@ class RRHHFoodReportTests(TestCase):
         self.assertContains(response, 'ANA PRUEBA')
         self.assertNotContains(response, 'LUIS PRUEBA')
 
-    @patch('apps.rrhh.views.RRHHAlimentacionView._attendance_rows')
-    def test_builds_didactic_coverage_from_attendance(self, attendance_rows):
+    def test_builds_didactic_coverage_from_assigned_services(self):
         today = timezone.localdate()
-        attendance_rows.return_value = [
-            (today, '12345678', 'ANA', 'PRUEBA'),
-            (today, '87654321', 'LUIS', 'PRUEBA'),
-        ]
+        MealVoucher.objects.create(
+            worker_document='12345678', worker_name='ANA PRUEBA',
+            meal_type='DINNER', service_date=today, generated_by=self.admin,
+        )
+        MealVoucher.objects.create(
+            worker_document='87654321', worker_name='LUIS PRUEBA',
+            meal_type='SNACK', service_date=today, generated_by=self.admin,
+        )
         response = self.client.get(reverse('rrhh_reporte_alimentacion'), {
             'tab': 'cobertura',
             'desde': today.isoformat(),
@@ -109,11 +112,16 @@ class RRHHFoodReportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_tab'], 'cobertura')
         self.assertEqual(response.context['attendance_total'], 2)
+        self.assertEqual(response.context['coverage']['lunch']['assigned'], 1)
         self.assertEqual(response.context['coverage']['lunch']['attended'], 1)
-        self.assertEqual(response.context['coverage']['lunch']['pending'], 1)
-        self.assertEqual(response.context['coverage']['dinner']['pending'], 2)
+        self.assertEqual(response.context['coverage']['lunch']['pending'], 0)
+        self.assertEqual(response.context['coverage']['dinner']['assigned'], 1)
+        self.assertEqual(response.context['coverage']['dinner']['pending'], 1)
+        self.assertEqual(response.context['coverage']['snack']['assigned'], 1)
+        self.assertEqual(response.context['coverage']['snack']['pending'], 1)
         self.assertContains(response, 'Cobertura diaria')
         self.assertContains(response, 'Sin almuerzo')
+        self.assertContains(response, 'Pendiente')
 
     def test_downloads_pdf_with_worker_identity_columns(self):
         today = timezone.localdate()

@@ -1176,21 +1176,6 @@ def obtener_asistencias(request):
                 item['ID_ASISTENCIA'] for item in asistencias
                 if item.get('ID_ASISTENCIA') is not None
             }
-            lunch_workers = {
-                str(item.get('CODIGO_PERSONAL') or '').strip()
-                for item in asistencias
-                if item.get('ALMUERZO_SELECCIONADO') and item.get('CODIGO_PERSONAL')
-            }
-            dinner_workers = {
-                str(item.get('CODIGO_PERSONAL') or '').strip()
-                for item in asistencias
-                if item.get('CENA_SELECCIONADA') and item.get('CODIGO_PERSONAL')
-            }
-            snack_workers = {
-                str(item.get('CODIGO_PERSONAL') or '').strip()
-                for item in asistencias
-                if item.get('LONCHE_SELECCIONADO') and item.get('CODIGO_PERSONAL')
-            }
             attendance_meal_keys = {
                 (
                     str(item.get('CODIGO_PERSONAL') or '').strip(),
@@ -1200,21 +1185,21 @@ def obtener_asistencias(request):
                 if item.get('CODIGO_PERSONAL') and item.get('LOG_FECHA')
                 and item.get('ALIMENTACION_HABILITADA')
             }
+            assigned_meal_keys = {
+                key for key in selected_meals if key[:2] in attendance_meal_keys
+            }
+            lunch_assigned = {key for key in assigned_meal_keys if key[2] == 'LUNCH'}
+            dinner_assigned = {key for key in assigned_meal_keys if key[2] == 'DINNER'}
+            snack_assigned = {key for key in assigned_meal_keys if key[2] == 'SNACK'}
             meal_summary = {
                 'date': meal_summary_date.isoformat(),
                 'attendance_total': len(attendance_ids),
-                'lunch_requested': len(lunch_workers),
-                'dinner_requested': len(dinner_workers),
-                'snack_requested': len(snack_workers),
-                'lunch_not_consumed': sum(
-                    key + ('LUNCH',) not in consumed_meals for key in attendance_meal_keys
-                ),
-                'dinner_not_consumed': sum(
-                    key + ('DINNER',) not in consumed_meals for key in attendance_meal_keys
-                ),
-                'snack_not_consumed': sum(
-                    key + ('SNACK',) not in consumed_meals for key in attendance_meal_keys
-                ),
+                'lunch_requested': len(lunch_assigned),
+                'dinner_requested': len(dinner_assigned),
+                'snack_requested': len(snack_assigned),
+                'lunch_not_consumed': len(lunch_assigned - consumed_meals),
+                'dinner_not_consumed': len(dinner_assigned - consumed_meals),
+                'snack_not_consumed': len(snack_assigned - consumed_meals),
             }
 
             return JsonResponse({

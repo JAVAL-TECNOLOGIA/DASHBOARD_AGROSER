@@ -33,7 +33,7 @@ from apps.connection.connect_campoverde import get_thread_connection_cv
 from apps.boletas.analytics import build_payroll_summary
 from apps.boletas.periods import MONTH_NAMES, month_range
 from apps.boletas.services import PAYROLL_TYPES, PaySlipService
-from apps.boletas.models import FoodConcessionaire, MealConsumption, WorkerIdentityProfile
+from apps.boletas.models import FoodConcessionaire, MealConsumption, MealVoucher, WorkerIdentityProfile
 from apps.contratos.services import ContractService
 from .food_report_pdf import build_food_report_pdf
 from .liquidation_projection import build_closure_projection
@@ -164,52 +164,61 @@ class RRHHAlimentacionView(RRHHReportesAccessMixin, TemplateView):
         if selected_concessionaire:
             consumptions = consumptions.filter(concessionaire=selected_concessionaire)
         consumption_rows = list(consumptions.order_by('-voucher__service_date', '-scanned_at'))
-        consumed_keys = {
-            (row.voucher.service_date, str(row.voucher.worker_document or '').strip(), row.voucher.meal_type)
-            for row in consumption_rows
-        }
-        coverage_rows = []
-        coverage_error = ''
-        try:
-            attendance_rows = self._attendance_rows(date_from, date_to)
-        except Exception:
-            attendance_rows = []
-            coverage_error = 'No fue posible consultar las marcaciones para construir la cobertura.'
-
-        seen_attendance = set()
-        for work_date, document, names, surnames in attendance_rows:
-            if isinstance(work_date, datetime):
-                work_date = work_date.date()
-            elif isinstance(work_date, str):
-                work_date = self._parse_date(work_date[:10], date_from)
-            document = str(document or '').strip()
-            attendance_key = (work_date, document)
-            if not document or attendance_key in seen_attendance:
+        all_consumed_keys = set(MealConsumption.objects.filter(
+            voucher__service_date__range=(date_from, date_to),
+        ).values_list(
+            'voucher__service_date', 'voucher__worker_document', 'voucher__meal_type',
+        ))
+        assigned_vouchers = MealVoucher.objects.filter(
+            service_date__range=(date_from, date_to),
+        ).order_by('-service_date', 'worker_name', 'worker_document', 'meal_type')
+        coverage_index = {}
+        for voucher in assigned_vouchers:
+            document = str(voucher.worker_document or '').strip()
+            if not document:
                 continue
-            seen_attendance.add(attendance_key)
-            lunch = (work_date, document, 'LUNCH') in consumed_keys
-            dinner = (work_date, document, 'DINNER') in consumed_keys
-            snack = (work_date, document, 'SNACK') in consumed_keys
-            consumed_count = sum((lunch, dinner, snack))
-            coverage_rows.append({
-                'date': work_date,
+            row_key = (voucher.service_date, document)
+            row = coverage_index.setdefault(row_key, {
+                'date': voucher.service_date,
                 'document': document,
-                'worker_name': '{} {}'.format(names or '', surnames or '').strip(),
-                'lunch': lunch,
-                'dinner': dinner,
-                'snack': snack,
-                'consumed_count': consumed_count,
-                'pending_count': 3 - consumed_count,
+                'worker_name': voucher.worker_name,
+                'lunch': False,
+                'dinner': False,
+                'snack': False,
+                'lunch_assigned': False,
+                'dinner_assigned': False,
+                'snack_assigned': False,
             })
+            if not row['worker_name'] and voucher.worker_name:
+                row['worker_name'] = voucher.worker_name
+            service_key = voucher.meal_type.lower()
+            if service_key in ('lunch', 'dinner', 'snack'):
+                row['{}_assigned'.format(service_key)] = True
+                row[service_key] = (
+                    voucher.service_date, document, voucher.meal_type
+                ) in all_consumed_keys
+
+        coverage_rows = list(coverage_index.values())
+        for row in coverage_rows:
+            row['assigned_count'] = sum(
+                row['{}_assigned'.format(key)] for key in ('lunch', 'dinner', 'snack')
+            )
+            row['consumed_count'] = sum(
+                row[key] for key in ('lunch', 'dinner', 'snack')
+            )
+            row['pending_count'] = row['assigned_count'] - row['consumed_count']
+        coverage_error = ''
 
         attendance_total = len(coverage_rows)
         coverage = {}
         for key in ('lunch', 'dinner', 'snack'):
-            attended = sum(1 for row in coverage_rows if row[key])
+            assigned = sum(1 for row in coverage_rows if row['{}_assigned'.format(key)])
+            attended = sum(1 for row in coverage_rows if row['{}_assigned'.format(key)] and row[key])
             coverage[key] = {
+                'assigned': assigned,
                 'attended': attended,
-                'pending': max(attendance_total - attended, 0),
-                'percentage': round(attended * 100.0 / attendance_total, 1) if attendance_total else 0,
+                'pending': max(assigned - attended, 0),
+                'percentage': round(attended * 100.0 / assigned, 1) if assigned else 0,
             }
 
         context.update({

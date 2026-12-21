@@ -508,11 +508,11 @@ function renderizarAsistencias(asistencias) {
     asistenciasTable.clear();
     let visibles = $('#solo-incompletas').is(':checked') ? asistencias.filter(function(item) { return !item.HORA_SALIDA; }) : asistencias;
     if (filtroConsumoAlimentacion === 'NO_LUNCH') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && !item.ALMUERZO_CONSUMIDO; });
+        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.ALMUERZO_SELECCIONADO && !item.ALMUERZO_CONSUMIDO; });
     } else if (filtroConsumoAlimentacion === 'NO_DINNER') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && !item.CENA_CONSUMIDA; });
+        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.CENA_SELECCIONADA && !item.CENA_CONSUMIDA; });
     } else if (filtroConsumoAlimentacion === 'NO_SNACK') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && !item.LONCHE_CONSUMIDO; });
+        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.LONCHE_SELECCIONADO && !item.LONCHE_CONSUMIDO; });
     }
 
     visibles.forEach(function(asistencia) {

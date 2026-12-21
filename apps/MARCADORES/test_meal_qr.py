@@ -94,6 +94,20 @@ class MealAssignmentTests(TestCase):
             generated_by=self.user,
         )
         MealConsumption.objects.create(voucher=voucher, scanned_by=self.user)
+        MealVoucher.objects.create(
+            worker_document="12345678",
+            worker_name="ANA PRUEBA",
+            meal_type="DINNER",
+            service_date=today,
+            generated_by=self.user,
+        )
+        MealVoucher.objects.create(
+            worker_document="12345678",
+            worker_name="ANA PRUEBA",
+            meal_type="SNACK",
+            service_date=today,
+            generated_by=self.user,
+        )
 
         response = self.client.get(reverse("obtener_asistencias"), {
             "fecha_inicio": today.isoformat(),
@@ -104,6 +118,9 @@ class MealAssignmentTests(TestCase):
         payload = response.json()
         self.assertTrue(payload["data"][0]["ALMUERZO_CONSUMIDO"])
         self.assertFalse(payload["data"][0]["CENA_CONSUMIDA"])
+        self.assertEqual(payload["meal_summary"]["lunch_requested"], 1)
+        self.assertEqual(payload["meal_summary"]["dinner_requested"], 1)
+        self.assertEqual(payload["meal_summary"]["snack_requested"], 1)
         self.assertEqual(payload["meal_summary"]["lunch_not_consumed"], 0)
         self.assertEqual(payload["meal_summary"]["dinner_not_consumed"], 1)
         self.assertEqual(payload["meal_summary"]["snack_not_consumed"], 1)
