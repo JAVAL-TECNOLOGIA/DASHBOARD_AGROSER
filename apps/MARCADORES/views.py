@@ -1131,14 +1131,6 @@ def obtener_asistencias(request):
                     ,'ALMUERZO_SELECCIONADO': meal_key + ('LUNCH',) in selected_meals
                     ,'CENA_SELECCIONADA': meal_key + ('DINNER',) in selected_meals
                     ,'LONCHE_SELECCIONADO': meal_key + ('SNACK',) in selected_meals
-                    ,'SERVICIO_TARDE': (
-                        'BOTH' if (
-                            meal_key + ('DINNER',) in selected_meals
-                            and meal_key + ('SNACK',) in selected_meals
-                        ) else 'DINNER' if meal_key + ('DINNER',) in selected_meals
-                        else 'SNACK' if meal_key + ('SNACK',) in selected_meals
-                        else 'NONE'
-                    )
                     ,'ALMUERZO_ELEGIBLE': bool(
                         meal_enabled and row_date == meal_summary_date
                         and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
@@ -1339,123 +1331,6 @@ def actualizar_asignacion_alimentacion(request):
             'selected': True,
             'late_lunch_authorized': late_authorization_used,
             'authorized_by': _marker_username(request.user),
-        })
-    except Exception as exc:
-        return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
-
-
-@require_POST
-def actualizar_servicio_tarde(request):
-    """Define de forma atómica si corresponde cena, lonche, ambos o ninguno."""
-    if not _can_manage_marker_meals(request.user):
-        return JsonResponse({
-            'status': 'error',
-            'message': 'No tiene permiso para asignar alimentación.',
-        }, status=403)
-    try:
-        payload = json.loads(request.body or '{}')
-    except (ValueError, UnicodeDecodeError):
-        return JsonResponse({'status': 'error', 'message': 'Solicitud inválida.'}, status=400)
-
-    document = str(payload.get('document') or '').strip()
-    choice = str(payload.get('choice') or '').strip().upper()
-    choices = {
-        'NONE': set(),
-        'DINNER': {'DINNER'},
-        'SNACK': {'SNACK'},
-        'BOTH': {'DINNER', 'SNACK'},
-    }
-    try:
-        service_date = date.fromisoformat(str(payload.get('service_date') or '').strip())
-    except ValueError:
-        return JsonResponse({'status': 'error', 'message': 'Fecha inválida.'}, status=400)
-    if not document or choice not in choices:
-        return JsonResponse({'status': 'error', 'message': 'Trabajador o selección inválida.'}, status=400)
-    if service_date != timezone.localdate():
-        return JsonResponse({
-            'status': 'error',
-            'message': 'La alimentación solo se puede asignar para el día actual.',
-        }, status=409)
-
-    desired_types = choices[choice]
-    try:
-        with transaction.atomic():
-            vouchers = {
-                voucher.meal_type: voucher
-                for voucher in MealVoucher.objects.select_for_update().filter(
-                    worker_document=document,
-                    meal_type__in=('DINNER', 'SNACK'),
-                    service_date=service_date,
-                )
-            }
-            active_types = {
-                meal_type for meal_type, voucher in vouchers.items() if voucher.active
-            }
-            types_to_remove = active_types - desired_types
-            consumed_types = set(MealConsumption.objects.filter(
-                voucher__in=[vouchers[item] for item in types_to_remove],
-            ).values_list('voucher__meal_type', flat=True)) if types_to_remove else set()
-            if consumed_types:
-                labels = ', '.join(
-                    'Cena' if item == 'DINNER' else 'Lonche'
-                    for item in sorted(consumed_types)
-                )
-                return JsonResponse({
-                    'status': 'error',
-                    'message': 'No se puede retirar {} porque el consumo ya fue registrado.'.format(labels),
-                }, status=409)
-
-            types_to_add = desired_types - active_types
-            worker_name = ''
-            if types_to_add:
-                eligibility = WorkerAttendanceService().meal_eligibility(document, service_date)
-                if any(not eligibility.get(meal_type) for meal_type in types_to_add):
-                    return JsonResponse({
-                        'status': 'error',
-                        'message': 'Cena y lonche se habilitan desde las 3:30 p. m. y requieren permanencia hasta esa hora.',
-                    }, status=409)
-                row = _run_portalaei_query(lambda cursor: (
-                    cursor.execute(
-                        "SELECT TOP 1 NOMBRES, APELLIDOS FROM PERSONAL "
-                        "WHERE LTRIM(RTRIM(CODIGO_PERSONAL)) = ? AND ESTADO = 1",
-                        [document],
-                    ),
-                    cursor.fetchone(),
-                )[1])
-                if not row:
-                    return JsonResponse({
-                        'status': 'error',
-                        'message': 'El trabajador no está activo en Marcadores.',
-                    }, status=404)
-                worker_name = '{} {}'.format(row[0] or '', row[1] or '').strip()
-
-            for meal_type in ('DINNER', 'SNACK'):
-                voucher = vouchers.get(meal_type)
-                if meal_type in desired_types:
-                    if voucher:
-                        voucher.active = True
-                        if worker_name:
-                            voucher.worker_name = worker_name
-                        voucher.generated_by = request.user
-                        voucher.save(update_fields=['active', 'worker_name', 'generated_by', 'generated_at'])
-                    else:
-                        MealVoucher.objects.create(
-                            worker_document=document,
-                            worker_name=worker_name,
-                            meal_type=meal_type,
-                            service_date=service_date,
-                            active=True,
-                            generated_by=request.user,
-                        )
-                elif voucher and voucher.active:
-                    voucher.active = False
-                    voucher.save(update_fields=['active', 'generated_at'])
-
-        return JsonResponse({
-            'status': 'success',
-            'choice': choice,
-            'dinner_selected': 'DINNER' in desired_types,
-            'snack_selected': 'SNACK' in desired_types,
         })
     except Exception as exc:
         return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
