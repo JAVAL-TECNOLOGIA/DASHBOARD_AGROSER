@@ -231,7 +231,7 @@
                 <div class="col-xl-3 col-md-6 mb-2">
                     <div class="card border-warning h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted d-block">Ingreso hasta las 11:00 a. m. o autorización posterior</small><button type="button" class="btn btn-link text-danger meal-consumption-filter-link" data-filter="NO_LUNCH" aria-pressed="false"><i class="fa fa-user-times mr-1"></i>No almorzaron: <strong class="ml-1" id="marcador-no-almuerzo">0</strong></button></div>
+                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted d-block">Habilitado desde las 11:00 a. m. (ingreso hasta 11:00 o autorización)</small><button type="button" class="btn btn-link text-danger meal-consumption-filter-link" data-filter="NO_LUNCH" aria-pressed="false"><i class="fa fa-user-times mr-1"></i>No almorzaron: <strong class="ml-1" id="marcador-no-almuerzo">0</strong></button></div>
                             <i class="fa fa-utensils fa-2x text-warning"></i>
                         </div>
                     </div>
@@ -633,7 +633,11 @@ function crearCheckAlimentacion(asistencia, tipo) {
         ? `${config.label} autorizado`
         : (elegible
             ? `Autorizar ${config.label.toLowerCase()}`
-            : (esAlmuerzo ? 'Ingreso posterior a las 11:00 a. m.' : `${config.label} disponible desde las 3:30 p. m.`));
+            : (esAlmuerzo
+                ? (asistencia.ALMUERZO_REQUIERE_AUTORIZACION
+                    ? 'Ingreso posterior a las 11:00 a. m.'
+                    : 'Almuerzo disponible desde las 11:00 a. m.')
+                : `${config.label} disponible desde las 3:30 p. m.`));
     const requiereAutorizacion = esAlmuerzo && asistencia.ALMUERZO_REQUIERE_AUTORIZACION && !seleccionado;
     const botonAutorizacion = PUEDE_GESTIONAR_ALIMENTACION && requiereAutorizacion
         ? `<button type="button" class="btn btn-sm btn-outline-warning ml-2 late-lunch-authorization"
