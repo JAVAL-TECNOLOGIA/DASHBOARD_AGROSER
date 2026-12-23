@@ -432,7 +432,14 @@ class OrdenCompraCrearView(OrdenCompraPermissionMixin, View):
                 except Exception:
                     cursor.execute('ROLLBACK TRANSACTION')
                     raise
-            return JsonResponse({'success': True, 'message': f'Orden OCO 0001-{numero} registrada correctamente en NISIRA.', 'id': idcompra.strip()})
+            return JsonResponse({
+                'success': True,
+                'message': f'Orden OCO 0001-{numero} registrada correctamente en NISIRA.',
+                'id': idcompra.strip(),
+                'serie': '0001',
+                'numero': numero,
+                'numero_orden': f'OC-0001-{numero}',
+            })
         except (ValueError, ArithmeticError) as exc:
             return JsonResponse({'success': False, 'message': str(exc)}, status=400)
         except Exception as exc:
