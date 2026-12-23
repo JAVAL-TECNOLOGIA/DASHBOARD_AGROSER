@@ -36,6 +36,7 @@ urlpatterns = [
     path('', include('apps.FITOSANIDAD.urls')),
     path('costos/', include('apps.COSTOS.urls')),
     path('logistica/', include('apps.LOGISTICA.urls')),
+    path('almacen/adjuntos/', include('apps.almacen_adjuntos.urls')),
     path('almacen/', include('apps.ALMACEN.urls')),
     path('legal/', include('apps.LEGAL.urls')),
     path('seguridad/', include('apps.SEGURIDAD.urls')),

@@ -29,6 +29,7 @@
     </div>
   </div>
 
+  <div id="oc-mobile-toolbar" class="alm-m-toolbar"></div>
   <section class="oc-panel oc-filters">
     <div class="oc-field"><label>Desde</label><input type="date" id="oc-desde" class="form-control"></div>
     <div class="oc-field"><label>Hasta</label><input type="date" id="oc-hasta" class="form-control"></div>
@@ -95,6 +96,9 @@
           </tr>
         </tbody>
       </table>
+    </div>
+    <div id="oc-mobile-list" class="alm-m-list">
+      <div class="alm-m-empty">Cargando información de NISIRA…</div>
     </div>
   </section>
 </div>
@@ -1040,17 +1044,26 @@
     }
     async function load() {
       $('oc-alert').hidden = true; $('oc-body').innerHTML = '<tr><td colspan="9" class="oc-empty">Consultando NISIRA…</td></tr>';
+      if ($('oc-mobile-list')) $('oc-mobile-list').innerHTML = '<div class="alm-m-empty"><i class="fas fa-spinner fa-spin mr-1"></i> Consultando NISIRA…</div>';
       // const q=new URLSearchParams({desde:$('oc-desde').value,hasta:$('oc-hasta').value,estado:$('oc-estado').value,proveedor:$('oc-proveedor').value,area:$('oc-area').value});
       const q = new URLSearchParams({ desde: $('oc-desde').value, hasta: $('oc-hasta').value, estado: $('oc-estado').value, proveedor: $('oc-proveedor').value, area: $('oc-area').value, serie: $('oc-serie').value, documento: $('oc-documento').value });
       const pdfBase = `{% url 'almacen_orden_compra_pdf' 'ID_COMPRA' %}`;
       try {
         const r = await fetch(`{% url 'api_almacen_ordenes_compra' %}?${q}`); const x = await r.json(); if (!r.ok || !x.success) throw new Error(x.message || 'No se pudo completar la consulta.');
         const s = x.summary; $('oc-total-ordenes').textContent = s.ordenes; $('oc-pendientes').textContent = s.pendientes; $('oc-aprobadas').textContent = s.aprobadas; $('oc-proveedores').textContent = s.proveedores; $('oc-importe').innerHTML = `S/ ${money.format(s.total_soles)}<small class="d-block">US$ ${money.format(s.total_dolares)}</small>`; $('oc-count').textContent = `${s.ordenes} registros recientes`;
-        $('oc-body').innerHTML = x.data.length ? x.data.map(o => `<tr class="oc-row" data-id="${esc(o.id)}" data-doc="${esc(o.documento)}"><td>${esc(o.fecha)}</td><td><strong>${esc(o.documento)}</strong></td><td>${esc(o.proveedor)}<small class="d-block text-muted">${esc(o.ruc)}</small></td><td>${esc(o.area)}</td><td><span class="oc-status ${esc(o.codigo_estado)}">${esc(o.estado)}</span></td><td>${esc(o.moneda)}</td><td class="text-right"><strong>${money.format(o.total)}</strong></td><td class="text-center">${esc(o.items)}</td><td class="text-center"><div class="oc-actions"><a class="btn btn-sm oc-pdf" href="${esc(pdfBase.replace('ID_COMPRA', encodeURIComponent(o.id)))}" target="_blank" rel="noopener" title="Ver PDF corporativo"><i class="fa fa-file-pdf-o"></i> PDF</a>${o.codigo_estado === 'PE' ? `<button type="button" class="btn btn-sm oc-edit" data-edit="${esc(o.id)}" title="Editar orden pendiente"><i class="fa fa-edit"></i> Editar</button>` : '<span class="oc-locked" title="Orden bloqueada por su estado"><i class="fa fa-lock"></i></span>'}</div></td></tr>`).join('') : '<tr><td colspan="9" class="oc-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
-        document.querySelectorAll('.oc-row').forEach(row => row.addEventListener('click', () => detail(row.dataset.id, row.dataset.doc)));
+        $('oc-body').innerHTML = x.data.length ? x.data.map(o => `<tr class="oc-row" data-id="${esc(o.id)}" data-doc="${esc(o.documento)}"><td data-label="Fecha">${esc(o.fecha)}</td><td data-label="Documento"><strong>${esc(o.documento)}</strong></td><td data-label="Proveedor">${esc(o.proveedor)}<small class="d-block text-muted">${esc(o.ruc)}</small></td><td data-label="Área">${esc(o.area)}</td><td data-label="Estado"><span class="oc-status ${esc(o.codigo_estado)}">${esc(o.estado)}</span></td><td data-label="Moneda">${esc(o.moneda)}</td><td data-label="Importe" class="text-right"><strong>${money.format(o.total)}</strong></td><td data-label="Ítems" class="text-center">${esc(o.items)}</td><td data-label="Acciones" class="text-center"><div class="oc-actions"><a class="btn btn-sm oc-pdf" href="${esc(pdfBase.replace('ID_COMPRA', encodeURIComponent(o.id)))}" target="_blank" rel="noopener" title="Ver PDF corporativo"><i class="fas fa-file-pdf"></i> PDF</a><button type="button" class="btn btn-sm alm-adj-btn alm-adj-evidencia" data-order-type="OC" data-order-id="${esc(o.id)}" data-order-number="${esc(o.documento)}" data-attachment-type="EVIDENCIA" title="Evidencias de recepción (con marca de agua)"><i class="fas fa-camera"></i> Evidencias <span class="alm-adj-badge" data-count-key="OC|${esc(o.id)}|EVIDENCIA" data-empty="1"></span></button><button type="button" class="btn btn-sm alm-adj-btn alm-adj-guia" data-order-type="OC" data-order-id="${esc(o.id)}" data-order-number="${esc(o.documento)}" data-attachment-type="GUIA_REMISION" title="Guía de remisión del proveedor (sin marca de agua)"><i class="fas fa-file-invoice"></i> Guía <span class="alm-adj-badge" data-count-key="OC|${esc(o.id)}|GUIA_REMISION" data-empty="1"></span></button>${o.codigo_estado === 'PE' ? `<button type="button" class="btn btn-sm oc-edit" data-edit="${esc(o.id)}" title="Editar orden pendiente"><i class="fa fa-edit"></i> Editar</button>` : '<span class="oc-locked" title="Orden bloqueada por su estado"><i class="fa fa-lock"></i></span>'}</div></td></tr>`).join('') : '<tr><td colspan="9" class="oc-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
+        window.__ocMobilePayload = { containerId: 'oc-mobile-list', orderType: 'OC', items: x.data, pdfBase, pdfToken: 'ID_COMPRA', onDetail: detail, onEdit: openEdit };
+        if (window.AlmacenAdjuntos) {
+          window.AlmacenAdjuntos.renderMobileList(window.__ocMobilePayload);
+          window.AlmacenAdjuntos.refreshCounts('OC', x.data.map(o => o.id));
+        }
+        document.querySelectorAll('.oc-row').forEach(row => row.addEventListener('click', e => { if (!e.target.closest('a, button')) detail(row.dataset.id, row.dataset.doc); }));
         document.querySelectorAll('.oc-pdf').forEach(link => link.addEventListener('click', e => e.stopPropagation()));
         document.querySelectorAll('.oc-edit').forEach(button => button.addEventListener('click', e => { e.stopPropagation(); openEdit(button.dataset.edit); }));
-      } catch (e) { $('oc-alert').textContent = e.message; $('oc-alert').hidden = false; $('oc-body').innerHTML = '<tr><td colspan="9" class="oc-empty">Sin información disponible.</td></tr>'; }
+      } catch (e) {
+        $('oc-alert').textContent = e.message; $('oc-alert').hidden = false; $('oc-body').innerHTML = '<tr><td colspan="9" class="oc-empty">Sin información disponible.</td></tr>';
+        if ($('oc-mobile-list')) $('oc-mobile-list').innerHTML = `<div class="alm-m-empty">${esc(e.message || 'Sin información disponible.')}</div>`;
+      }
     }
     async function detail(id, doc) {
       $('oc-modal-title').textContent = doc; $('oc-detail-body').innerHTML = '<tr><td colspan="8" class="oc-empty">Cargando detalle…</td></tr>'; $('#oc-detail-modal'); window.jQuery('#oc-detail-modal').modal('show');
@@ -1058,6 +1071,24 @@
     }
     $('oc-buscar').addEventListener('click', load); $('oc-config').addEventListener('click', openConfig); $('config-save').addEventListener('click', saveConfig); $('config-warehouse-search').addEventListener('input', e => renderConfig(e.target.value)); $('oc-nueva').addEventListener('click', openNew); $('n-sync-products').addEventListener('click', () => syncProducts(true)); $('n-add').addEventListener('click', addItem); $('n-save').addEventListener('click', saveOrder); $('n-sucursal').addEventListener('change', filterWarehouses); $('n-fecha').addEventListener('change', () => { const d = new Date($('n-fecha').value + 'T00:00:00'); $('n-periodo').value = d.toLocaleString('es-PE', { month: 'long' }).toUpperCase() + ' ' + d.getFullYear(); loadExchangeRate(); }); $('n-find-provider').addEventListener('click', () => openLookup('Proveedor', catalogs?.proveedores, $('n-proveedor'))); $('n-proveedor-search').addEventListener('input', e => resolveProvider(e.target.value)); $('n-proveedor-search').addEventListener('keydown', e => { if (e.key === 'F2') { e.preventDefault(); openLookup('Proveedor', catalogs?.proveedores, $('n-proveedor')); } }); $('n-proveedor').addEventListener('change', e => { const p = catalogs?.proveedores.find(x => x[0] === e.target.value); if (p) { $('n-proveedor-search').value = providerLabel(p); $('n-direccion').value = p[3] || ''; } }); $('n-area-search').addEventListener('input', e => resolveArea(e.target.value)); $('n-pago-search').addEventListener('input', e => resolvePayment(e.target.value)); $('lookup-search').addEventListener('input', e => renderLookup(e.target.value));['oc-serie', 'oc-documento', 'oc-proveedor', 'oc-area'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); })); load();
   })();
+</script>
+{% include 'almacen_adjuntos/_modal.html' %}
+<script src="{% static 'almacen_adjuntos/attachments.js' %}?v=8"></script>
+<script>
+  if (window.AlmacenAdjuntos) {
+    window.AlmacenAdjuntos.initMobileBar({
+      containerId: 'oc-mobile-toolbar',
+      filtersSelector: '.oc-filters',
+      searchInputId: 'oc-documento',
+      providerInputId: 'oc-proveedor',
+      statusSelectId: 'oc-estado',
+      searchButtonId: 'oc-buscar'
+    });
+    if (window.__ocMobilePayload) {
+      window.AlmacenAdjuntos.renderMobileList(window.__ocMobilePayload);
+      window.AlmacenAdjuntos.refreshCounts('OC', window.__ocMobilePayload.items.map(function (o) { return o.id; }));
+    }
+  }
 </script>
 {% include 'base/footer.html' %}
 <script>

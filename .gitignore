@@ -1,9 +1,11 @@
 node_modules/
 runtime_secrets/
+runtime_storage/
 __pycache__/
 *.pycgit 
 *.pyc
 **/migrations/*.py
+!apps/almacen_adjuntos/migrations/*.py
 
 # JetBrains / PyCharm
 .idea/

@@ -1,0 +1,47 @@
+from reports.settings import *  # noqa: F401,F403
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': ':memory:',
+    },
+}
+
+MIGRATION_MODULES = {
+    'user': None,
+    'ALMACEN': None,
+    'rrhh': None,
+    'TIC': None,
+    'inventory': None,
+    'line_celulares': None,
+    'boletas': None,
+    'contratos': None,
+    'contabilidad': None,
+    'COSTOS': None,
+    'LOGISTICA': None,
+    'LEGAL': None,
+    'SEGURIDAD': None,
+    'CALIDAD': None,
+    'EVALUACIONES': None,
+    'APLICACIONES': None,
+    'RIEGO': None,
+    'PRODUCCIONUVA1': None,
+    'PRODUCCIONUVA2': None,
+    'PRODUCCIONPALTA': None,
+    'GERENCIA': None,
+    'GERENCIA_PRODUCCION': None,
+    'RIEGO_PALTA': None,
+    'RIEGO_UVA': None,
+    'PresupuestoAgricola': None,
+    'cartillas_agricolas': None,
+    'CONTROLLER_PROD': None,
+    'SALUD': None,
+    'SST': None,
+    'FITOSANIDAD': None,
+    'script': None,
+    'ALIMENTACION': None,
+    'MARCADORES': None,
+    'home': None,
+    'login': None,
+    'powerbi': None,
+}

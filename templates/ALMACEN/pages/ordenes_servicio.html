@@ -17,6 +17,7 @@
     </div>
   </header>
 
+  <div id="os-mobile-toolbar" class="alm-m-toolbar"></div>
   <section class="os-panel os-filters">
     <div class="os-field"><label>Desde</label><input type="date" id="os-desde" class="form-control"></div>
     <div class="os-field"><label>Hasta</label><input type="date" id="os-hasta" class="form-control"></div>
@@ -83,6 +84,9 @@
           </tr>
         </tbody>
       </table>
+    </div>
+    <div id="os-mobile-list" class="alm-m-list">
+      <div class="alm-m-empty">Cargando información de NISIRA…</div>
     </div>
   </section>
 </div>
@@ -422,17 +426,44 @@
     function period(o) { if (!o.inicio && !o.fin) return '—'; return `${esc(o.inicio || '—')}<small class="d-block text-muted">hasta ${esc(o.fin || '—')}</small>`; }
     async function load() {
       $('os-alert').hidden = true; $('os-body').innerHTML = '<tr><td colspan="10" class="os-empty"><i class="fa fa-spinner fa-spin"></i> Consultando NISIRA…</td></tr>';
+      if ($('os-mobile-list')) $('os-mobile-list').innerHTML = '<div class="alm-m-empty"><i class="fas fa-spinner fa-spin mr-1"></i> Consultando NISIRA…</div>';
       // const q=new URLSearchParams({desde:$('os-desde').value,hasta:$('os-hasta').value,estado:$('os-estado').value,proveedor:$('os-proveedor').value,area:$('os-area').value});
       const q = new URLSearchParams({ desde: $('os-desde').value, hasta: $('os-hasta').value, estado: $('os-estado').value, proveedor: $('os-proveedor').value, area: $('os-area').value, serie: $('os-serie').value, documento: $('os-documento').value });
       try {
         const r = await fetch(`{% url 'api_almacen_ordenes_servicio' %}?${q}`), x = await r.json(); if (!r.ok || !x.success) throw new Error(x.message || 'No se pudo completar la consulta.'); const s = x.summary;
         $('os-total').textContent = s.ordenes; $('os-pendientes').textContent = s.pendientes; $('os-aprobadas').textContent = s.aprobadas; $('os-proveedores').textContent = s.proveedores; $('os-importe').innerHTML = `S/ ${money.format(s.total_soles)}<small class="d-block">US$ ${money.format(s.total_dolares)}</small>`; $('os-count').textContent = `${s.ordenes} registros recientes`;
-        $('os-body').innerHTML = x.data.length ? x.data.map(o => `<tr class="os-row" data-id="${esc(o.id)}" data-doc="${esc(o.documento)}"><td>${esc(o.fecha)}</td><td><strong>${esc(o.documento)}</strong></td><td>${esc(o.proveedor)}<small class="d-block text-muted">${esc(o.ruc)}</small></td><td>${esc(o.area) || '—'}</td><td>${period(o)}</td><td><span class="os-status ${esc(o.codigo_estado)}">${esc(o.estado)}</span></td><td>${esc(o.moneda)}</td><td class="text-right"><strong>${money.format(o.total)}</strong></td><td class="text-center">${esc(o.items)}</td><td class="text-center"><a class="btn btn-sm os-pdf" href="${esc(pdfBase.replace('ID_SERVICIO', encodeURIComponent(o.id)))}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a></td></tr>`).join('') : '<tr><td colspan="10" class="os-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
-        document.querySelectorAll('.os-row').forEach(row => row.addEventListener('click', e => { if (!e.target.closest('a')) showDetail(row.dataset.id, row.dataset.doc); }));
-      } catch (e) { $('os-alert').textContent = e.message; $('os-alert').hidden = false; $('os-body').innerHTML = '<tr><td colspan="10" class="os-empty">No fue posible cargar la información.</td></tr>'; }
+        $('os-body').innerHTML = x.data.length ? x.data.map(o => `<tr class="os-row" data-id="${esc(o.id)}" data-doc="${esc(o.documento)}"><td data-label="Fecha">${esc(o.fecha)}</td><td data-label="Documento"><strong>${esc(o.documento)}</strong></td><td data-label="Proveedor">${esc(o.proveedor)}<small class="d-block text-muted">${esc(o.ruc)}</small></td><td data-label="Área">${esc(o.area) || '—'}</td><td data-label="Periodo">${period(o)}</td><td data-label="Estado"><span class="os-status ${esc(o.codigo_estado)}">${esc(o.estado)}</span></td><td data-label="Moneda">${esc(o.moneda)}</td><td data-label="Importe" class="text-right"><strong>${money.format(o.total)}</strong></td><td data-label="Ítems" class="text-center">${esc(o.items)}</td><td data-label="Acciones" class="text-center"><div class="os-actions"><a class="btn btn-sm os-pdf" href="${esc(pdfBase.replace('ID_SERVICIO', encodeURIComponent(o.id)))}" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> PDF</a><button type="button" class="btn btn-sm alm-adj-btn alm-adj-evidencia" data-order-type="OS" data-order-id="${esc(o.id)}" data-order-number="${esc(o.documento)}" data-attachment-type="EVIDENCIA" title="Evidencias de servicio"><i class="fas fa-camera"></i> Evidencias <span class="alm-adj-badge" data-count-key="OS|${esc(o.id)}|EVIDENCIA" data-empty="1"></span></button></div></td></tr>`).join('') : '<tr><td colspan="10" class="os-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
+        window.__osMobilePayload = { containerId: 'os-mobile-list', orderType: 'OS', items: x.data, pdfBase, pdfToken: 'ID_SERVICIO', onDetail: showDetail };
+        if (window.AlmacenAdjuntos) {
+          window.AlmacenAdjuntos.renderMobileList(window.__osMobilePayload);
+          window.AlmacenAdjuntos.refreshCounts('OS', x.data.map(o => o.id));
+        }
+        document.querySelectorAll('.os-row').forEach(row => row.addEventListener('click', e => { if (!e.target.closest('a, button')) showDetail(row.dataset.id, row.dataset.doc); }));
+      } catch (e) {
+        $('os-alert').textContent = e.message; $('os-alert').hidden = false; $('os-body').innerHTML = '<tr><td colspan="10" class="os-empty">No fue posible cargar la información.</td></tr>';
+        if ($('os-mobile-list')) $('os-mobile-list').innerHTML = `<div class="alm-m-empty">${esc(e.message || 'No fue posible cargar la información.')}</div>`;
+      }
     }
     async function showDetail(id, doc) { $('os-modal-title').textContent = `Detalle ${doc}`; $('os-detail-body').innerHTML = '<tr><td colspan="10" class="os-empty"><i class="fa fa-spinner fa-spin"></i> Cargando…</td></tr>'; window.jQuery('#os-detail-modal').modal('show'); try { const r = await fetch(detailBase.replace('ID_SERVICIO', encodeURIComponent(id))), x = await r.json(); if (!r.ok || !x.success) throw new Error(x.message || 'No se pudo obtener el detalle.'); $('os-detail-body').innerHTML = x.data.length ? x.data.map(d => `<tr><td>${esc(d.item)}</td><td>${esc(d.codigo) || '—'}</td><td><strong>${esc(d.descripcion)}</strong></td><td>${esc(d.unidad)}</td><td>${esc(d.centro_costo) || '—'}</td><td class="text-right">${money.format(d.cantidad)}</td><td class="text-right">${money.format(d.precio_unitario)}</td><td class="text-right">${money.format(d.subtotal)}</td><td class="text-right">${money.format(d.impuesto)}</td><td class="text-right"><strong>${money.format(d.total)}</strong></td></tr>`).join('') : '<tr><td colspan="10" class="os-empty">La orden no contiene servicios.</td></tr>'; } catch (e) { $('os-detail-body').innerHTML = `<tr><td colspan="10" class="os-empty">${esc(e.message)}</td></tr>`; } }
     $('os-buscar').addEventListener('click', load);['os-serie', 'os-documento', 'os-proveedor', 'os-area'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); })); load();
   })();
+</script>
+{% include 'almacen_adjuntos/_modal.html' %}
+<script src="{% static 'almacen_adjuntos/attachments.js' %}?v=8"></script>
+<script>
+  if (window.AlmacenAdjuntos) {
+    window.AlmacenAdjuntos.initMobileBar({
+      containerId: 'os-mobile-toolbar',
+      filtersSelector: '.os-filters',
+      searchInputId: 'os-documento',
+      providerInputId: 'os-proveedor',
+      statusSelectId: 'os-estado',
+      searchButtonId: 'os-buscar'
+    });
+    if (window.__osMobilePayload) {
+      window.AlmacenAdjuntos.renderMobileList(window.__osMobilePayload);
+      window.AlmacenAdjuntos.refreshCounts('OS', window.__osMobilePayload.items.map(function (o) { return o.id; }));
+    }
+  }
 </script>
 {% include 'base/footer.html' %}
