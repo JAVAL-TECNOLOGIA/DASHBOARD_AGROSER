@@ -406,6 +406,28 @@ class OrdenCompraCrearView(OrdenCompraPermissionMixin, View):
                         VALUES ('001',?,?,?,?,?,?,?,?,0,0,0,0,0,0,?,?,0,?,?,GETDATE(),'N','PE',?,?,?,0,0,0,0,'',0,0,0,0)""",
                         [idcompra,str(indice).zfill(3),producto,'0',prod[0],prod[1],1 if tasa else 0,cantidad,precio,base,base,linea_total,tasa,impuesto,precio_sin_igv])
                         cursor.execute("UPDATE DORDENCOMPRA SET IDCONSUMIDOR=? WHERE IDEMPRESA='001' AND IDCOMPRA=? AND ITEM=?", [consumidor, idcompra, str(indice).zfill(3)])
+
+                    usuario_dashboard = str(request.user.get_username() or '').strip()
+                    if not usuario_dashboard or len(usuario_dashboard) > 20:
+                        raise ValueError('El usuario del dashboard no se puede registrar en el historial (máximo 20 caracteres).')
+                    cursor.execute("SELECT dbo.DEVUELVE_ID(?)", ['LOG'])
+                    fila_idlog = cursor.fetchone()
+                    idlog = str(fila_idlog[0] or '').strip() if fila_idlog else ''
+                    if not idlog:
+                        raise ValueError('NISIRA no generó el identificador del historial de la orden.')
+
+                    idempresa = '001'
+                    idtabla = f"{idempresa}{idcompra.strip()}"
+                    cursor.execute("""
+                        INSERT INTO LOGTABLAS
+                        (IDEMPRESA,IDLOG,ITEM,TABLA,IDCAMPO,CAMPOCLAVE,IDTABLA,EVENTO,
+                         VALORANTERIOR,VALORACTUAL,IDUSUARIO,MAQUINA,FECHACREACION,VENTANA)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,GETDATE(),?)
+                    """, [
+                        idempresa, idlog, '0001', 'OrdenCompra', None,
+                        'idempresa+ idcompra', idtabla, 'NUEVO', None, '',
+                        usuario_dashboard, 'JAVAL-AGRO', 'EDT_ORDENCOMPRAS',
+                    ])
                     cursor.execute('COMMIT TRANSACTION')
                 except Exception:
                     cursor.execute('ROLLBACK TRANSACTION')
