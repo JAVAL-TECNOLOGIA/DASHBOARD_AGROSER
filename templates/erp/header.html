@@ -27,8 +27,8 @@
     <link href="{% static 'assets/plugins/animate/animate.min.css' %}" rel="stylesheet">
     <link href="{% static 'assets/css/default/style.min.css' %}" rel="stylesheet">
     <link href="{% static 'assets/css/default/style-responsive.min.css' %}" rel="stylesheet">
-    <link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.2" rel="stylesheet">
-    <link href="{% static 'core/css/javal-erp-market.css' %}?v=1.0.1" rel="stylesheet">
+    <link href="{% static 'core/css/javal-agro-enterprise.css' %}?v=2.1.3" rel="stylesheet">
+    <link href="{% static 'core/css/javal-erp-market.css' %}?v=1.0.6" rel="stylesheet">
     {% block css %}{% endblock %}
 </head>
 <body class="javal-market-shell">
@@ -43,15 +43,6 @@
             </div>
             <div class="javal-header-actions">
                 <button type="button" class="javal-header-action" id="javal-theme-toggle" aria-label="Cambiar tema"><i class="fa fa-sun"></i></button>
-                <div class="javal-notification-wrap">
-                    <button type="button" class="javal-header-action" id="javal-notification-toggle" aria-label="Notificaciones" aria-expanded="false"><i class="fa fa-bell"></i><span class="javal-notification-dot"></span></button>
-                    <div class="javal-market-popover" id="javal-notification-panel" hidden>
-                        <div class="javal-popover-head"><strong>Notificaciones</strong><small>Actividad del sistema</small></div>
-                        <div class="javal-popover-item"><span><i class="fa fa-check"></i></span><div><strong>Sistema disponible</strong><small>Todos los módulos están operativos.</small></div></div>
-                        <div class="javal-popover-empty">No hay alertas pendientes</div>
-                    </div>
-                </div>
-                <a class="javal-header-action javal-help" href="javascript:;" aria-label="Ayuda"><i class="fa fa-question"></i></a>
                 <div class="dropdown javal-user-menu">
                     <a href="javascript:;" class="dropdown-toggle" data-toggle="dropdown" aria-label="Menú de usuario">
                         <span class="javal-user-photo">{{ user.first_name|slice:':1' }}{{ user.last_name|slice:':1' }}</span>

@@ -9,8 +9,6 @@
     var collapse = document.getElementById('javal-sidebar-collapse');
     var search = document.getElementById('javal-market-search');
     var themeToggle = document.getElementById('javal-theme-toggle');
-    var notificationToggle = document.getElementById('javal-notification-toggle');
-    var notificationPanel = document.getElementById('javal-notification-panel');
 
     function setMobileMenu(open) {
         body.classList.toggle('javal-mobile-sidebar-open', open);
@@ -35,11 +33,25 @@
         });
     });
 
+    function syncSidebarCollapseControl() {
+        if (!collapse) return;
+        var isCollapsed = body.classList.contains('javal-sidebar-collapsed');
+        var label = isCollapsed ? 'Expandir menú' : 'Contraer menú';
+        var icon = collapse.querySelector('i');
+        if (icon) icon.className = isCollapsed ? 'fa fa-angle-double-right' : 'fa fa-angle-double-left';
+        collapse.setAttribute('aria-label', label);
+        collapse.setAttribute('title', label);
+        collapse.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        var text = collapse.querySelector('span');
+        if (text) text.textContent = label;
+    }
     if (collapse) collapse.addEventListener('click', function () {
         body.classList.toggle('javal-sidebar-collapsed');
         try { localStorage.setItem('javal-sidebar-collapsed-v2', body.classList.contains('javal-sidebar-collapsed') ? '1' : '0'); } catch (error) {}
+        syncSidebarCollapseControl();
     });
     try { if (localStorage.getItem('javal-sidebar-collapsed-v2') === '1' && window.innerWidth >= 1100) body.classList.add('javal-sidebar-collapsed'); } catch (error) {}
+    syncSidebarCollapseControl();
 
     function updateThemeIcon() {
         if (!themeToggle) return;
@@ -53,21 +65,6 @@
         updateThemeIcon();
     });
     updateThemeIcon();
-
-    if (notificationToggle && notificationPanel) {
-        notificationToggle.addEventListener('click', function (event) {
-            event.stopPropagation();
-            var open = notificationPanel.hasAttribute('hidden');
-            notificationPanel.toggleAttribute('hidden', !open);
-            notificationToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        document.addEventListener('click', function (event) {
-            if (!notificationPanel.contains(event.target) && event.target !== notificationToggle) {
-                notificationPanel.setAttribute('hidden', '');
-                notificationToggle.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
 
     function filterMenu() {
         if (!search || !sidebar) return;

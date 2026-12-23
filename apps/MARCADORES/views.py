@@ -89,6 +89,8 @@ def _eligible_meal_workers(documents, service_date, meal_type):
     if not documents:
         return {}
     current_time = timezone.localtime().time()
+    if meal_type == 'LUNCH' and current_time < LUNCH_STANDARD_CUTOFF:
+        return {}
     if meal_type in {'DINNER', 'SNACK'} and current_time < DINNER_ELIGIBILITY_TIME:
         return {}
     placeholders = ','.join('?' for _ in documents)
@@ -1143,12 +1145,16 @@ def obtener_asistencias(request):
                     ,'ALMUERZO_CONSUMIDO': meal_key + ('LUNCH',) in consumed_meals
                     ,'CENA_CONSUMIDA': meal_key + ('DINNER',) in consumed_meals
                     ,'LONCHE_CONSUMIDO': meal_key + ('SNACK',) in consumed_meals
+                    # ,'ALMUERZO_ELEGIBLE': bool(
+                    #     meal_enabled and row_date == meal_summary_date
+                    #     and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
+                    # )
                     ,'ALMUERZO_ELEGIBLE': bool(
-                        meal_enabled and row_date == meal_summary_date
+                        meal_enabled and is_today and current_time >= LUNCH_STANDARD_CUTOFF
                         and row[3] and row[3] <= LUNCH_STANDARD_CUTOFF
                     )
                     ,'ALMUERZO_REQUIERE_AUTORIZACION': bool(
-                        meal_enabled and row_date == meal_summary_date
+                        meal_enabled and is_today
                         and row[3] and row[3] > LUNCH_STANDARD_CUTOFF
                     )
                     ,'CENA_ELEGIBLE': bool(

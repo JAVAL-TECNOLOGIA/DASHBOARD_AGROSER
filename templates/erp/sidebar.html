@@ -2,7 +2,6 @@
 <aside id="sidebar" class="javal-market-sidebar" aria-label="Navegación principal">
     <div class="javal-sidebar-brand">
         <a href="{% url 'home' %}" aria-label="JAVAL AGRO Inicio"><img src="{% static 'assets/img/logo/javal-agro-logo-hd.png' %}" alt="JAVAL AGRO"></a>
-        <button type="button" id="javal-sidebar-collapse" aria-label="Contraer menú"><i class="fa fa-angle-double-left"></i></button>
     </div>
     <div class="javal-sidebar-profile">
         <span class="javal-profile-avatar">{{ user.first_name|slice:':1' }}{{ user.last_name|slice:':1' }}</span>
@@ -41,5 +40,8 @@
         </ul>
         <div class="javal-menu-empty" hidden>No se encontraron módulos.</div>
     </nav>
+    <button type="button" id="javal-sidebar-collapse" class="javal-sidebar-collapse" aria-label="Contraer menú" aria-controls="javal-sidebar-nav" aria-expanded="true" title="Contraer menú">
+        <i class="fa fa-angle-double-left" aria-hidden="true"></i><span>Contraer menú</span>
+    </button>
     <div class="javal-sidebar-footer"><span class="javal-system-status"><i></i>Sistema operativo</span><small>JAVAL AGRO Enterprise</small></div>
 </aside>

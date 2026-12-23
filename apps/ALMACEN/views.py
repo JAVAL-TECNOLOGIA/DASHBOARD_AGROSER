@@ -406,6 +406,28 @@ class OrdenCompraCrearView(OrdenCompraPermissionMixin, View):
                         VALUES ('001',?,?,?,?,?,?,?,?,0,0,0,0,0,0,?,?,0,?,?,GETDATE(),'N','PE',?,?,?,0,0,0,0,'',0,0,0,0)""",
                         [idcompra,str(indice).zfill(3),producto,'0',prod[0],prod[1],1 if tasa else 0,cantidad,precio,base,base,linea_total,tasa,impuesto,precio_sin_igv])
                         cursor.execute("UPDATE DORDENCOMPRA SET IDCONSUMIDOR=? WHERE IDEMPRESA='001' AND IDCOMPRA=? AND ITEM=?", [consumidor, idcompra, str(indice).zfill(3)])
+
+                    usuario_dashboard = str(request.user.get_username() or '').strip()
+                    if not usuario_dashboard or len(usuario_dashboard) > 20:
+                        raise ValueError('El usuario del dashboard no se puede registrar en el historial (máximo 20 caracteres).')
+                    cursor.execute("SELECT dbo.DEVUELVE_ID(?)", ['LOG'])
+                    fila_idlog = cursor.fetchone()
+                    idlog = str(fila_idlog[0] or '').strip() if fila_idlog else ''
+                    if not idlog:
+                        raise ValueError('NISIRA no generó el identificador del historial de la orden.')
+
+                    idempresa = '001'
+                    idtabla = f"{idempresa}{idcompra.strip()}"
+                    cursor.execute("""
+                        INSERT INTO LOGTABLAS
+                        (IDEMPRESA,IDLOG,ITEM,TABLA,IDCAMPO,CAMPOCLAVE,IDTABLA,EVENTO,
+                         VALORANTERIOR,VALORACTUAL,IDUSUARIO,MAQUINA,FECHACREACION,VENTANA)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,GETDATE(),?)
+                    """, [
+                        idempresa, idlog, '0001', 'OrdenCompra', None,
+                        'idempresa+ idcompra', idtabla, 'NUEVO', None, '',
+                        usuario_dashboard, 'JAVAL-AGRO', 'EDT_ORDENCOMPRAS',
+                    ])
                     cursor.execute('COMMIT TRANSACTION')
                 except Exception:
                     cursor.execute('ROLLBACK TRANSACTION')
@@ -1005,6 +1027,8 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
         area = request.GET.get('area', '').strip()
         serie = request.GET.get('serie', '').strip()
         documento = request.GET.get('documento', '').strip()
+        sucursal = request.GET.get('sucursal', '').strip()
+        almacen = request.GET.get('almacen', '').strip()
         condiciones = []
         parametros = []
         if documento:
@@ -1026,6 +1050,12 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
         if area:
             condiciones.append('A.DESCRIPCION LIKE ?')
             parametros.append('%' + area + '%')
+        if sucursal:
+            condiciones.append('OS.IDSUCURSAL = ?')
+            parametros.append(sucursal)
+        if almacen:
+            condiciones.append('OS.IDALMACEN = ?')
+            parametros.append(almacen)
 
         consulta = f"""
             SELECT TOP 200
@@ -1035,13 +1065,19 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
                 M.DESCRIPCION AS MONEDA, OS.TOTAL, OS.IDESTADO,
                 E.DESCRIPCION AS ESTADO, FP.DESCRIPCION AS FORMA_PAGO,
                 OS.SOLICITADO, COUNT(D.ITEM) AS ITEMS,
-                OS.FECHAINICIO, OS.FECHAFIN
+                OS.FECHAINICIO, OS.FECHAFIN,
+                OS.IDSUCURSAL, S.DESCRIPCION AS SUCURSAL,
+                OS.IDALMACEN, AL.DESCRIPCION AS ALMACEN
             FROM ORDENSERVICIO OS
             LEFT JOIN DORDENSERVICIO D
               ON D.IDEMPRESA=OS.IDEMPRESA AND D.IDSERVICIO=OS.IDSERVICIO
             LEFT JOIN CLIEPROV CP
               ON CP.IDEMPRESA=OS.IDEMPRESA AND CP.IDCLIEPROV=OS.IDCLIEPROV
             LEFT JOIN AREAS A ON A.IDAREA=OS.IDAREA
+            LEFT JOIN SUCURSALES S
+              ON S.IDEMPRESA=OS.IDEMPRESA AND S.IDSUCURSAL=OS.IDSUCURSAL
+            LEFT JOIN ALMACENES AL
+              ON AL.IDEMPRESA=OS.IDEMPRESA AND AL.IDSUCURSAL=OS.IDSUCURSAL AND AL.IDALMACEN=OS.IDALMACEN
             LEFT JOIN MONEDAS M ON M.IDMONEDA=OS.IDMONEDA
             LEFT JOIN ESTADOS E ON E.IDESTADO=OS.IDESTADO
             LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OS.IDFPAGO
@@ -1049,11 +1085,22 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
             GROUP BY OS.IDSERVICIO, OS.FECHA, OS.SERIE, OS.NUMERO,
                 CP.RAZON_SOCIAL, CP.RUC, A.DESCRIPCION, M.DESCRIPCION,
                 OS.TOTAL, OS.IDESTADO, E.DESCRIPCION, FP.DESCRIPCION,
-                OS.SOLICITADO, OS.FECHAINICIO, OS.FECHAFIN
+                OS.SOLICITADO, OS.FECHAINICIO, OS.FECHAFIN,
+                OS.IDSUCURSAL, S.DESCRIPCION, OS.IDALMACEN, AL.DESCRIPCION
             ORDER BY OS.SERIE DESC, TRY_CAST(OS.NUMERO AS BIGINT) DESC, OS.NUMERO DESC
         """
         try:
             with connection_donluis.cursor() as cursor:
+                cursor.execute("""
+                    SELECT RTRIM(ISNULL(S.IDSUCURSAL,'')), RTRIM(ISNULL(S.DESCRIPCION,'')),
+                           RTRIM(ISNULL(AL.IDALMACEN,'')), RTRIM(ISNULL(AL.DESCRIPCION,''))
+                    FROM SUCURSALES S
+                    LEFT JOIN ALMACENES AL
+                      ON AL.IDEMPRESA=S.IDEMPRESA AND AL.IDSUCURSAL=S.IDSUCURSAL
+                    WHERE S.IDEMPRESA='001'
+                    ORDER BY S.IDSUCURSAL, AL.IDALMACEN
+                """)
+                catalogo_destinos = cursor.fetchall()
                 cursor.execute(consulta, parametros)
                 filas = cursor.fetchall()
         except Exception:
@@ -1100,7 +1147,27 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
                 'items': fila[12] or 0,
                 'inicio': fila[13].strftime('%Y-%m-%d %H:%M') if fila[13] else '',
                 'fin': fila[14].strftime('%Y-%m-%d %H:%M') if fila[14] else '',
+                'id_sucursal': limpiar(fila[15]),
+                'sucursal': limpiar(fila[16]),
+                'id_almacen': limpiar(fila[17]),
+                'almacen': limpiar(fila[18]),
             })
+
+        sucursales = {}
+        almacenes = []
+        for fila in catalogo_destinos:
+            id_sucursal = limpiar(fila[0])
+            nombre_sucursal = limpiar(fila[1])
+            id_almacen = limpiar(fila[2])
+            nombre_almacen = limpiar(fila[3])
+            if id_sucursal:
+                sucursales[id_sucursal] = nombre_sucursal
+            if id_sucursal and id_almacen:
+                almacenes.append({
+                    'id': id_almacen,
+                    'nombre': nombre_almacen,
+                    'id_sucursal': id_sucursal,
+                })
 
         return JsonResponse({
             'success': True,
@@ -1114,6 +1181,13 @@ class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
                 'total_dolares': float(total_dolares),
             },
             'limit': 200,
+            'filters': {
+                'sucursales': [
+                    {'id': codigo, 'nombre': nombre}
+                    for codigo, nombre in sucursales.items()
+                ],
+                'almacenes': almacenes,
+            },
         })
 
 
@@ -1121,6 +1195,29 @@ class OrdenServicioDetalleView(OrdenCompraPermissionMixin, View):
     """Detalle valorizado y centros de costo de una orden de servicio."""
 
     def get(self, request, idservicio, *args, **kwargs):
+        consulta_cabecera = """
+            SELECT CONCAT(RTRIM(ISNULL(OS.SERIE,'')), '-', RTRIM(ISNULL(OS.NUMERO,''))),
+                   RTRIM(ISNULL(OS.IDSUCURSAL,'')), RTRIM(ISNULL(S.DESCRIPCION,'')),
+                   RTRIM(ISNULL(OS.IDALMACEN,'')), RTRIM(ISNULL(AL.DESCRIPCION,'')),
+                   RTRIM(ISNULL(A.DESCRIPCION,'')), RTRIM(ISNULL(OS.SOLICITADO,'')),
+                   RTRIM(ISNULL(CP.RAZON_SOCIAL,'')), RTRIM(ISNULL(CP.RUC,'')),
+                   RTRIM(ISNULL(FP.DESCRIPCION,'')), RTRIM(ISNULL(M.DESCRIPCION,'')),
+                   ISNULL(OS.TIPOCAMBIO,0), ISNULL(OS.MANOOBRA,0),
+                   ISNULL(OS.IMPUESTO,0), ISNULL(OS.TOTAL,0), RTRIM(ISNULL(OS.IDESTADO,'')),
+                   RTRIM(ISNULL(E.DESCRIPCION,''))
+            FROM ORDENSERVICIO OS
+            LEFT JOIN SUCURSALES S
+              ON S.IDEMPRESA=OS.IDEMPRESA AND S.IDSUCURSAL=OS.IDSUCURSAL
+            LEFT JOIN ALMACENES AL
+              ON AL.IDEMPRESA=OS.IDEMPRESA AND AL.IDSUCURSAL=OS.IDSUCURSAL AND AL.IDALMACEN=OS.IDALMACEN
+            LEFT JOIN AREAS A ON A.IDAREA=OS.IDAREA
+            LEFT JOIN CLIEPROV CP
+              ON CP.IDEMPRESA=OS.IDEMPRESA AND CP.IDCLIEPROV=OS.IDCLIEPROV
+            LEFT JOIN FORMA_PAGO FP ON FP.IDFPAGO=OS.IDFPAGO
+            LEFT JOIN MONEDAS M ON M.IDMONEDA=OS.IDMONEDA
+            LEFT JOIN ESTADOS E ON E.IDESTADO=OS.IDESTADO
+            WHERE OS.IDEMPRESA='001' AND OS.IDSERVICIO=?
+        """
         consulta = """
             SELECT D.ITEM, RTRIM(ISNULL(D.IDPRODUCTO,'')),
                    RTRIM(ISNULL(D.DESCRIPCION,'')), RTRIM(ISNULL(D.IDMEDIDA,'')),
@@ -1138,6 +1235,10 @@ class OrdenServicioDetalleView(OrdenCompraPermissionMixin, View):
         """
         try:
             with connection_donluis.cursor() as cursor:
+                cursor.execute(consulta_cabecera, [idservicio])
+                cabecera = cursor.fetchone()
+                if not cabecera:
+                    return JsonResponse({'success': False, 'message': 'Orden de servicio no encontrada.'}, status=404)
                 cursor.execute(consulta, [idservicio])
                 filas = cursor.fetchall()
         except Exception:
@@ -1156,7 +1257,26 @@ class OrdenServicioDetalleView(OrdenCompraPermissionMixin, View):
             'impuesto': float(fila[9] or 0),
             'total': float(fila[10] or 0),
         } for fila in filas]
-        return JsonResponse({'success': True, 'data': detalle})
+        cabecera_limpia = {
+            'documento': limpiar(cabecera[0]).strip(' -'),
+            'id_sucursal': limpiar(cabecera[1]),
+            'sucursal': limpiar(cabecera[2]),
+            'id_almacen': limpiar(cabecera[3]),
+            'almacen': limpiar(cabecera[4]),
+            'area': limpiar(cabecera[5]),
+            'responsable': limpiar(cabecera[6]),
+            'proveedor': limpiar(cabecera[7]),
+            'ruc': limpiar(cabecera[8]),
+            'forma_pago': limpiar(cabecera[9]),
+            'moneda': limpiar(cabecera[10]),
+            'tipo_cambio': float(cabecera[11] or 0),
+            'subtotal': float(cabecera[12] or 0),
+            'impuesto': float(cabecera[13] or 0),
+            'total': float(cabecera[14] or 0),
+            'codigo_estado': limpiar(cabecera[15]),
+            'estado': OrdenCompraDataView.ESTADOS.get(limpiar(cabecera[15]), limpiar(cabecera[16])),
+        }
+        return JsonResponse({'success': True, 'order': cabecera_limpia, 'data': detalle})
 
 
 class OrdenServicioPdfView(OrdenCompraPdfView):

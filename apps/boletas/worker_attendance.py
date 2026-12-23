@@ -93,11 +93,19 @@ class WorkerAttendanceService:
     def meal_eligibility_from_shifts(shifts, service_date, current_at=None):
         """Calcula alimentación usando jornadas ya consultadas, sin repetir SQL."""
         workday_shifts = [item for item in shifts if item["entry_date"] == service_date]
-        lunch = any(
-            item["entry_time"] is not None and item["entry_time"] <= LUNCH_ELIGIBILITY_TIME
-            for item in workday_shifts
-        )
         now = current_at or timezone.localtime()
+        # lunch = any(
+        #     item["entry_time"] is not None and item["entry_time"] <= LUNCH_ELIGIBILITY_TIME
+        #     for item in workday_shifts
+        # )
+        lunch = bool(
+            service_date == now.date()
+            and now.time() >= LUNCH_ELIGIBILITY_TIME
+            and any(
+                item["entry_time"] is not None and item["entry_time"] <= LUNCH_ELIGIBILITY_TIME
+                for item in workday_shifts
+            )
+        )
         dinner_limit = datetime.combine(service_date, DINNER_ELIGIBILITY_TIME)
         dinner = bool(
             service_date == now.date()

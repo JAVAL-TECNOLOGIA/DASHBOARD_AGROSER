@@ -47,7 +47,7 @@ body:is(.javal-enterprise-shell,.javal-agro-shell) {
 :is(.javal-enterprise-shell,.javal-agro-shell) #sidebar,
 :is(.javal-enterprise-shell,.javal-agro-shell) #content { transition:margin .22s ease,left .22s ease; }
 :is(.javal-enterprise-shell,.javal-agro-shell) #header .navbar-header { align-items:center; display:flex !important; }
-:is(.javal-enterprise-shell,.javal-agro-shell) .ja-legacy-page-title { display:none !important; }
+:is(.javal-enterprise-shell,.javal-agro-shell,.javal-market-shell) .ja-legacy-page-title { display:none !important; }
 
 /* Utilidades operativas preservadas del sistema, normalizadas al nuevo tema. */
 :is(.javal-enterprise-shell,.javal-agro-shell) .col-search{max-width:175px;min-width:150px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-descrip{max-width:450px;min-width:300px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-show{max-width:155px;min-width:100px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-fecha-inicio,:is(.javal-enterprise-shell,.javal-agro-shell) .col-fecha-fin{max-width:150px;min-width:125px}:is(.javal-enterprise-shell,.javal-agro-shell) .col-show-data{max-width:125px;min-width:120px}
