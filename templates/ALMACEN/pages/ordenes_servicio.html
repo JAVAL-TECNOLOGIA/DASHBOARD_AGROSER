@@ -17,6 +17,7 @@
     </div>
   </header>
 
+  <div id="os-mobile-toolbar" class="alm-m-toolbar"></div>
   <section class="os-panel os-filters">
     <div class="os-field"><label>Desde</label><input type="date" id="os-desde" class="form-control"></div>
     <div class="os-field"><label>Hasta</label><input type="date" id="os-hasta" class="form-control"></div>
@@ -91,6 +92,9 @@
           </tr>
         </tbody>
       </table>
+    </div>
+    <div id="os-mobile-list" class="alm-m-list">
+      <div class="alm-m-empty">Cargando información de NISIRA…</div>
     </div>
   </section>
 </div>
@@ -731,6 +735,7 @@
     async function load() {
       $('os-alert').hidden = true;
       $('os-body').innerHTML = '<tr><td colspan="12" class="os-empty"><i class="fa fa-spinner fa-spin"></i> Consultando NISIRA…</td></tr>';
+      if ($('os-mobile-list')) $('os-mobile-list').innerHTML = '<div class="alm-m-empty"><i class="fas fa-spinner fa-spin mr-1"></i> Consultando NISIRA…</div>';
       const q = new URLSearchParams({
         desde: $('os-desde').value,
         hasta: $('os-hasta').value,
@@ -766,13 +771,19 @@
           <td>${esc(o.moneda)}</td>
           <td class="text-right"><strong>${money.format(o.total)}</strong></td>
           <td class="text-center">${esc(o.items)}</td>
-          <td class="text-center"><a class="btn btn-sm os-pdf" href="${esc(pdfBase.replace('ID_SERVICIO', encodeURIComponent(o.id)))}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a></td>
+          <td class="text-center"><div class="os-actions"><a class="btn btn-sm os-pdf" href="${esc(pdfBase.replace('ID_SERVICIO', encodeURIComponent(o.id)))}" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> PDF</a><button type="button" class="btn btn-sm alm-adj-btn alm-adj-evidencia" data-order-type="OS" data-order-id="${esc(o.id)}" data-order-number="${esc(o.documento)}" data-attachment-type="EVIDENCIA" title="Evidencias de servicio"><i class="fas fa-camera"></i> Evidencias <span class="alm-adj-badge" data-count-key="OS|${esc(o.id)}|EVIDENCIA" data-empty="1"></span></button></div></td>
         </tr>`).join('') : '<tr><td colspan="12" class="os-empty">No hay órdenes para los filtros seleccionados.</td></tr>';
-        document.querySelectorAll('.os-row').forEach(row => row.addEventListener('click', e => { if (!e.target.closest('a')) showDetail(row.dataset.id, row.dataset.doc); }));
+        window.__osMobilePayload = { containerId: 'os-mobile-list', orderType: 'OS', items: x.data, pdfBase, pdfToken: 'ID_SERVICIO', onDetail: showDetail };
+        if (window.AlmacenAdjuntos) {
+          window.AlmacenAdjuntos.renderMobileList(window.__osMobilePayload);
+          window.AlmacenAdjuntos.refreshCounts('OS', x.data.map(o => o.id));
+        }
+        document.querySelectorAll('.os-row').forEach(row => row.addEventListener('click', e => { if (!e.target.closest('a, button')) showDetail(row.dataset.id, row.dataset.doc); }));
       } catch (e) {
         $('os-alert').textContent = e.message;
         $('os-alert').hidden = false;
         $('os-body').innerHTML = '<tr><td colspan="12" class="os-empty">No fue posible cargar la información.</td></tr>';
+        if ($('os-mobile-list')) $('os-mobile-list').innerHTML = `<div class="alm-m-empty">${esc(e.message || 'No fue posible cargar la información.')}</div>`;
       }
     }
 
@@ -827,5 +838,23 @@
     ['os-serie', 'os-documento', 'os-proveedor', 'os-area'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
     load();
   })();
+</script>
+{% include 'almacen_adjuntos/_modal.html' %}
+<script src="{% static 'almacen_adjuntos/attachments.js' %}?v=8"></script>
+<script>
+  if (window.AlmacenAdjuntos) {
+    window.AlmacenAdjuntos.initMobileBar({
+      containerId: 'os-mobile-toolbar',
+      filtersSelector: '.os-filters',
+      searchInputId: 'os-documento',
+      providerInputId: 'os-proveedor',
+      statusSelectId: 'os-estado',
+      searchButtonId: 'os-buscar'
+    });
+    if (window.__osMobilePayload) {
+      window.AlmacenAdjuntos.renderMobileList(window.__osMobilePayload);
+      window.AlmacenAdjuntos.refreshCounts('OS', window.__osMobilePayload.items.map(function (o) { return o.id; }));
+    }
+  }
 </script>
 {% include 'base/footer.html' %}

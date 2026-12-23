@@ -62,6 +62,17 @@ PDF_MEDIA_ROOT = str(BASE_DIR / 'media')  # Convertir a cadena de texto
 MEDIA_URL = '/media/'
 MEDIA_ROOT = str(BASE_DIR / 'media')  # Convertir a cadena de texto
 
+# Carpeta local de adjuntos de almacén (evidencias y guías de remisión OC/OS).
+# Para mover a otro disco o carpeta sincronizada
+# definir la variable de entorno ALMACEN_ATTACHMENTS_ROOT.
+ALMACEN_STORAGE_BACKEND = os.getenv('ALMACEN_STORAGE_BACKEND', 'local')
+ALMACEN_ATTACHMENTS_ROOT = os.getenv(
+    'ALMACEN_ATTACHMENTS_ROOT',
+    # str(BASE_DIR / 'runtime_storage' / 'almacen_adjuntos'),
+    r'C:\Users\PC\OneDrive\Datos adjuntos',
+)
+ALMACEN_ATTACHMENT_MAX_BYTES = int(os.getenv('ALMACEN_ATTACHMENT_MAX_BYTES', str(15 * 1024 * 1024)))
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/2.1/howto/deployment/checklist/
 
@@ -126,6 +137,7 @@ INSTALLED_APPS = [
     'apps.boletas',
     'apps.contratos',
     'apps.ALIMENTACION',
+    'apps.almacen_adjuntos',
 
 ]
 
