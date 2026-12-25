@@ -23,13 +23,33 @@
         if (window.innerWidth < 768 && event.target.closest('a')) setMobileMenu(false);
     });
 
+    function closeOtherSubmenus(activeItem) {
+        if (!sidebar) return;
+        sidebar.querySelectorAll('.javal-sidebar-nav li.has-sub.open').forEach(function (other) {
+            if (other === activeItem) return;
+            other.classList.remove('open');
+            var otherToggle = other.querySelector('.javal-sub-toggle');
+            if (otherToggle) otherToggle.setAttribute('aria-expanded', 'false');
+        });
+    }
+
     document.querySelectorAll('.javal-sub-toggle').forEach(function (button) {
         button.addEventListener('click', function () {
             var item = button.closest('.has-sub');
-            if (item) {
-                item.classList.toggle('open');
-                button.setAttribute('aria-expanded', item.classList.contains('open') ? 'true' : 'false');
+            if (!item) return;
+            if (body.classList.contains('javal-sidebar-collapsed') && window.innerWidth >= 768) {
+                body.classList.remove('javal-sidebar-collapsed');
+                try { localStorage.setItem('javal-sidebar-collapsed-v2', '0'); } catch (error) {}
+                syncSidebarCollapseControl();
+                closeOtherSubmenus(item);
+                item.classList.add('open');
+                button.setAttribute('aria-expanded', 'true');
+                return;
             }
+            var willOpen = !item.classList.contains('open');
+            closeOtherSubmenus(willOpen ? item : null);
+            item.classList.toggle('open', willOpen);
+            button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
     });
 
@@ -74,7 +94,17 @@
             var matches = !query || item.textContent.toLocaleLowerCase('es').indexOf(query) !== -1;
             item.style.display = matches ? '' : 'none';
             if (matches) visible += 1;
-            if (query && matches && item.classList.contains('has-sub')) item.classList.add('open');
+            if (item.classList.contains('has-sub')) {
+                var toggle = item.querySelector('.javal-sub-toggle');
+                if (query && matches) {
+                    item.classList.add('open');
+                    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                } else if (!query) {
+                    var shouldStayOpen = item.classList.contains('active');
+                    item.classList.toggle('open', shouldStayOpen);
+                    if (toggle) toggle.setAttribute('aria-expanded', shouldStayOpen ? 'true' : 'false');
+                }
+            }
         });
         var empty = sidebar.querySelector('.javal-menu-empty');
         if (empty) empty.toggleAttribute('hidden', !query || visible > 0);

@@ -356,8 +356,9 @@ $(document).ready(function() {
         return;
     }
     
-    // Configurar fecha actual por defecto
-    const hoy = new Date().toISOString().split('T')[0];
+    // Configurar fecha actual por defecto en hora local (evita salto de día UTC a las 7:00 p. m.)
+    const ahora = new Date();
+    const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
     if (!$('#filtro-fecha-inicio').val()) {
         $('#filtro-fecha-inicio').val(hoy);
     }
