@@ -4,143 +4,33 @@
 
 {% block css %}
 <link href="{% static 'assets/plugins/DataTables/media/css/dataTables.bootstrap.min.css' %}" rel="stylesheet" />
-<style>
-    .dataTables_wrapper .dataTables_length select {
-        padding: 4px 8px;
-        margin: 0 5px;
-    }
-    
-    .dataTables_wrapper .dataTables_info {
-        padding-top: 8px;
-        font-weight: 500;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button {
-        padding: 6px 12px;
-        margin-left: 2px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-        background: #007bff;
-        color: white !important;
-        border-color: #007bff;
-    }
-    
-    .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background: #f8f9fa;
-        border-color: #007bff;
-    }
-    
-    #info-registros {
-        border-left: 4px solid #17a2b8;
-        background-color: #f8f9fa;
-    }
-    
-    .table th {
-        background-color: #f8f9fa;
-        border-top: none;
-        font-weight: 600;
-    }
-    
-    .progress {
-        background-color: #e9ecef;
-    }
-    
-    .table-responsive {
-        border: 1px solid #dee2e6;
-        border-radius: 0.375rem;
-    }
-    .meal-consumption-filter-link { border: 0; border-radius: 999px; display: inline-flex; font-size: .72rem; font-weight: 700; margin-top: .45rem; padding: .25rem .55rem; text-decoration: none !important; }
-    .meal-consumption-filter-link.active { background: #dc3545; color: #fff !important; box-shadow: 0 3px 8px rgba(220,53,69,.25); }
-    .marker-toolbar {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(180px, 1fr));
-        gap: 14px;
-        margin: 0 0 18px !important;
-        padding: 18px;
-        background: #f8fafb;
-        border: 1px solid #e2e9ee;
-        border-radius: 12px;
-    }
-    .marker-toolbar > [class*="col-"] {
-        display: flex;
-        flex: none;
-        flex-direction: column;
-        justify-content: flex-end;
-        width: auto;
-        max-width: none;
-        min-width: 0;
-        margin: 0 !important;
-        padding: 0;
-    }
-    .marker-toolbar label {
-        min-height: 20px;
-        margin-bottom: 7px;
-        color: #42566d;
-        font-size: .76rem;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-    }
-    .marker-toolbar .form-control,
-    .marker-toolbar .btn {
-        height: 39px;
-        margin: 0;
-    }
-    .marker-toolbar .btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        white-space: nowrap;
-    }
-    .marker-toolbar .custom-control {
-        display: flex;
-        align-items: center;
-        min-height: 39px;
-        padding-top: 0 !important;
-        padding-bottom: 0;
-    }
-    .marker-toolbar .custom-control-label {
-        display: flex;
-        align-items: center;
-        min-height: 39px;
-        margin: 0;
-        font-size: .82rem;
-        letter-spacing: 0;
-        text-transform: none;
-    }
-    @media (max-width: 1399px) {
-        .marker-toolbar { grid-template-columns: repeat(4, minmax(170px, 1fr)); }
-    }
-    @media (max-width: 991px) {
-        .marker-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 575px) {
-        .marker-toolbar { grid-template-columns: 1fr; padding: 14px; }
-        .marker-toolbar .btn { width: 100%; }
-    }
-</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
+<link rel="stylesheet" href="{% static 'marcadores/css/marcaciones_sede.css' %}?v=1.0.0" />
 {% endblock %}
 
 <div id="content" class="content">
     <div class="panel panel-inverse">
-        <div class="panel-heading">
-            <h3 class="panel-title">
-                <i class="fa fa-list-alt"></i> Marcaciones.{% if sede %} - {{ sede.NOMBRE_SEDE }}{% endif %}
-            </h3>
-            <div class="panel-heading-btn">
-                <a href="{% url 'marcadores' %}" class="btn btn-default btn-sm">
+        <div class="panel-heading mk-header">
+            <div class="mk-header-left">
+                <span class="mk-header-icon"><i class="fa fa-clock"></i></span>
+                <div>
+                    <span class="mk-kicker">RRHH · Marcaciones</span>
+                    <div class="mk-title-row">
+                        <h3 class="mk-title">{% if sede %}{{ sede.NOMBRE_SEDE }}{% else %}Marcaciones por sede{% endif %}</h3>
+                        {% if sede %}<span class="mk-meta-chip"><i class="fa fa-building"></i> IDEMPRESA: {{ sede.IDEMPRESA }}</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="mk-header-actions">
+                <a href="{% url 'marcadores' %}" class="mk-btn-back">
                     <i class="fa fa-arrow-left"></i> Volver
                 </a>
                 {% if perms.CALIDAD.modulo_calidad %}
-                    {% if sede %}
-                    <a href="{% url 'marcador_escaner' sede.ID_SEDE %}" class="btn btn-success btn-sm">
-                        <i class="fa fa-barcode"></i> Escáner
-                    </a>
-                    {% endif %}
+                {% if sede %}
+                <a href="{% url 'marcador_escaner' sede.ID_SEDE %}" class="mk-btn-scan">
+                    <i class="fa fa-barcode"></i> Escáner
+                </a>
+                {% endif %}
                 {% endif %}
             </div>
         </div>
@@ -154,107 +44,129 @@
                 </a>
             </div>
             {% elif sede %}
-            <div class="alert alert-info">
-                <i class="fa fa-map-marker-alt"></i> <strong>Sede:</strong> {{ sede.NOMBRE_SEDE }} | 
-                <i class="fa fa-location-arrow"></i> <strong>IDEMPRESA:</strong> {{ sede.IDEMPRESA }}
+            <!-- Barra móvil: búsqueda en cliente + filtros colapsables -->
+            <div class="mk-mobile-bar" id="mk-mobile-bar">
+                <div class="mk-m-search-box">
+                    <i class="fa fa-search"></i>
+                    <input type="search" id="mk-mobile-search" placeholder="Buscar nombre, apellido o DNI…" autocomplete="off">
+                    <button type="button" id="mk-mobile-search-clear" class="mk-m-search-clear" hidden aria-label="Limpiar búsqueda">&times;</button>
+                </div>
+                <button type="button" id="mk-mobile-filters-toggle" class="mk-m-filter-btn" aria-expanded="false" aria-controls="mk-toolbar-card">
+                    <i class="fa fa-sliders-h"></i><span>Filtros</span>
+                </button>
             </div>
-            
-            <!-- Filtros -->
-            <div class="row mb-3 marker-toolbar">
-                <div class="col-md-2">
-                    <label for="filtro-fecha-inicio">Fecha Inicio:</label>
-                    <input type="date" id="filtro-fecha-inicio" class="form-control">
-                </div>
-                <div class="col-md-2">
-                    <label for="filtro-fecha-fin">Fecha Fin:</label>
-                    <input type="date" id="filtro-fecha-fin" class="form-control">
-                </div>
-                <div class="col-md-3">
-                    <label for="filtro-empresa">Empresa:</label>
-                    <select id="filtro-empresa" class="form-control">
-                        <option value="AGROSERVICE ICA SUR S.A.C." selected>AGROSERVICE ICA SUR S.A.C.</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label>&nbsp;</label>
-                    <button type="button" class="btn btn-primary btn-block" onclick="filtrarAsistencias()">
+
+            <!-- Filtros y herramientas -->
+            <section class="mk-toolbar-card" id="mk-toolbar-card">
+                <div class="mk-filter-row">
+                    <div class="mk-field">
+                        <label for="filtro-fecha-inicio">Fecha inicio</label>
+                        <div class="mk-date-wrap">
+                            <input type="date" id="filtro-fecha-inicio" class="form-control">
+                            <i class="fa fa-calendar mk-date-ico" aria-hidden="true"></i>
+                        </div>
+                    </div>
+                    <div class="mk-field">
+                        <label for="filtro-fecha-fin">Fecha fin</label>
+                        <div class="mk-date-wrap">
+                            <input type="date" id="filtro-fecha-fin" class="form-control">
+                            <i class="fa fa-calendar mk-date-ico" aria-hidden="true"></i>
+                        </div>
+                    </div>
+                    <div class="mk-field">
+                        <label for="filtro-empresa">Empresa</label>
+                        <select id="filtro-empresa" class="form-control">
+                            <option value="AGROSERVICE ICA SUR S.A.C." selected>AGROSERVICE ICA SUR S.A.C.</option>
+                        </select>
+                    </div>
+                    <button type="button" class="mk-btn-primary" onclick="filtrarAsistencias()">
                         <i class="fa fa-search"></i> Filtrar
                     </button>
                 </div>
-                <div class="col-md-2">
-                    <label>&nbsp;</label>
-                    <button type="button" class="btn btn-warning btn-block" onclick="exportarNisira()">
-                        <i class="fa fa-file-export"></i> TXT
-                    </button>
-                </div>
-                <div class="col-md-2">
-                    <label>&nbsp;</label>
-                    <button type="button" class="btn btn-success btn-block" onclick="exportarExcel()">
-                        <i class="fa fa-file-excel"></i> Excel
-                    </button>
-                </div>
-                {% if puede_sincronizar_erp %}
-                <div class="col-md-3">
-                    <label>&nbsp;</label>
-                    <button type="button" class="btn btn-info btn-block" id="btn-sincronizar-erp" onclick="sincronizarNisiraERP()">
-                        <i class="fa fa-sync-alt"></i> Sincronización ERP
-                    </button>
-                </div>
-                {% endif %}
-                {% if puede_editar_ingreso %}
-                <div class="col-md-3 mt-3">
-                    <div class="custom-control custom-switch pt-2">
-                        <input type="checkbox" class="custom-control-input" id="solo-incompletas">
-                        <label class="custom-control-label" for="solo-incompletas">Solo marcaciones sin salida</label>
+                <div class="mk-actions-bar">
+                    {% if puede_editar_ingreso %}
+                    <label class="mk-switch" for="solo-incompletas">
+                        <input type="checkbox" id="solo-incompletas">
+                        <span class="mk-switch-track"></span>
+                        <span class="mk-switch-text">Solo marcaciones sin salida</span>
+                    </label>
+                    {% endif %}
+                    <div class="mk-action-group">
+                        <button type="button" class="mk-tool-btn is-txt" onclick="exportarNisira()">
+                            <i class="fa fa-file-export"></i> TXT
+                        </button>
+                        <button type="button" class="mk-tool-btn is-excel" onclick="exportarExcel()">
+                            <i class="fa fa-file-excel"></i> Excel
+                        </button>
+                        {% if puede_sincronizar_erp %}
+                        <button type="button" class="mk-tool-btn is-erp" id="btn-sincronizar-erp"
+                            onclick="sincronizarNisiraERP()">
+                            <i class="fa fa-sync-alt"></i> Sincronización ERP
+                        </button>
+                        {% endif %}
+                        {% if puede_ver_historial %}
+                        <button type="button" class="mk-tool-btn is-history" onclick="abrirHistorial()">
+                            <i class="fa fa-history"></i> Historial
+                        </button>
+                        {% endif %}
                     </div>
                 </div>
-                {% endif %}
-                {% if puede_ver_historial %}
-                <div class="col-md-3 mt-3">
-                    <button type="button" class="btn btn-outline-secondary btn-block" onclick="abrirHistorial()">
-                        <i class="fa fa-history"></i> Historial de modificaciones
-                    </button>
-                </div>
-                {% endif %}
-            </div>
+            </section>
 
             {% if alimentacion_habilitada %}
-            <div class="row mb-3" id="resumen-alimentacion-dia">
-                <div class="col-xl-3 col-md-6 mb-2">
-                    <div class="card border-info h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Total de marcaciones</small><h3 class="mb-0" id="marcador-total-marcaciones">0</h3><small class="text-muted">Registros del filtro seleccionado</small></div>
-                            <i class="fa fa-id-card fa-2x text-info"></i>
+            <section class="mk-kpi-grid" id="resumen-alimentacion-dia">
+                <article class="mk-kpi is-total">
+                    <div class="mk-kpi-top">
+                        <div class="mk-kpi-body">
+                            <span class="mk-kpi-label">Total de marcaciones</span>
+                            <h3 class="mk-kpi-value" id="marcador-total-marcaciones">0</h3>
+                            <span class="mk-kpi-sub">Registros del filtro seleccionado</span>
                         </div>
+                        <span class="mk-kpi-icon"><i class="fa fa-id-card"></i></span>
                     </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-2">
-                    <div class="card border-warning h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Almuerzos a solicitar</small><h3 class="mb-0" id="marcador-almuerzos-solicitar">0</h3><small class="text-muted d-block">Habilitado desde las 11:00 a. m. (ingreso hasta 11:00 o autorización)</small><button type="button" class="btn btn-link text-danger meal-consumption-filter-link" data-filter="NO_LUNCH" aria-pressed="false"><i class="fa fa-user-times mr-1"></i>No almorzaron: <strong class="ml-1" id="marcador-no-almuerzo">0</strong></button></div>
-                            <i class="fa fa-utensils fa-2x text-warning"></i>
+                </article>
+                <article class="mk-kpi is-lunch">
+                    <div class="mk-kpi-top">
+                        <div class="mk-kpi-body">
+                            <span class="mk-kpi-label">Almuerzos a solicitar</span>
+                            <h3 class="mk-kpi-value" id="marcador-almuerzos-solicitar">0</h3>
+                            <span class="mk-kpi-sub">Desde las 11:00 a. m. (ingreso ≤ 11:00 o autorización)</span>
                         </div>
+                        <span class="mk-kpi-icon"><i class="fa fa-utensils"></i></span>
                     </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-2">
-                    <div class="card border-dark h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Cenas a solicitar</small><h3 class="mb-0" id="marcador-cenas-solicitar">0</h3><small class="text-muted d-block">Seleccionados desde las 3:30 p. m.</small><button type="button" class="btn btn-link text-danger meal-consumption-filter-link" data-filter="NO_DINNER" aria-pressed="false"><i class="fa fa-user-times mr-1"></i>No cenaron: <strong class="ml-1" id="marcador-no-cena">0</strong></button></div>
-                            <i class="fa fa-moon fa-2x text-dark"></i>
+                    <button type="button" class="meal-consumption-filter-link" data-filter="NO_LUNCH"
+                        aria-pressed="false"><i class="fa fa-user-times"></i> No almorzaron: <strong
+                            id="marcador-no-almuerzo">0</strong></button>
+                </article>
+                <article class="mk-kpi is-dinner">
+                    <div class="mk-kpi-top">
+                        <div class="mk-kpi-body">
+                            <span class="mk-kpi-label">Cenas a solicitar</span>
+                            <h3 class="mk-kpi-value" id="marcador-cenas-solicitar">0</h3>
+                            <span class="mk-kpi-sub">Seleccionados desde las 3:30 p. m.</span>
                         </div>
+                        <span class="mk-kpi-icon"><i class="fa fa-moon"></i></span>
                     </div>
-                </div>
-                <div class="col-xl-3 col-md-6 mb-2">
-                    <div class="card border-success h-100">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div><small class="text-uppercase text-muted font-weight-bold">Lonches a solicitar</small><h3 class="mb-0" id="marcador-lonches-solicitar">0</h3><small class="text-muted d-block">Selección independiente desde las 3:30 p. m.</small><button type="button" class="btn btn-link text-danger meal-consumption-filter-link" data-filter="NO_SNACK" aria-pressed="false"><i class="fa fa-user-times mr-1"></i>No recibieron lonche: <strong class="ml-1" id="marcador-no-lonche">0</strong></button></div>
-                            <i class="fa fa-coffee fa-2x text-success"></i>
+                    <button type="button" class="meal-consumption-filter-link" data-filter="NO_DINNER"
+                        aria-pressed="false"><i class="fa fa-user-times"></i> No cenaron: <strong
+                            id="marcador-no-cena">0</strong></button>
+                </article>
+                <article class="mk-kpi is-snack">
+                    <div class="mk-kpi-top">
+                        <div class="mk-kpi-body">
+                            <span class="mk-kpi-label">Lonches a solicitar</span>
+                            <h3 class="mk-kpi-value" id="marcador-lonches-solicitar">0</h3>
+                            <span class="mk-kpi-sub">Selección independiente desde las 3:30 p. m.</span>
                         </div>
+                        <span class="mk-kpi-icon"><i class="fa fa-coffee"></i></span>
                     </div>
-                </div>
-            </div>
+                    <button type="button" class="meal-consumption-filter-link" data-filter="NO_SNACK"
+                        aria-pressed="false"><i class="fa fa-user-times"></i> No recibieron lonche: <strong
+                            id="marcador-no-lonche">0</strong></button>
+                </article>
+            </section>
             {% endif %}
-            
+
             <!-- Información de registros -->
             <div class="row mb-3">
                 <div class="col-md-12">
@@ -263,9 +175,21 @@
                     </div>
                 </div>
             </div>
-            
-            <!-- Tabla de asistencias -->
-            <div class="table-responsive">
+
+            <!-- Tira rápida de asignación masiva en móvil -->
+            {% if alimentacion_habilitada and puede_gestionar_alimentacion %}
+            <div class="mk-mobile-bulk" id="mk-mobile-bulk">
+                <span class="mk-m-bulk-label">Marcar todos:</span>
+                <div class="mk-m-bulk-pills">
+                    <label class="meal-all-pill is-lunch" for="m-meal-all-LUNCH"><input type="checkbox" id="m-meal-all-LUNCH" data-meal-type="LUNCH" class="sr-only"><span class="meal-all-dot"></span><span>Almuerzo</span></label>
+                    <label class="meal-all-pill is-dinner" for="m-meal-all-DINNER"><input type="checkbox" id="m-meal-all-DINNER" data-meal-type="DINNER" class="sr-only"><span class="meal-all-dot"></span><span>Cena</span></label>
+                    <label class="meal-all-pill is-snack" for="m-meal-all-SNACK"><input type="checkbox" id="m-meal-all-SNACK" data-meal-type="SNACK" class="sr-only"><span class="meal-all-dot"></span><span>Lonche</span></label>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Tabla de asistencias (escritorio) -->
+            <div class="mk-desktop-table">
                 <table id="asistenciasTable" class="table table-striped table-bordered" style="width:100%;">
                     <thead>
                         <tr>
@@ -281,17 +205,41 @@
                             <th>Horas Trabajadas</th>
                             <th>Estado</th>
                             {% if alimentacion_habilitada %}
-                            <th class="text-center">Almuerzo{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los almuerzos elegibles"><input type="checkbox" id="meal-all-LUNCH"> Todos</label>{% endif %}</th>
-                            <th class="text-center">Cena{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox" id="meal-all-DINNER"> Todos</label>{% endif %}</th>
-                            <th class="text-center">Lonche{% if puede_gestionar_alimentacion %}<br><label class="mb-0 small font-weight-normal" title="Seleccionar o retirar todos los lonches elegibles"><input type="checkbox" id="meal-all-SNACK"> Todos</label>{% endif %}</th>
+                            <th class="text-center meal-col is-lunch-th">
+                                <div class="meal-th-wrap"><span class="meal-th-title"><i
+                                            class="fa fa-utensils text-warning"></i> Almuerzo</span>{% if puede_gestionar_alimentacion %}<label class="meal-all-pill is-lunch"
+                                        for="meal-all-LUNCH"
+                                        data-mk-tip="Seleccionar o retirar todos los almuerzos elegibles"><input
+                                            type="checkbox" id="meal-all-LUNCH" class="sr-only"><span
+                                            class="meal-all-dot"></span><span>Todos</span></label>{% endif %}</div>
+                            </th>
+                            <th class="text-center meal-col is-dinner-th">
+                                <div class="meal-th-wrap"><span class="meal-th-title"><i class="fa fa-moon"></i>
+                                        Cena</span>{% if puede_gestionar_alimentacion %}<label
+                                        class="meal-all-pill is-dinner" for="meal-all-DINNER"
+                                        data-mk-tip="Seleccionar o retirar todas las cenas elegibles"><input type="checkbox"
+                                            id="meal-all-DINNER" class="sr-only"><span
+                                            class="meal-all-dot"></span><span>Todos</span></label>{% endif %}</div>
+                            </th>
+                            <th class="text-center meal-col is-snack-th">
+                                <div class="meal-th-wrap"><span class="meal-th-title"><i
+                                            class="fa fa-coffee text-success"></i> Lonche</span>{% if puede_gestionar_alimentacion %}<label class="meal-all-pill is-snack"
+                                        for="meal-all-SNACK"
+                                        data-mk-tip="Seleccionar o retirar todos los lonches elegibles"><input type="checkbox"
+                                            id="meal-all-SNACK" class="sr-only"><span
+                                            class="meal-all-dot"></span><span>Todos</span></label>{% endif %}</div>
+                            </th>
                             {% endif %}
-                            {% if puede_editar_ingreso %}<th>Acciones</th>{% endif %}
+                            {% if puede_editar_ingreso %}<th class="text-center actions-col">Acciones</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         <!-- Se llena dinámicamente -->
                     </tbody>
                 </table>
+            </div>
+            <div id="mk-mobile-list" class="mk-mobile-list" aria-live="polite">
+                <div class="mk-m-empty"><i class="fa fa-spinner fa-spin"></i> Cargando registros…</div>
             </div>
             {% endif %}
         </div>
@@ -300,30 +248,68 @@
 
 {% if puede_editar_ingreso %}
 <div class="modal fade" id="editarMarcacionModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" role="document"><div class="modal-content">
-        <div class="modal-header"><div><small class="text-muted">Corrección administrativa</small><h5 class="modal-title mb-0">Editar marcación</h5></div><button type="button" class="close" data-dismiss="modal">&times;</button></div>
-        <div class="modal-body">
-            {% csrf_token %}
-            <input type="hidden" id="editar-id-asistencia">
-            <div class="alert alert-warning py-2"><i class="fa fa-shield-alt"></i> Todo cambio quedará registrado en el historial.</div>
-            <p class="mb-3"><strong id="editar-persona"></strong><br><small id="editar-fecha" class="text-muted"></small></p>
-            <div class="row">
-                <div class="col-md-6 form-group"><label>Hora de ingreso *</label><input type="time" step="1" class="form-control" id="editar-hora-ingreso" required></div>
-                <div class="col-md-6 form-group"><label>Hora de salida</label><input type="time" step="1" class="form-control" id="editar-hora-salida"><small class="text-muted">Déjela vacía si el trabajador aún no marcó salida.</small></div>
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div><small class="text-muted">Corrección administrativa</small>
+                    <h5 class="modal-title mb-0">Editar marcación</h5>
+                </div><button type="button" class="close" data-dismiss="modal">&times;</button>
             </div>
-            <div class="form-group mb-0"><label>Motivo de la modificación *</label><textarea id="editar-motivo" class="form-control" rows="3" maxlength="500" placeholder="Ej.: Corrección de la marcación de ingreso" required></textarea></div>
+            <div class="modal-body">
+                {% csrf_token %}
+                <input type="hidden" id="editar-id-asistencia">
+                <div class="alert alert-warning py-2"><i class="fa fa-shield-alt"></i> Todo cambio quedará registrado en
+                    el historial.</div>
+                <p class="mb-3"><strong id="editar-persona"></strong><br><small id="editar-fecha"
+                        class="text-muted"></small></p>
+                <div class="row">
+                    <div class="col-md-6 form-group"><label>Hora de ingreso *</label><input type="time" step="1"
+                            class="form-control" id="editar-hora-ingreso" required></div>
+                    <div class="col-md-6 form-group"><label>Hora de salida</label><input type="time" step="1"
+                            class="form-control" id="editar-hora-salida"><small class="text-muted">Déjela vacía si el
+                            trabajador aún no marcó salida.</small></div>
+                </div>
+                <div class="form-group mb-0"><label>Motivo de la modificación *</label><textarea id="editar-motivo"
+                        class="form-control" rows="3" maxlength="500"
+                        placeholder="Ej.: Corrección de la marcación de ingreso" required></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default"
+                    data-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary"
+                    onclick="guardarEdicionMarcacion()"><i class="fa fa-save"></i> Guardar corrección</button></div>
         </div>
-        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary" onclick="guardarEdicionMarcacion()"><i class="fa fa-save"></i> Guardar corrección</button></div>
-    </div></div>
+    </div>
 </div>
 {% endif %}
 
 {% if puede_ver_historial %}
 <div class="modal fade" id="historialMarcacionModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-xl" role="document"><div class="modal-content">
-        <div class="modal-header"><div><small class="text-muted">Auditoría administrativa</small><h5 class="modal-title mb-0">Historial de modificaciones</h5></div><button type="button" class="close" data-dismiss="modal">&times;</button></div>
-        <div class="modal-body"><div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>Fecha</th><th>Trabajador</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Administrador</th><th>IP</th></tr></thead><tbody id="historial-marcaciones-body"></tbody></table></div></div>
-    </div></div>
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div><small class="text-muted">Auditoría administrativa</small>
+                    <h5 class="modal-title mb-0">Historial de modificaciones</h5>
+                </div><button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Trabajador</th>
+                                <th>Antes</th>
+                                <th>Después</th>
+                                <th>Motivo</th>
+                                <th>Administrador</th>
+                                <th>IP</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historial-marcaciones-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endif %}
 
@@ -331,654 +317,17 @@
 
 <script>
     App.init();
-    {% if sede %}
-    var ID_SEDE = {{ sede.ID_SEDE }};
-    {% else %}
-    var ID_SEDE = null;
-    {% endif %}
+    window.MARCADORES_CONFIG = {
+        idSede: {% if sede %}{{ sede.ID_SEDE }}{% else %}null{% endif %},
+        puedeEditarMarcaciones: {% if puede_editar_ingreso %}true{% else %}false{% endif %},
+        puedeGestionarAlimentacion: {% if puede_gestionar_alimentacion %}true{% else %}false{% endif %},
+        alimentacionHabilitada: {% if alimentacion_habilitada %}true{% else %}false{% endif %}
+    };
 </script>
 
 <script type="text/javascript" src="https://cdn.datatables.net/v/bs4/dt-1.10.21/datatables.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js"></script>
 
-<script>
-let asistenciasTable;
-let asistenciasActuales = [];
-let filtroConsumoAlimentacion = 'ALL';
-const PUEDE_EDITAR_MARCACIONES = {% if puede_editar_ingreso %}true{% else %}false{% endif %};
-const PUEDE_GESTIONAR_ALIMENTACION = {% if puede_gestionar_alimentacion %}true{% else %}false{% endif %};
-const ALIMENTACION_HABILITADA = {% if alimentacion_habilitada %}true{% else %}false{% endif %};
-
-$(document).ready(function() {
-    // Verificar que tengamos ID de sede
-    if (!ID_SEDE) {
-        console.error('No se encontró ID de sede');
-        return;
-    }
-    
-    // Configurar fecha actual por defecto en hora local (evita salto de día UTC a las 7:00 p. m.)
-    const ahora = new Date();
-    const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
-    if (!$('#filtro-fecha-inicio').val()) {
-        $('#filtro-fecha-inicio').val(hoy);
-    }
-    if (!$('#filtro-fecha-fin').val()) {
-        $('#filtro-fecha-fin').val(hoy);
-    }
-    
-    // Inicializar DataTable con configuración simplificada
-    asistenciasTable = $('#asistenciasTable').DataTable({
-        responsive: true,
-        processing: true,
-        lengthMenu: [
-            [25, 50, 100, 250],
-            [25, 50, 100, 250]
-        ],
-        pageLength: 50,
-        language: {
-            url: "//cdn.datatables.net/plug-ins/1.10.21/i18n/Spanish.json",
-            lengthMenu: "Mostrar _MENU_ registros por página",
-            zeroRecords: "No se encontraron registros",
-            info: "Mostrando página _PAGE_ de _PAGES_ (_TOTAL_ registros total)",
-            infoEmpty: "No hay registros disponibles",
-            infoFiltered: "(filtrado de _MAX_ registros totales)",
-            search: "Buscar:",
-            paginate: {
-                first: "Primero",
-                last: "Último", 
-                next: "Siguiente",
-                previous: "Anterior"
-            }
-        },
-        order: [[7, 'desc'], [5, 'desc']],
-        columnDefs: [
-            { targets: [0], visible: false }, // Ocultar ID
-            { targets: [9], className: 'text-center' }, // Centrar horas
-            { targets: [10], className: 'text-center' } // Centrar estado
-        ]
-    });
-    
-    filtrarAsistencias();
-    $('#solo-incompletas').on('change', function() { renderizarAsistencias(asistenciasActuales); });
-    $('.meal-consumption-filter-link').on('click', function() {
-        const selectedFilter = String($(this).data('filter') || 'ALL');
-        filtroConsumoAlimentacion = filtroConsumoAlimentacion === selectedFilter ? 'ALL' : selectedFilter;
-        $('.meal-consumption-filter-link').removeClass('active').attr('aria-pressed', 'false');
-        if (filtroConsumoAlimentacion !== 'ALL') {
-            $(this).addClass('active').attr('aria-pressed', 'true');
-        }
-        renderizarAsistencias(asistenciasActuales);
-    });
-    $('#asistenciasTable tbody').on('change', '.meal-assignment', function() {
-        actualizarAsignacionAlimentacion(this);
-    });
-    $('#meal-all-LUNCH, #meal-all-DINNER, #meal-all-SNACK').on('change', function() {
-        actualizarAsignacionMasiva(this);
-    });
-});
-
-function filtrarAsistencias() {
-    const fechaInicio = $('#filtro-fecha-inicio').val();
-    const fechaFin = $('#filtro-fecha-fin').val();
-    const empresa = $('#filtro-empresa').val();
-    
-    // Mostrar indicador de carga
-    $('#info-registros').show();
-    $('#texto-info-registros').html('<i class="fa fa-spinner fa-spin"></i> Cargando registros...');
-    
-    $.ajax({
-        url: '/marcadores/api/asistencias/',
-        method: 'GET',
-        cache: false,
-        data: {
-            fecha_inicio: fechaInicio,
-            fecha_fin: fechaFin,
-            empresa: empresa,
-            sede: ID_SEDE
-        },
-        success: function(response) {
-            if (response.status === 'success') {
-                renderizarAsistencias(response.data);
-                const meals = response.meal_summary || {attendance_total: 0, lunch_requested: 0, dinner_requested: 0, snack_requested: 0, lunch_not_consumed: 0, dinner_not_consumed: 0, snack_not_consumed: 0};
-                $('#marcador-total-marcaciones').text(meals.attendance_total || 0);
-                $('#marcador-almuerzos-solicitar').text(meals.lunch_requested || 0);
-                $('#marcador-cenas-solicitar').text(meals.dinner_requested || 0);
-                $('#marcador-lonches-solicitar').text(meals.snack_requested || 0);
-                $('#marcador-no-almuerzo').text(meals.lunch_not_consumed || 0);
-                $('#marcador-no-cena').text(meals.dinner_not_consumed || 0);
-                $('#marcador-no-lonche').text(meals.snack_not_consumed || 0);
-                
-                // Actualizar información de registros
-                const total = response.data.length;
-                const completados = response.data.filter(r => r.ESTADO === 'Completado').length;
-                const completos = response.data.filter(r => r.ESTADO === 'Completo').length;
-                const incompletos = response.data.filter(r => r.ESTADO === 'Incompleto').length;
-                
-                $('#texto-info-registros').html(
-                    `Total: <strong>${total}</strong> registros | ` +
-                    `<span class="text-success">Completados: ${completados}</span> | ` +
-                    `<span class="text-info">Completos: ${completos}</span> | ` +
-                    `<span class="text-warning">Incompletos: ${incompletos}</span>`
-                );
-            } else {
-                $('#texto-info-registros').html('<i class="fa fa-exclamation-triangle"></i> Error al cargar registros');
-                Swal.fire('Error', response.message, 'error');
-            }
-        },
-        error: function(xhr) {
-            $('#texto-info-registros').html('<i class="fa fa-exclamation-triangle"></i> Error al cargar registros');
-            let message = 'Error al cargar asistencias';
-            if (xhr.responseJSON && xhr.responseJSON.message) {
-                message = xhr.responseJSON.message;
-            }
-            Swal.fire('Error', message, 'error');
-        }
-    });
-}
-
-function calcularHorasTrabajadas(horaIngreso, horaSalida) {
-    if (!horaIngreso || !horaSalida) {
-        return { horas: 0, minutos: 0, texto: '-' };
-    }
-    
-    const [hI, mI, sI] = horaIngreso.split(':').map(Number);
-    const [hS, mS, sS] = horaSalida.split(':').map(Number);
-    
-    const ingresoMinutos = hI * 60 + mI;
-    const salidaMinutos = hS * 60 + mS;
-    
-    let diferenciaMinutos = salidaMinutos - ingresoMinutos;
-    
-    if (diferenciaMinutos < 0) {
-        diferenciaMinutos += 24 * 60;
-    }
-    
-    const horas = Math.floor(diferenciaMinutos / 60);
-    const minutos = diferenciaMinutos % 60;
-    
-    return {
-        horas: horas,
-        minutos: minutos,
-        texto: `${horas}h ${minutos}m`,
-        totalHoras: (horas + minutos / 60).toFixed(2)
-    };
-}
-
-function renderizarAsistencias(asistencias) {
-    asistenciasActuales = asistencias;
-    asistenciasTable.clear();
-    let visibles = $('#solo-incompletas').is(':checked') ? asistencias.filter(function(item) { return !item.HORA_SALIDA; }) : asistencias;
-    if (filtroConsumoAlimentacion === 'NO_LUNCH') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.ALMUERZO_SELECCIONADO && !item.ALMUERZO_CONSUMIDO; });
-    } else if (filtroConsumoAlimentacion === 'NO_DINNER') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.CENA_SELECCIONADA && !item.CENA_CONSUMIDA; });
-    } else if (filtroConsumoAlimentacion === 'NO_SNACK') {
-        visibles = visibles.filter(function(item) { return item.ALIMENTACION_HABILITADA && item.LONCHE_SELECCIONADO && !item.LONCHE_CONSUMIDO; });
-    }
-
-    visibles.forEach(function(asistencia) {
-        // Corregir la lógica de estados
-        let estadoClass, estadoTexto;
-        
-        if (asistencia.ESTADO === 'Completado') {
-            estadoClass = 'success';
-            estadoTexto = 'Completado';
-        } else if (asistencia.ESTADO === 'Completo') {
-            estadoClass = 'info';
-            estadoTexto = 'Completo';
-        } else if (asistencia.ESTADO === 'Incompleto') {
-            estadoClass = 'warning';
-            estadoTexto = 'Incompleto';
-        } else {
-            estadoClass = 'secondary';
-            estadoTexto = asistencia.ESTADO || 'Sin datos';
-        }
-        
-        const nocturnoBadge = asistencia.ES_TURNO_NOCTURNO
-            ? ' <span class="badge badge-dark"><i class="fa fa-moon"></i> Turno nocturno</span>' : '';
-        const estadoBadge = `<span class="badge badge-${estadoClass}">${estadoTexto}</span>${nocturnoBadge}`;
-        
-        // Usar las horas trabajadas que vienen del backend
-        let horasHTML = '-';
-        if (asistencia.HORAS_TRABAJADAS) {
-            // Extraer el número de horas para calcular el porcentaje
-            const horasMatch = asistencia.HORAS_TRABAJADAS.match(/(\d+)h/);
-            const totalHoras = horasMatch ? parseInt(horasMatch[1]) : 0;
-            
-            const porcentaje = Math.min((totalHoras / 12) * 100, 100);
-            let colorClass = 'bg-success';
-            
-            if (totalHoras < 4) {
-                colorClass = 'bg-danger';
-            } else if (totalHoras < 8) {
-                colorClass = 'bg-warning';
-            }
-            
-            horasHTML = `
-                <div style="min-width: 120px;">
-                    <div class="progress" style="height: 20px;">
-                        <div class="progress-bar ${colorClass}" style="width: ${porcentaje}%">
-                            ${asistencia.HORAS_TRABAJADAS}
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-        
-        const row = [
-            asistencia.ID_ASISTENCIA,
-            asistencia.CODIGO_PERSONAL,
-            asistencia.NOMBRES,
-            asistencia.APELLIDOS,
-            asistencia.EMPRESA_NOMBRE || '-',
-            asistencia.HORA_INGRESO || '-',
-            asistencia.HORA_SALIDA || '-',
-            asistencia.FECHA_INGRESO || '-',
-            asistencia.FECHA_SALIDA || '-',
-            horasHTML,
-            estadoBadge
-        ];
-        if (ALIMENTACION_HABILITADA) {
-            row.push(crearCheckAlimentacion(asistencia, 'LUNCH'));
-            row.push(crearCheckAlimentacion(asistencia, 'DINNER'));
-            row.push(crearCheckAlimentacion(asistencia, 'SNACK'));
-        }
-        if (PUEDE_EDITAR_MARCACIONES) {
-            let acciones = '';
-            const nombres = String(asistencia.NOMBRES || '').trim().toUpperCase();
-            const apellidos = String(asistencia.APELLIDOS || '').trim().toUpperCase();
-            const sinIdentidad = !nombres || !apellidos || nombres === 'SIN NOMBRE' || apellidos === 'SIN APELLIDO';
-            const actualizarNombre = sinIdentidad
-                ? `<button type="button" class="btn btn-sm btn-outline-success ml-1" onclick="actualizarIdentidad(${asistencia.ID_ASISTENCIA}, this)"><i class="fa fa-id-card"></i> Actualizar nombre</button>`
-                : '';
-            acciones = `<button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirEdicionMarcacion(${asistencia.ID_ASISTENCIA})"><i class="fa fa-edit"></i> Editar</button>${actualizarNombre}`;
-            row.push(`<div class="text-nowrap">${acciones}</div>`);
-        }
-        asistenciasTable.row.add(row);
-    });
-    
-    asistenciasTable.draw();
-    sincronizarChecksMasivos(visibles);
-}
-
-const MEAL_UI = {
-    LUNCH: {label: 'Almuerzo', selected: 'ALMUERZO_SELECCIONADO', eligible: 'ALMUERZO_ELEGIBLE'},
-    DINNER: {label: 'Cena', selected: 'CENA_SELECCIONADA', eligible: 'CENA_ELEGIBLE'},
-    SNACK: {label: 'Lonche', selected: 'LONCHE_SELECCIONADO', eligible: 'LONCHE_ELEGIBLE'}
-};
-
-function sincronizarChecksMasivos(asistencias) {
-    Object.keys(MEAL_UI).forEach(function(tipo) {
-        const config = MEAL_UI[tipo];
-        const aplicables = asistencias.filter(function(item) {
-            return item[config.eligible] || item[config.selected];
-        });
-        const seleccionados = aplicables.filter(function(item) {
-            return item[config.selected];
-        });
-        const input = document.getElementById(`meal-all-${tipo}`);
-        if (!input) return;
-        input.checked = aplicables.length > 0 && seleccionados.length === aplicables.length;
-        input.indeterminate = seleccionados.length > 0 && seleccionados.length < aplicables.length;
-        input.disabled = !PUEDE_GESTIONAR_ALIMENTACION || aplicables.length === 0;
-    });
-}
-
-function crearCheckAlimentacion(asistencia, tipo) {
-    const config = MEAL_UI[tipo];
-    const esAlmuerzo = tipo === 'LUNCH';
-    const seleccionado = asistencia[config.selected];
-    const elegible = asistencia[config.eligible];
-    const puedeCambiar = PUEDE_GESTIONAR_ALIMENTACION && (seleccionado || elegible);
-    const titulo = seleccionado
-        ? `${config.label} autorizado`
-        : (elegible
-            ? `Autorizar ${config.label.toLowerCase()}`
-            : (esAlmuerzo
-                ? (asistencia.ALMUERZO_REQUIERE_AUTORIZACION
-                    ? 'Ingreso posterior a las 11:00 a. m.'
-                    : 'Almuerzo disponible desde las 11:00 a. m.')
-                : `${config.label} disponible desde las 3:30 p. m.`));
-    const requiereAutorizacion = esAlmuerzo && asistencia.ALMUERZO_REQUIERE_AUTORIZACION && !seleccionado;
-    const botonAutorizacion = PUEDE_GESTIONAR_ALIMENTACION && requiereAutorizacion
-        ? `<button type="button" class="btn btn-sm btn-outline-warning ml-2 late-lunch-authorization"
-                data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}"
-                data-date="${escapeHtml(asistencia.LOG_FECHA)}"
-                title="Autorizar excepcionalmente el almuerzo">
-                <i class="fa fa-user-check"></i> Autorizar
-           </button>`
-        : '';
-    return `<div class="d-inline-flex align-items-center justify-content-center">
-      <div class="custom-control custom-checkbox d-inline-block">
-        <input type="checkbox" class="custom-control-input meal-assignment"
-            id="meal-${tipo}-${asistencia.ID_ASISTENCIA}"
-            data-document="${escapeHtml(asistencia.CODIGO_PERSONAL)}"
-            data-date="${escapeHtml(asistencia.LOG_FECHA)}"
-            data-type="${tipo}"
-            ${seleccionado ? 'checked' : ''}
-            ${puedeCambiar ? '' : 'disabled'}>
-        <label class="custom-control-label" for="meal-${tipo}-${asistencia.ID_ASISTENCIA}" title="${titulo}"><span class="sr-only">${titulo}</span></label>
-      </div>${botonAutorizacion}
-    </div>`;
-}
-
-$(document).on('click', '.late-lunch-authorization', function() {
-    const button = this;
-    Swal.fire({
-        title: 'Autorizar almuerzo',
-        text: 'El trabajador ingresó después de las 11:00 a. m. ¿Desea autorizar el almuerzo de forma excepcional?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, autorizar',
-        cancelButtonText: 'Cancelar'
-    }).then(function(result) {
-        if (!result.isConfirmed) return;
-        button.disabled = true;
-        $.ajax({
-            url: '/marcadores/api/alimentacion/asignar/',
-            method: 'POST',
-            contentType: 'application/json',
-            headers: {'X-CSRFToken': getCookie('csrftoken')},
-            data: JSON.stringify({
-                document: String($(button).data('document')),
-                service_date: String($(button).data('date')),
-                meal_type: 'LUNCH',
-                selected: true,
-                late_lunch_authorization: true
-            }),
-            success: function(response) {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'success',
-                    title: `Almuerzo autorizado por ${response.authorized_by || 'usuario autorizado'}`,
-                    showConfirmButton: false,
-                    timer: 1800
-                });
-                filtrarAsistencias();
-            },
-            error: function(xhr) {
-                button.disabled = false;
-                Swal.fire('No se pudo autorizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
-            }
-        });
-    });
-});
-
-function actualizarAsignacionAlimentacion(input) {
-    const $input = $(input);
-    const selected = input.checked;
-    $input.prop('disabled', true);
-    $.ajax({
-        url: '/marcadores/api/alimentacion/asignar/',
-        method: 'POST',
-        contentType: 'application/json',
-        headers: {'X-CSRFToken': getCookie('csrftoken')},
-        data: JSON.stringify({
-            document: String($input.data('document')),
-            service_date: String($input.data('date')),
-            meal_type: String($input.data('type')),
-            selected: selected
-        }),
-        success: function() {
-            const servicio = MEAL_UI[String($input.data('type'))].label;
-            Swal.fire({
-                toast: true,
-                position: 'top-end',
-                icon: 'success',
-                title: selected ? `${servicio} autorizado` : `${servicio} retirado`,
-                showConfirmButton: false,
-                timer: 1300
-            });
-            filtrarAsistencias();
-        },
-        error: function(xhr) {
-            input.checked = !selected;
-            $input.prop('disabled', false);
-            Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
-        }
-    });
-}
-
-function actualizarAsignacionMasiva(input) {
-    const tipo = String(input.id).replace('meal-all-', '');
-    const config = MEAL_UI[tipo];
-    const esAlmuerzo = tipo === 'LUNCH';
-    const selected = input.checked;
-    const serviceDate = $('#filtro-fecha-inicio').val();
-    const asistenciasVisibles = $('#solo-incompletas').is(':checked')
-        ? asistenciasActuales.filter(function(item) { return !item.HORA_SALIDA; })
-        : asistenciasActuales;
-    const items = asistenciasVisibles.filter(function(item) {
-        if (item.LOG_FECHA !== serviceDate) return false;
-        if (selected) return item[config.eligible];
-        return item[config.selected];
-    });
-    const documents = [...new Set(items.map(item => String(item.CODIGO_PERSONAL || '').trim()).filter(Boolean))];
-    if (!documents.length) {
-        input.checked = !selected;
-        Swal.fire('Sin trabajadores', 'No hay trabajadores aplicables para esta selección.', 'info');
-        return;
-    }
-    input.disabled = true;
-    $.ajax({
-        url: '/marcadores/api/alimentacion/asignar-masivo/',
-        method: 'POST',
-        contentType: 'application/json',
-        headers: {'X-CSRFToken': getCookie('csrftoken')},
-        data: JSON.stringify({
-            documents: documents,
-            service_date: serviceDate,
-            meal_type: tipo,
-            selected: selected
-        }),
-        success: function(response) {
-            const servicio = `${config.label.toLowerCase()}s`;
-            const detalle = selected
-                ? `${response.updated || 0} ${servicio} autorizados${response.rejected ? ` · ${response.rejected} no elegibles` : ''}`
-                : `${response.updated || 0} ${servicio} retirados${response.locked ? ` · ${response.locked} consumos bloqueados` : ''}`;
-            Swal.fire({
-                toast: true,
-                position: 'top-end',
-                icon: 'success',
-                title: detalle,
-                showConfirmButton: false,
-                timer: 2200
-            });
-            filtrarAsistencias();
-        },
-        error: function(xhr) {
-            input.checked = !selected;
-            input.disabled = false;
-            Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
-        }
-    });
-}
-
-function getCookie(name) {
-    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-    return match ? decodeURIComponent(match[2]) : '';
-}
-
-function escapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>'"]/g, function(character) {
-        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'}[character];
-    });
-}
-
-function abrirEdicionMarcacion(id) {
-    const asistencia = asistenciasActuales.find(function(item) { return Number(item.ID_ASISTENCIA) === Number(id); });
-    if (!asistencia) return;
-    $('#editar-id-asistencia').val(asistencia.ID_ASISTENCIA);
-    $('#editar-persona').text(asistencia.CODIGO_PERSONAL + ' · ' + asistencia.NOMBRE_COMPLETO);
-    $('#editar-fecha').text(asistencia.LOG_FECHA + ' · ' + (asistencia.SEDE_NOMBRE || ''));
-    $('#editar-hora-ingreso').val((asistencia.HORA_INGRESO_REAL || asistencia.HORA_INGRESO || '').slice(0, 8));
-    $('#editar-hora-salida').val((asistencia.HORA_SALIDA_REAL || asistencia.HORA_SALIDA || '').slice(0, 8));
-    $('#editar-motivo').val('');
-    $('#editarMarcacionModal').modal('show');
-}
-
-function guardarEdicionMarcacion() {
-    const payload = {
-        id_asistencia: Number($('#editar-id-asistencia').val()),
-        hora_ingreso: $('#editar-hora-ingreso').val(),
-        hora_salida: $('#editar-hora-salida').val(),
-        motivo: $('#editar-motivo').val().trim()
-    };
-    if (!payload.hora_ingreso || payload.motivo.length < 8) {
-        Swal.fire('Datos incompletos', 'Indique la hora de ingreso y un motivo de al menos 8 caracteres.', 'warning');
-        return;
-    }
-    $.ajax({
-        url: '/marcadores/api/asistencias/editar/', method: 'POST', contentType: 'application/json',
-        headers: {'X-CSRFToken': getCookie('csrftoken')}, data: JSON.stringify(payload),
-        success: function(response) {
-            $('#editarMarcacionModal').modal('hide');
-            Swal.fire('Actualizado', response.message, 'success');
-            filtrarAsistencias();
-        },
-        error: function(xhr) { Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error'); }
-    });
-}
-
-function actualizarIdentidad(idAsistencia, button) {
-    const $button = $(button);
-    $button.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Consultando...');
-    $.ajax({
-        url: '/marcadores/api/asistencias/actualizar-identidad/',
-        method: 'POST',
-        contentType: 'application/json',
-        headers: {'X-CSRFToken': getCookie('csrftoken')},
-        data: JSON.stringify({id_asistencia: Number(idAsistencia)}),
-        success: function(response) {
-            Swal.fire('Identidad actualizada', response.data.nombre_completo, 'success');
-            filtrarAsistencias();
-        },
-        error: function(xhr) {
-            Swal.fire('No se pudo actualizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
-            $button.prop('disabled', false).html('<i class="fa fa-id-card"></i> Actualizar nombre');
-        }
-    });
-}
-
-function abrirHistorial(idAsistencia) {
-    $('#historialMarcacionModal').modal('show');
-    $('#historial-marcaciones-body').html('<tr><td colspan="7" class="text-center py-4"><i class="fa fa-spinner fa-spin"></i> Cargando historial...</td></tr>');
-    $.ajax({
-        url: '/marcadores/api/asistencias/historial/', method: 'GET',
-        data: idAsistencia ? {id_asistencia: idAsistencia} : {},
-        success: function(response) {
-            const rows = response.data.map(function(item) {
-                const antes = (item.ingreso_anterior || '—') + ' / ' + (item.salida_anterior || '—');
-                const despues = (item.ingreso_nuevo || '—') + ' / ' + (item.salida_nueva || '—');
-                return `<tr><td>${escapeHtml(item.fecha_modificacion)}</td><td><strong>${escapeHtml(item.codigo_personal)}</strong><br>${escapeHtml(item.nombre_completo)}</td><td>${escapeHtml(antes)}</td><td>${escapeHtml(despues)}</td><td>${escapeHtml(item.motivo)}</td><td>${escapeHtml(item.usuario)}</td><td>${escapeHtml(item.ip || '—')}</td></tr>`;
-            });
-            $('#historial-marcaciones-body').html(rows.length ? rows.join('') : '<tr><td colspan="7" class="text-center text-muted py-4">Aún no hay modificaciones.</td></tr>');
-        },
-        error: function(xhr) { $('#historial-marcaciones-body').html('<tr><td colspan="7" class="text-center text-danger py-4">No se pudo cargar el historial.</td></tr>'); }
-    });
-}
-
-function sincronizarNisiraERP() {
-    const fechaInicio = $('#filtro-fecha-inicio').val();
-    const fechaFin = $('#filtro-fecha-fin').val();
-    const empresa = $('#filtro-empresa').val();
-    if (!fechaInicio || !fechaFin) {
-        Swal.fire('Periodo requerido', 'Seleccione la fecha inicial y final.', 'warning');
-        return;
-    }
-    Swal.fire({
-        title: '¿Sincronizar con NISIRA ERP?',
-        html: `Se enviarán las marcaciones del <strong>${escapeHtml(fechaInicio)}</strong> al <strong>${escapeHtml(fechaFin)}</strong> al módulo RRHH · Gestión de Asistencia · Control de Ingreso/Salida Personal.<br><small>Las marcas que ya existen no se duplicarán.</small>`,
-        icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, sincronizar', cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#138496'
-    }).then(function(result) {
-        if (!result.isConfirmed) return;
-        const button = $('#btn-sincronizar-erp');
-        button.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Sincronizando...');
-        $.ajax({
-            url: '/marcadores/api/asistencias/sincronizar-nisira/', method: 'POST', contentType: 'application/json',
-            headers: {'X-CSRFToken': getCookie('csrftoken')},
-            data: JSON.stringify({fecha_inicio: fechaInicio, fecha_fin: fechaFin, empresa: empresa, sede: ID_SEDE}),
-            success: function(response) {
-                const warnings = response.data.warnings || [];
-                Swal.fire(warnings.length ? 'Sincronización con observaciones' : 'Sincronización completada',
-                    response.message + (warnings.length ? '<br><small>' + warnings.slice(0, 5).map(escapeHtml).join('<br>') + '</small>' : ''),
-                    warnings.length ? 'warning' : 'success');
-            },
-            error: function(xhr) {
-                Swal.fire('No se pudo sincronizar', (xhr.responseJSON && xhr.responseJSON.message) || 'Error inesperado', 'error');
-            },
-            complete: function() {
-                button.prop('disabled', false).html('<i class="fa fa-sync-alt"></i> Sincronización ERP');
-            }
-        });
-    });
-}
-
-function exportarNisira() {
-    const fechaInicio = $('#filtro-fecha-inicio').val();
-    const fechaFin = $('#filtro-fecha-fin').val();
-    const empresa = $('#filtro-empresa').val();
-    
-    let url = '/marcadores/api/exportar-txt/';
-    let params = [];
-    
-    params.push('sede=' + ID_SEDE);
-    
-    if (fechaInicio) {
-        params.push('fecha_inicio=' + fechaInicio);
-    }
-    if (fechaFin) {
-        params.push('fecha_fin=' + fechaFin);
-    }
-    if (empresa) {
-        params.push('empresa=' + encodeURIComponent(empresa));
-    }
-    
-    if (params.length > 0) {
-        url += '?' + params.join('&');
-    }
-    
-    window.open(url, '_blank');
-    
-    Swal.fire({
-        icon: 'success',
-        title: 'Exportación iniciada',
-        text: 'Se está descargando el archivo TXT para Nisira',
-        timer: 2000,
-        showConfirmButton: false
-    });
-}
-
-function exportarExcel() {
-    const fecha = $('#filtro-fecha').val();
-    const empresa = $('#filtro-empresa').val();
-    
-    let url = '/marcadores/api/exportar-excel/';
-    let params = [];
-    
-    params.push('sede=' + ID_SEDE);
-    
-    if (fecha) {
-        params.push('fecha=' + fecha);
-    }
-    if (empresa) {
-        params.push('empresa=' + encodeURIComponent(empresa));
-    }
-    
-    if (params.length > 0) {
-        url += '?' + params.join('&');
-    }
-    
-    window.open(url, '_blank');
-    
-    Swal.fire({
-        icon: 'success',
-        title: 'Exportación iniciada',
-        text: 'Se está descargando el archivo Excel',
-        timer: 2000,
-        showConfirmButton: false
-    });
-}
-</script>
+<script src="{% static 'marcadores/js/marcaciones_sede.js' %}?v=1.0.0"></script>

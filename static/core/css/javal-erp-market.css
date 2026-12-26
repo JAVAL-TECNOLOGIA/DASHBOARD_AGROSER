@@ -615,7 +615,7 @@ html[data-javal-theme="dark"] .javal-market-header {
   border-color: var(--je-green-800) !important;
 }
 .javal-market-shell .table-responsive {
-  border: 1px solid var(--je-line);
+  border: none;
   border-radius: 12px;
   overflow: auto;
 }
@@ -1230,4 +1230,10 @@ body.javal-sidebar-collapsed .javal-sub-menu {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+html[data-javal-theme="dark"] .javal-sidebar-brand img {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 9px;
+  padding: 4px 7px;
 }

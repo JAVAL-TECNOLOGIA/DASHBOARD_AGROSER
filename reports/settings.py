@@ -68,8 +68,8 @@ MEDIA_ROOT = str(BASE_DIR / 'media')  # Convertir a cadena de texto
 ALMACEN_STORAGE_BACKEND = os.getenv('ALMACEN_STORAGE_BACKEND', 'local')
 ALMACEN_ATTACHMENTS_ROOT = os.getenv(
     'ALMACEN_ATTACHMENTS_ROOT',
-    # str(BASE_DIR / 'runtime_storage' / 'almacen_adjuntos'),
-    r'C:\Users\PC\OneDrive\Datos adjuntos',
+    str(BASE_DIR / 'runtime_storage' / 'almacen_adjuntos'),
+    # r'C:\Users\PC\OneDrive\Datos adjuntos',
 )
 ALMACEN_ATTACHMENT_MAX_BYTES = int(os.getenv('ALMACEN_ATTACHMENT_MAX_BYTES', str(15 * 1024 * 1024)))
 
