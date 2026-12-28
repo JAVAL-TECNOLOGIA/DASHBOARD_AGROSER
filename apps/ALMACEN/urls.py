@@ -1,5 +1,12 @@
 from django.urls import path
 from .views import *
+from .views_productos import (
+    ProductosView,
+    ProductosCatalogosView,
+    ProductosDataView,
+    ProductoSiguienteCodigoView,
+    ProductoCrearView,
+)
 #from .views_api_reqinterno import ProcesarRequerimientoInternoAPI
 
 
@@ -22,6 +29,12 @@ urlpatterns = [
     path('api/guias-recepcion/', GuiaRecepcionDataView.as_view(), name='api_almacen_guias_recepcion'),
     path('api/guias-recepcion/<str:idingreso>/', GuiaRecepcionDetalleView.as_view(), name='api_almacen_guia_recepcion_detalle'),
     path('guias-recepcion/<str:idingreso>/pdf/', GuiaRecepcionPdfView.as_view(), name='almacen_guia_recepcion_pdf'),
+
+    path('productos/', ProductosView.as_view(), name='almacen_productos'),
+    path('api/productos/catalogos/', ProductosCatalogosView.as_view(), name='api_almacen_productos_catalogos'),
+    path('api/productos/siguiente-codigo/', ProductoSiguienteCodigoView.as_view(), name='api_almacen_productos_siguiente_codigo'),
+    path('api/productos/crear/', ProductoCrearView.as_view(), name='api_almacen_productos_crear'),
+    path('api/productos/', ProductosDataView.as_view(), name='api_almacen_productos'),
     
 
     path('almacen_presupuesto_dl/', presupuesto_dl.as_view(), name='almacen_presupuesto_dl'),

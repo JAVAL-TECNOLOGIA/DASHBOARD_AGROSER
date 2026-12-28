@@ -36,6 +36,7 @@
                     <li class="{% if request.resolver_match.url_name == 'almacen_ordenes_compra' %}active{% endif %}"><a href="{% url 'almacen_ordenes_compra' %}">Orden de compra</a></li>
                     <li class="{% if request.resolver_match.url_name == 'almacen_ordenes_servicio' %}active{% endif %}"><a href="{% url 'almacen_ordenes_servicio' %}">Orden de servicios</a></li>
                     <li class="{% if request.resolver_match.url_name == 'almacen_guias_recepcion' %}active{% endif %}"><a href="{% url 'almacen_guias_recepcion' %}">Guías de recepción</a></li>
+                    <li class="{% if request.resolver_match.url_name == 'almacen_productos' %}active{% endif %}"><a href="{% url 'almacen_productos' %}">Productos y servicios</a></li>
                 </ul>
             </li>
             {% endif %}

@@ -1,0 +1,361 @@
+{% load static %}
+{% include 'base/header.html' %}
+{% block page %}Productos y Servicios{% endblock %}
+{% include 'base/sidebar.html' %}
+
+<script>
+  (function () { var l = document.getElementById('page-loader'); if (l) l.remove(); var c = document.getElementById('page-container'); if (c) { c.classList.add('show'); c.style.opacity = '1'; } })();
+</script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" />
+<link rel="stylesheet" href="{% static 'almacen/css/productos.css' %}?v=1.0.8" />
+
+<div id="content" class="content pr-page">
+  <header class="pr-header">
+    <div class="pr-header-left">
+      <span class="pr-header-icon"><i class="fa fa-cubes" aria-hidden="true"></i></span>
+      <div>
+        <span class="pr-kicker">Almacén · Catálogo Maestro</span>
+        <div class="pr-title-row">
+          <h1 class="pr-title">Productos y Servicios</h1>
+          <span class="pr-source-chip"><i class="fa fa-database" aria-hidden="true"></i> NISIRA ERP</span>
+        </div>
+      </div>
+    </div>
+    <div class="pr-header-right">
+      <span id="pr-header-count" class="pr-count-pill">Consultando…</span>
+      <button type="button" id="pr-btn-new" class="pr-btn-primary">
+        <i class="fa fa-plus" aria-hidden="true"></i> Nuevo producto / servicio
+      </button>
+    </div>
+  </header>
+
+  <section class="pr-kpi-grid" aria-label="Resumen del catálogo">
+    <button type="button" class="pr-kpi is-total" data-kpi-action="ALL">
+      <div class="pr-kpi-body">
+        <span class="pr-kpi-label">Total registros</span>
+        <strong class="pr-kpi-value" id="pr-kpi-total">—</strong>
+        <span class="pr-kpi-sub">Con filtros aplicados</span>
+      </div>
+      <span class="pr-kpi-icon"><i class="fa fa-cubes" aria-hidden="true"></i></span>
+    </button>
+    <button type="button" class="pr-kpi is-active" data-kpi-action="ACTIVO">
+      <div class="pr-kpi-body">
+        <span class="pr-kpi-label">Activos</span>
+        <strong class="pr-kpi-value" id="pr-kpi-activos">—</strong>
+        <span class="pr-kpi-sub">Habilitados en ERP</span>
+      </div>
+      <span class="pr-kpi-icon"><i class="fa fa-check-circle" aria-hidden="true"></i></span>
+    </button>
+    <button type="button" class="pr-kpi is-compra" data-kpi-action="COMPRA">
+      <div class="pr-kpi-body">
+        <span class="pr-kpi-label">Para compra</span>
+        <strong class="pr-kpi-value" id="pr-kpi-compra">—</strong>
+        <span class="pr-kpi-sub">Clic para filtrar</span>
+      </div>
+      <span class="pr-kpi-icon"><i class="fa fa-shopping-cart" aria-hidden="true"></i></span>
+    </button>
+    <button type="button" class="pr-kpi is-venta" data-kpi-action="VENTA">
+      <div class="pr-kpi-body">
+        <span class="pr-kpi-label">Para venta</span>
+        <strong class="pr-kpi-value" id="pr-kpi-venta">—</strong>
+        <span class="pr-kpi-sub">Clic para filtrar</span>
+      </div>
+      <span class="pr-kpi-icon"><i class="fa fa-tag" aria-hidden="true"></i></span>
+    </button>
+    <button type="button" class="pr-kpi is-expo" data-kpi-action="EXPORTACION">
+      <div class="pr-kpi-body">
+        <span class="pr-kpi-label">Para exportación</span>
+        <strong class="pr-kpi-value" id="pr-kpi-expo">—</strong>
+        <span class="pr-kpi-sub">Clic para filtrar</span>
+      </div>
+      <span class="pr-kpi-icon"><i class="fa fa-globe" aria-hidden="true"></i></span>
+    </button>
+  </section>
+
+  <div class="pr-mobile-bar">
+    <div class="pr-m-search-wrap">
+      <i class="fa fa-search" aria-hidden="true"></i>
+      <input type="search" id="pr-mobile-search" placeholder="Buscar código, descripción o nombre…" autocomplete="off">
+      <button type="button" id="pr-mobile-search-clear" class="pr-m-clear" hidden aria-label="Limpiar búsqueda">&times;</button>
+    </div>
+    <button type="button" id="pr-mobile-filters-toggle" class="pr-m-filter-btn" aria-expanded="false" aria-controls="pr-toolbar">
+      <i class="fa fa-sliders-h" aria-hidden="true"></i>
+      <span>Filtros</span>
+    </button>
+  </div>
+
+  <section class="pr-toolbar" id="pr-toolbar" aria-label="Filtros de productos y servicios">
+    <div class="pr-filters-grid">
+      <div class="pr-field pr-field-search">
+        <label for="pr-buscar">Buscar</label>
+        <div class="pr-search-wrap">
+          <i class="fa fa-search" aria-hidden="true"></i>
+          <input type="search" id="pr-buscar" class="form-control" placeholder="Código, descripción o nombre comercial…" autocomplete="off">
+        </div>
+      </div>
+      <div class="pr-field">
+        <label for="pr-grupo">Grupo</label>
+        <select id="pr-grupo" class="form-control">
+          <option value="">Todos los grupos</option>
+        </select>
+      </div>
+      <div class="pr-field">
+        <label for="pr-subgrupo">Sub-Grupo</label>
+        <select id="pr-subgrupo" class="form-control" disabled>
+          <option value="">Todos los subgrupos</option>
+        </select>
+      </div>
+      <div class="pr-field">
+        <label for="pr-uso">Uso comercial</label>
+        <select id="pr-uso" class="form-control">
+          <option value="">Todos</option>
+          <option value="COMPRA">Para compra</option>
+          <option value="VENTA">Para venta</option>
+          <option value="EXPORTACION">Para exportación</option>
+        </select>
+      </div>
+      <div class="pr-field">
+        <label for="pr-clasificacion">Clasificación</label>
+        <select id="pr-clasificacion" class="form-control">
+          <option value="">Todas</option>
+          <option value="TERMINADO">Terminado</option>
+          <option value="SERVICIO">Servicio</option>
+          <option value="MATPRIMA">Materia prima</option>
+          <option value="PROCESO">En proceso</option>
+        </select>
+      </div>
+      <div class="pr-field pr-field-sm">
+        <label for="pr-estado">Estado</label>
+        <select id="pr-estado" class="form-control">
+          <option value="ACTIVO" selected>Activos</option>
+          <option value="INACTIVO">Inactivos</option>
+          <option value="ALL">Todos</option>
+        </select>
+      </div>
+    </div>
+    <div class="pr-toolbar-foot">
+      <span class="pr-toolbar-hint"><i class="fa fa-info-circle" aria-hidden="true"></i> Haz clic en cualquier fila para ver la ficha completa.</span>
+      <button type="button" id="pr-limpiar" class="pr-btn-ghost">
+        <i class="fa fa-undo" aria-hidden="true"></i> Limpiar filtros
+      </button>
+    </div>
+  </section>
+
+  <div id="pr-alert" class="pr-alert" hidden role="alert">
+    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+    <span id="pr-alert-text"></span>
+  </div>
+
+  <section class="pr-table-card">
+    <div class="pr-table-top">
+      <label class="pr-length-control" for="pr-page-size">
+        <span>Mostrar</span>
+        <select id="pr-page-size">
+          <option value="25">25</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+        </select>
+        <span>por página</span>
+      </label>
+      <div class="pr-table-meta">
+        <span id="pr-loading-indicator" class="pr-loading-chip" hidden><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Actualizando…</span>
+        <span id="pr-summary-chip" class="pr-summary-chip">0 registros</span>
+      </div>
+    </div>
+
+    <div class="pr-table-scroll">
+      <table class="pr-table" id="pr-table">
+        <thead>
+          <tr>
+            <th class="pr-col-code is-sortable" data-sort="codigo">Código <i class="fa fa-sort pr-sort-ico" aria-hidden="true"></i></th>
+            <th class="pr-col-product is-sortable" data-sort="descripcion">Producto / Servicio <i class="fa fa-sort pr-sort-ico" aria-hidden="true"></i></th>
+            <th class="pr-col-group is-sortable" data-sort="grupo">Grupo / Sub-Grupo <i class="fa fa-sort pr-sort-ico" aria-hidden="true"></i></th>
+            <th class="pr-col-um text-center">U.M.</th>
+            <th class="pr-col-use">Uso</th>
+            <th class="pr-col-class">Clasificación</th>
+            <th class="pr-col-status text-center">Estado</th>
+          </tr>
+        </thead>
+        <tbody id="pr-tbody">
+          <tr>
+            <td colspan="7" class="pr-empty"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando catálogo desde NISIRA…</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="pr-mobile-list" class="pr-mobile-list" aria-live="polite">
+      <div class="pr-m-empty"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando catálogo desde NISIRA…</div>
+    </div>
+
+    <div class="pr-table-bottom">
+      <span id="pr-page-info" class="pr-page-info">Mostrando 0 de 0 registros</span>
+      <nav id="pr-pagination" class="pr-pagination" aria-label="Paginación de productos y servicios"></nav>
+    </div>
+  </section>
+</div>
+
+<div id="pr-drawer-backdrop" class="pr-drawer-backdrop" hidden></div>
+<aside id="pr-drawer" class="pr-drawer" role="dialog" aria-modal="true" aria-labelledby="pr-drawer-title" hidden>
+  <header class="pr-drawer-head">
+    <div class="pr-drawer-head-copy">
+      <div class="pr-drawer-code-row">
+        <h2 id="pr-drawer-title" class="pr-drawer-code">—</h2>
+        <div id="pr-drawer-status-wrap"></div>
+      </div>
+    </div>
+    <button type="button" id="pr-drawer-close" class="pr-drawer-close" aria-label="Cerrar ficha">
+      <i class="fa fa-times" aria-hidden="true"></i>
+    </button>
+  </header>
+  <div class="pr-drawer-body" id="pr-drawer-body"></div>
+</aside>
+
+<div id="pr-create-backdrop" class="pr-drawer-backdrop" hidden></div>
+<div id="pr-create-drawer" class="pr-modal" role="dialog" aria-modal="true" aria-labelledby="pr-create-title" hidden>
+  <header class="pr-modal-head">
+    <div class="pr-drawer-head-copy">
+      <h2 id="pr-create-title" class="pr-modal-title">Nuevo producto o servicio</h2>
+      <p class="pr-modal-subtitle">Registro en catálogo maestro NISIRA</p>
+    </div>
+    <button type="button" id="pr-create-close" class="pr-drawer-close" aria-label="Cerrar formulario">
+      <i class="fa fa-times" aria-hidden="true"></i>
+    </button>
+  </header>
+  <form id="pr-create-form" class="pr-create-form" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <div class="pr-modal-body">
+      <div id="pr-create-error" class="pr-alert" hidden role="alert">
+        <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+        <span id="pr-create-error-text"></span>
+      </div>
+
+      <div class="pr-grid-class">
+        <div class="pr-field">
+          <label for="pr-new-grupo">Grupo <span class="pr-req">*</span></label>
+          <select id="pr-new-grupo" class="form-control" required>
+            <option value="">Seleccione grupo</option>
+          </select>
+        </div>
+        <div class="pr-field">
+          <label for="pr-new-subgrupo">Sub-Grupo <span class="pr-req">*</span></label>
+          <select id="pr-new-subgrupo" class="form-control" disabled required>
+            <option value="">Seleccione subgrupo</option>
+          </select>
+        </div>
+        <div class="pr-field">
+          <label for="pr-new-codigo">Código</label>
+          <input type="text" id="pr-new-codigo" class="form-control pr-code-input" value="Automático" readonly tabindex="-1">
+          <small id="pr-new-codigo-hint" class="pr-field-hint">Grupo + Sub-Grupo + correlativo</small>
+        </div>
+      </div>
+
+      <div class="pr-field">
+        <div class="pr-label-row">
+          <label for="pr-new-descripcion">Descripción <span class="pr-req">*</span></label>
+          <span id="pr-desc-count" class="pr-char-count">0 / 240</span>
+        </div>
+        <textarea id="pr-new-descripcion" class="form-control pr-textarea" rows="2" maxlength="240" placeholder="Ej.: ESPÁRRAGO VERDE CONGELADO * 10 KG" required></textarea>
+      </div>
+
+      <div class="pr-field">
+        <div class="pr-label-row">
+          <label for="pr-new-comercial">Nombre comercial <span class="pr-opt">(opcional)</span></label>
+          <span id="pr-comm-count" class="pr-char-count">0 / 200</span>
+        </div>
+        <input type="text" id="pr-new-comercial" class="form-control" maxlength="200" placeholder="Nombre para factura, exportación o descripción extendida">
+      </div>
+
+      <div class="pr-modal-tabs" role="tablist" aria-label="Configuración del producto o servicio">
+        <button type="button" class="pr-modal-tab is-active" role="tab" aria-selected="true">Unidades y configuración</button>
+      </div>
+
+      <div class="pr-modal-tab-panel" role="tabpanel">
+        <h3 class="pr-sub-heading">Unidades de medida</h3>
+        <div class="pr-form-grid-3">
+          <div class="pr-field">
+            <label for="pr-new-um-principal">U.M. Principal <span class="pr-req">*</span></label>
+            <select id="pr-new-um-principal" class="form-control" required>
+              <option value="">Seleccione unidad</option>
+            </select>
+          </div>
+          <div class="pr-field">
+            <label for="pr-new-um-compra">U.M. Compra <span class="pr-opt">(opcional)</span></label>
+            <select id="pr-new-um-compra" class="form-control">
+              <option value="">Usa U.M. principal</option>
+            </select>
+          </div>
+          <div class="pr-field">
+            <label for="pr-new-um-venta">U.M. Venta <span class="pr-opt">(opcional)</span></label>
+            <select id="pr-new-um-venta" class="form-control">
+              <option value="">Usa U.M. principal</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="pr-divider">
+
+        <div class="pr-config-split">
+          <div class="pr-config-col">
+            <h3 class="pr-sub-heading">Uso comercial</h3>
+            <div class="pr-checks-bar">
+              <label class="pr-check-inline" for="pr-new-para-compra">
+                <input type="checkbox" id="pr-new-para-compra" checked>
+                <span class="pr-check-box" aria-hidden="true"></span>
+                <span class="pr-check-text">Para compra</span>
+              </label>
+              <label class="pr-check-inline" for="pr-new-para-venta">
+                <input type="checkbox" id="pr-new-para-venta">
+                <span class="pr-check-box" aria-hidden="true"></span>
+                <span class="pr-check-text">Para venta</span>
+              </label>
+              <label class="pr-check-inline" for="pr-new-para-expo">
+                <input type="checkbox" id="pr-new-para-expo">
+                <span class="pr-check-box" aria-hidden="true"></span>
+                <span class="pr-check-text">Para exportación</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pr-config-col pr-config-col-tax">
+            <h3 class="pr-sub-heading">Impuestos</h3>
+            <label class="pr-tax-toggle" for="pr-new-igv">
+              <span class="pr-mini-switch">
+                <input type="checkbox" id="pr-new-igv" checked>
+                <span class="pr-mini-switch-track" aria-hidden="true"></span>
+              </span>
+              <span class="pr-tax-copy">
+                <span class="pr-tax-title">Afecto a IGV <span class="pr-tax-code">001</span></span>
+                <small class="pr-tax-hint">Registra IGV en pestaña Impuestos</small>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="pr-modal-foot">
+      <span class="pr-foot-meta">Estado inicial: Activo · Cat. 003</span>
+      <div class="pr-foot-actions">
+        <button type="button" id="pr-create-cancel" class="pr-btn-cancel">Cancelar</button>
+        <button type="submit" id="pr-create-submit" class="pr-btn-primary">
+          <i class="fa fa-save" aria-hidden="true"></i> Guardar registro
+        </button>
+      </div>
+    </footer>
+  </form>
+</div>
+
+<script>
+  window.ALMACEN_PRODUCTOS_CONFIG = {
+    catalogosUrl: "{% url 'api_almacen_productos_catalogos' %}",
+    dataUrl: "{% url 'api_almacen_productos' %}",
+    nextCodeUrl: "{% url 'api_almacen_productos_siguiente_codigo' %}",
+    createUrl: "{% url 'api_almacen_productos_crear' %}"
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script src="{% static 'almacen/js/productos.js' %}?v=1.0.6"></script>
+
+{% include 'base/footer.html' %}
