@@ -10,7 +10,10 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+  const DEFAULT_DELIVERY_PLACE = 'CAR.PANAMERICANA SUR KM. 297 (FTE. AL GRIFO SUBTANJALLA) ICA - ICA - SUBTANJALLA';
   let catalogs = null;
+  let serviceLookupLine = null;
+  let consumerLookupLine = null;
   let pendingConfirm = null;
   let returnFocus = null;
   let warehouses = [];
@@ -73,11 +76,16 @@
 
   function attachAutocomplete(inputId, rowsFor, labelFor, choose) {
     const input = $(inputId);
-    const menu = input.parentElement.querySelector('.os-create-menu');
-    document.body.appendChild(menu);
+    if (!input || input._osAutocompleteBound) return;
+    const menu = input._osAutocompleteMenu || input.parentElement?.querySelector('.os-create-menu');
+    if (!menu) throw new Error(`No se encontró la lista desplegable del campo ${inputId}.`);
+    input._osAutocompleteMenu = menu;
+    input._osAutocompleteBound = true;
+    if (menu.parentElement !== document.body) document.body.appendChild(menu);
     let matches = [];
     const scrollParents = [input.closest('.os-create-body'), input.closest('.table-responsive')].filter(Boolean);
     const close = () => { menu.hidden = true; };
+    input._osAutocompleteClose = close;
     const position = () => {
       if (menu.hidden) return;
       const rect = input.getBoundingClientRect();
@@ -154,54 +162,6 @@
     else setAlert('La orden se registrará en NISIRA como Pendiente.', 'info');
   }
 
-  function attachLineAutocomplete(input, rowsFor, labelFor, onChoose) {
-    const menu = input.parentElement.querySelector('.os-create-menu');
-    document.body.appendChild(menu);
-    let matches = [];
-    const scrollParents = [input.closest('.os-create-body'), input.closest('.table-responsive')].filter(Boolean);
-    const close = () => { menu.hidden = true; };
-    const position = () => {
-      if (menu.hidden) return;
-      const rect = input.getBoundingClientRect();
-      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`;
-      menu.style.top = `${rect.bottom + 5}px`;
-      menu.style.width = `${Math.min(rect.width, window.innerWidth - 16)}px`;
-      menu.style.maxHeight = `${Math.max(90, Math.min(240, window.innerHeight - rect.bottom - 12))}px`;
-    };
-    const draw = () => {
-      const query = normalize(input.value.trim());
-      const filtered = (rowsFor() || []).filter(row => !query || normalize(`${labelFor(row)} ${row.join(' ')}`).includes(query));
-      matches = filtered.slice(0, 24);
-      renderSuggestions(menu, matches, labelFor, filtered.length, query);
-      menu.hidden = false;
-      position();
-    };
-    const chooseAt = index => {
-      const row = matches[index];
-      if (row) { input.value = labelFor(row); onChoose(row); close(); }
-    };
-    input.addEventListener('focus', draw);
-    input.addEventListener('input', () => { onChoose(null); draw(); });
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Escape') close();
-      if (event.key === 'Enter' && !menu.hidden && matches.length) { event.preventDefault(); chooseAt(0); }
-      if (event.key === 'ArrowDown' && !menu.hidden) { event.preventDefault(); menu.querySelector('.os-create-option')?.focus(); }
-    });
-    menu.addEventListener('mousedown', event => event.preventDefault());
-    menu.addEventListener('click', event => { const option = event.target.closest('[data-index]'); if (option) chooseAt(Number(option.dataset.index)); });
-    input.addEventListener('blur', () => setTimeout(close, 120));
-    window.addEventListener('scroll', position, true);
-    window.addEventListener('resize', position);
-    input._osAutocompleteCleanup = () => {
-      close();
-      window.removeEventListener('scroll', position, true);
-      window.removeEventListener('resize', position);
-      scrollParents.forEach(parent => parent.removeEventListener('scroll', position));
-      menu.remove();
-      delete input._osAutocompleteCleanup;
-    };
-  }
-
   function recalculate() {
     let subtotal = 0, taxTotal = 0, grand = 0;
     [...$('osn-lines').rows].forEach(row => {
@@ -225,9 +185,9 @@
     const number = body.rows.length + 1;
     row.innerHTML = `<td class="osn-item-number">${String(number).padStart(3, '0')}</td>
       <td><input class="form-control osn-code" readonly placeholder="Código"></td>
-      <td><div class="os-create-autocomplete"><input class="form-control osn-product-search" autocomplete="off" placeholder="Buscar código o descripción"><div class="os-create-menu" role="listbox" hidden></div></div><input class="osn-product" type="hidden"></td>
+      <td><input class="form-control osn-product-search" autocomplete="off" placeholder="Código o descripción · F2 para buscar" title="Presiona F2 para abrir la búsqueda"><input class="osn-product" type="hidden"></td>
       <td><input class="form-control osn-unit" readonly placeholder="U.M."></td>
-      <td><div class="os-create-autocomplete"><input class="form-control osn-consumer-search" autocomplete="off" placeholder="Buscar centro de costo"><div class="os-create-menu" role="listbox" hidden></div></div><input class="osn-consumer" type="hidden"></td>
+      <td><input class="form-control osn-consumer-search" autocomplete="off" placeholder="Centro de costo · F2 para buscar" title="Presiona F2 para buscar consumidor"><input class="osn-consumer" type="hidden"></td>
       <td><input class="form-control osn-quantity" type="number" min="0.001" step="0.001" value="1"></td>
       <td><input class="form-control osn-price" type="number" min="0" step="0.000001" value="0"></td>
       <td><select class="form-control osn-tax"><option value="18">18%</option><option value="0">0%</option></select></td>
@@ -236,25 +196,120 @@
       <td class="osn-line-total">S/ 0.00</td><td><button type="button" class="osn-remove-line" aria-label="Quitar servicio"><i class="fa fa-times"></i></button></td>`;
     body.appendChild(row);
     row.querySelector('.osn-line-area').value = $('osn-area').value || '';
-    attachLineAutocomplete(row.querySelector('.osn-product-search'), () => catalogs?.productos || [], item => String(item?.[1] || ''), item => {
-      row.querySelector('.osn-product').value = item?.[0] || '';
-      row.querySelector('.osn-code').value = item?.[0] || '';
-      row.querySelector('.osn-unit').value = item?.[2] || '';
+    const serviceSearch = row.querySelector('.osn-product-search');
+    serviceSearch.addEventListener('input', () => {
+      row.querySelector('.osn-product').value = '';
+      row.querySelector('.osn-code').value = '';
+      row.querySelector('.osn-unit').value = '';
     });
-    attachLineAutocomplete(row.querySelector('.osn-consumer-search'), () => catalogs?.consumidores || [], item => label(item), item => {
-      row.querySelector('.osn-consumer').value = item?.[0] || '';
-      row.querySelector('.osn-consumer-description').value = item?.[1] || '';
+    serviceSearch.addEventListener('keydown', event => {
+      if (event.key === 'F2' || event.code === 'F2') {
+        event.preventDefault();
+        openServiceLookup(row);
+      }
+    });
+    const consumerSearch = row.querySelector('.osn-consumer-search');
+    consumerSearch.addEventListener('input', () => {
+      row.querySelector('.osn-consumer').value = '';
+      row.querySelector('.osn-consumer-description').value = '';
+    });
+    consumerSearch.addEventListener('keydown', event => {
+      if (event.key === 'F2' || event.code === 'F2') {
+        event.preventDefault();
+        openConsumerLookup(row);
+      }
     });
     row.addEventListener('input', recalculate);
     row.addEventListener('change', recalculate);
     row.querySelector('.osn-remove-line').addEventListener('click', () => {
-      row.querySelector('.osn-product-search')._osAutocompleteCleanup?.();
-      row.querySelector('.osn-consumer-search')._osAutocompleteCleanup?.();
       if (body.rows.length > 1) row.remove();
       [...body.rows].forEach((line, index) => line.querySelector('.osn-item-number').textContent = String(index + 1).padStart(3, '0'));
       recalculate();
     });
     recalculate();
+  }
+
+  function openServiceLookup(line) {
+    serviceLookupLine = line;
+    line.querySelector('.osn-product-search')._osAutocompleteClose?.();
+    const search = $('os-service-lookup-search');
+    search.value = line.querySelector('.osn-product-search').value.trim();
+    renderServiceLookup(search.value);
+    window.jQuery('#os-service-lookup-modal').modal('show');
+    setTimeout(() => { search.focus(); search.select(); }, 250);
+  }
+
+  function renderServiceLookup(term) {
+    const query = normalize(String(term || '').trim());
+    const body = $('os-service-lookup-body');
+    if (query.length < 2) {
+      body.innerHTML = '<tr><td colspan="3" class="os-service-lookup-empty">Escribe al menos 2 caracteres.</td></tr>';
+      return;
+    }
+    const rows = (catalogs?.productos || []).filter(item => normalize(item.join(' ')).includes(query)).slice(0, 100);
+    body.innerHTML = rows.map((item, index) => `<tr class="os-service-lookup-row" tabindex="0" data-index="${index}"><td><strong>${esc(item[0])}</strong></td><td>${esc(item[1])}</td><td>${esc(item[2] || '')}</td><td><button class="os-service-choose" type="button" data-index="${index}">Elegir</button></td></tr>`).join('') || '<tr><td colspan="4" class="os-service-lookup-empty">No se encontraron servicios.</td></tr>';
+  }
+
+  function chooseServiceLookup(index) {
+    const item = (catalogs?.productos || []).filter(row => normalize(row.join(' ')).includes(normalize($('os-service-lookup-search').value.trim()))).slice(0, 100)[index];
+    if (!item || !serviceLookupLine) return;
+    const line = serviceLookupLine;
+    line.querySelector('.osn-product').value = item[0] || '';
+    line.querySelector('.osn-code').value = item[0] || '';
+    line.querySelector('.osn-unit').value = item[2] || '';
+    line.querySelector('.osn-product-search').value = item[1] || '';
+    serviceLookupLine = null;
+    window.jQuery('#os-service-lookup-modal').modal('hide');
+    setTimeout(() => line.querySelector('.osn-quantity').focus(), 120);
+  }
+
+  function openConsumerLookup(line) {
+    consumerLookupLine = line;
+    const search = $('os-consumer-lookup-search');
+    search.oninput = () => renderConsumerLookup(search.value);
+    search.onchange = () => renderConsumerLookup(search.value);
+    $('os-consumer-lookup-submit').onclick = () => renderConsumerLookup(search.value);
+    search.value = line.querySelector('.osn-consumer-search').value.trim();
+    renderConsumerLookup(search.value);
+    window.jQuery('#os-consumer-lookup-modal').modal('show');
+    setTimeout(() => { search.focus(); search.select(); }, 250);
+  }
+
+  function filteredConsumers(term) {
+    const query = normalize(String(term || '').trim());
+    return query.length < 2 ? [] : (catalogs?.consumidores || [])
+      .filter(item => normalize(item.join(' ')).includes(query))
+      .slice(0, 100);
+  }
+
+  function renderConsumerLookup(term) {
+    const query = String(term || '').trim();
+    const body = $('os-consumer-lookup-body');
+    if (query.length < 2) {
+      body.innerHTML = '<tr><td colspan="4" class="os-service-lookup-empty">Escribe al menos 2 caracteres.</td></tr>';
+      return;
+    }
+    const rows = filteredConsumers(query);
+    body.innerHTML = rows.map((item, index) => `<tr><td><strong>${esc(item[0])}</strong></td><td>${esc(item[1])}</td><td>${esc(item[0])}</td><td><button class="os-consumer-choose" type="button" data-index="${index}">Elegir</button></td></tr>`).join('') || '<tr><td colspan="4" class="os-service-lookup-empty">No se encontraron consumidores.</td></tr>';
+    body.querySelectorAll('.os-consumer-choose').forEach(button => {
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        chooseConsumerLookup(Number(button.dataset.index));
+      });
+    });
+  }
+
+  function chooseConsumerLookup(index) {
+    const item = filteredConsumers($('os-consumer-lookup-search').value)[index];
+    if (!item || !consumerLookupLine) return;
+    const line = consumerLookupLine;
+    line.querySelector('.osn-consumer').value = item[0] || '';
+    line.querySelector('.osn-consumer-search').value = label(item);
+    line.querySelector('.osn-consumer-description').value = item[1] || '';
+    consumerLookupLine = null;
+    window.jQuery('#os-consumer-lookup-modal').modal('hide');
+    setTimeout(() => line.querySelector('.osn-quantity').focus(), 120);
   }
 
   function syncLineAreas() {
@@ -350,7 +405,7 @@
 
   async function save() {
     const lines = [...$('osn-lines').rows];
-    const required = ['osn-provider', 'osn-branch', 'osn-warehouse', 'osn-payment', 'osn-area', 'osn-responsible', 'osn-currency', 'osn-date', 'osn-start', 'osn-end', 'osn-rate'];
+    const required = ['osn-provider', 'osn-branch', 'osn-warehouse', 'osn-payment', 'osn-area', 'osn-responsible', 'osn-currency', 'osn-date', 'osn-start', 'osn-end', 'osn-rate', 'osn-place'];
     if (required.some(id => !$(id).value.trim()) || !lines.length || lines.some(row => !row.querySelector('.osn-product').value || !row.querySelector('.osn-consumer').value || Number(row.querySelector('.osn-quantity').value) <= 0 || Number(row.querySelector('.osn-price').value) < 0)) {
       setAlert('Complete los campos obligatorios y revise servicio, centro de costo, cantidad e importe.', 'danger');
       return;
@@ -362,6 +417,7 @@
       forma_pago: $('osn-payment').value, area: $('osn-area').value, responsable: $('osn-responsible').value,
       moneda: $('osn-currency').value, fecha: $('osn-date').value, fecha_inicio: $('osn-start').value,
       fecha_fin: $('osn-end').value,
+      lugar_entrega: $('osn-place').value.trim(),
       nota: $('osn-note').value, items: lines.map(row => ({
         producto: row.querySelector('.osn-product').value, unidad: row.querySelector('.osn-unit').value,
         consumidor: row.querySelector('.osn-consumer').value, cantidad: row.querySelector('.osn-quantity').value,
@@ -401,6 +457,7 @@
     $('osn-provider-ruc').value = ''; $('osn-provider-address').value = ''; $('osn-provider-account').value = '';
     $('osn-payment-search').value = ''; $('osn-payment').value = '';
     $('osn-area-search').value = ''; $('osn-area').value = '';
+    $('osn-place').value = DEFAULT_DELIVERY_PLACE;
     $('osn-note').value = '';
     $('osn-date').value = todayIso(); $('osn-start').value = todayIso(); $('osn-end').value = todayIso();
     setAlert('Cargando catálogos de NISIRA…', 'info');
@@ -417,6 +474,26 @@
   $('os-config-save').addEventListener('click', saveConfig);
   $('os-config-warehouse-search').addEventListener('input', event => renderConfig(event.target.value));
   $('osn-add-line').addEventListener('click', addLine);
+  $('os-service-lookup-search').addEventListener('input', event => renderServiceLookup(event.target.value));
+  $('os-service-lookup-search').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); renderServiceLookup(event.target.value); }
+  });
+  $('os-service-lookup-submit').addEventListener('click', () => renderServiceLookup($('os-service-lookup-search').value));
+  $('os-service-lookup-body').addEventListener('click', event => {
+    const button = event.target.closest('.os-service-choose');
+    if (button) { chooseServiceLookup(Number(button.dataset.index)); return; }
+    const row = event.target.closest('.os-service-lookup-row');
+    if (row) chooseServiceLookup(Number(row.dataset.index));
+  });
+  $('os-service-lookup-body').addEventListener('keydown', event => {
+    const row = event.target.closest('.os-service-lookup-row');
+    if (row && event.key === 'Enter') { event.preventDefault(); chooseServiceLookup(Number(row.dataset.index)); }
+  });
+  window.jQuery('#os-service-lookup-modal').on('hidden.bs.modal', () => { serviceLookupLine = null; });
+  $('os-consumer-lookup-search').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); renderConsumerLookup(event.target.value); }
+  });
+  window.jQuery('#os-consumer-lookup-modal').on('hidden.bs.modal', () => { consumerLookupLine = null; });
   $('osn-save').addEventListener('click', save);
   $('osn-date').addEventListener('change', loadExchangeRate);
   $('osn-branch').addEventListener('change', filterWarehouses);

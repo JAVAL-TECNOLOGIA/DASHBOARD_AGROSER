@@ -144,6 +144,7 @@
             <div class="os-create-field"><label>R.U.C.</label><input id="osn-provider-ruc" class="form-control" readonly></div>
             <div class="os-create-field os-span-2"><label>Dirección del proveedor</label><input id="osn-provider-address" class="form-control" readonly placeholder="Se completa al seleccionar proveedor"></div>
             <div class="os-create-field"><label>Cta. Cte.</label><input id="osn-provider-account" class="form-control" readonly></div>
+            <div class="os-create-field os-span-4"><label>Lugar de entrega *</label><input id="osn-place" class="form-control" maxlength="250" value="CAR.PANAMERICANA SUR KM. 297 (FTE. AL GRIFO SUBTANJALLA) ICA - ICA - SUBTANJALLA"></div>
             <div class="os-create-field os-span-4"><label>Glosa / nota</label><textarea id="osn-note" class="form-control" rows="2" maxlength="500" placeholder="Indicaciones o referencia del servicio"></textarea></div>
           </div>
         </section>
@@ -153,7 +154,7 @@
           <div class="table-responsive os-create-lines-wrap">
             <table class="table os-create-lines">
               <colgroup><col style="width:52px"><col style="width:160px"><col style="width:330px"><col style="width:72px"><col style="width:235px"><col style="width:110px"><col style="width:125px"><col style="width:88px"><col style="width:78px"><col style="width:230px"><col style="width:110px"><col style="width:44px"></colgroup>
-              <thead><tr><th>Ítem</th><th>Código *</th><th>Descripción del servicio *</th><th>U.M.</th><th>Centro de costo *</th><th>Cantidad *</th><th>P. unitario *</th><th>IGV</th><th>Área</th><th>Descripción Consumidor</th><th>Total</th><th></th></tr></thead>
+              <thead><tr><th>Ítem</th><th>Código *</th><th>Descripción del servicio * <small>(F2 para buscar)</small></th><th>U.M.</th><th>Centro de costo * <small>(F2 para buscar)</small></th><th>Cantidad *</th><th>P. unitario *</th><th>IGV</th><th>Área</th><th>Descripción Consumidor</th><th>Total</th><th></th></tr></thead>
               <tbody id="osn-lines"></tbody>
             </table>
           </div>
@@ -161,6 +162,52 @@
         </section>
       </div>
       <div class="modal-footer os-create-footer"><button type="button" class="btn os-create-cancel" data-dismiss="modal">Cerrar</button><button id="osn-save" type="button" class="btn os-create-save"><i class="fa fa-save"></i> Registrar en NISIRA</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade os-service-lookup" id="os-service-lookup-modal" tabindex="-1" role="dialog" aria-labelledby="os-service-lookup-title">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 id="os-service-lookup-title" class="modal-title">Buscar servicio</h4>
+        <button type="button" class="os-service-lookup-close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="os-service-lookup-search">
+          <input id="os-service-lookup-search" class="form-control" autocomplete="off" placeholder="Código o descripción del servicio">
+          <button id="os-service-lookup-submit" class="btn" type="button">Buscar</button>
+        </div>
+        <div class="table-responsive os-service-lookup-results">
+          <table class="table">
+            <thead><tr><th>Código</th><th>Descripción</th><th>U.M.</th><th></th></tr></thead>
+            <tbody id="os-service-lookup-body"><tr><td colspan="3" class="os-service-lookup-empty">Escribe al menos 2 caracteres.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade os-service-lookup" id="os-consumer-lookup-modal" tabindex="-1" role="dialog" aria-labelledby="os-consumer-lookup-title">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 id="os-consumer-lookup-title" class="modal-title">Buscar consumidor</h4>
+        <button type="button" class="os-service-lookup-close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="os-service-lookup-search">
+          <input id="os-consumer-lookup-search" class="form-control" autocomplete="off" placeholder="Código o descripción del consumidor">
+          <button id="os-consumer-lookup-submit" class="btn" type="button">Buscar</button>
+        </div>
+        <div class="table-responsive os-service-lookup-results">
+          <table class="table">
+            <thead><tr><th>Código</th><th>Consumidor</th><th>Centro de costo</th><th></th></tr></thead>
+            <tbody id="os-consumer-lookup-body"><tr><td colspan="4" class="os-service-lookup-empty">Escribe al menos 2 caracteres.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -791,6 +838,27 @@
   }
 
   #os-create-modal .os-create-dialog { max-width:min(1360px,96vw);margin:1rem auto; }
+  #os-service-lookup-modal,#os-consumer-lookup-modal { z-index:1070; }
+  #os-service-lookup-modal .modal-dialog,#os-consumer-lookup-modal .modal-dialog { max-width:min(1000px,92vw); }
+  #os-service-lookup-modal .modal-content,#os-consumer-lookup-modal .modal-content { overflow:hidden;border:1px solid #dce7df;border-radius:18px;box-shadow:0 22px 60px rgba(10,39,27,.24); }
+  #os-service-lookup-modal .modal-header,#os-consumer-lookup-modal .modal-header { display:flex;align-items:center;justify-content:space-between;border:0;background:#154f3a;padding:18px 24px;color:#fff; }
+  #os-service-lookup-modal .modal-title,#os-consumer-lookup-modal .modal-title { margin:0;color:#fff;font-size:19px;font-weight:800; }
+  .os-service-lookup-close { width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1; }
+  #os-service-lookup-modal .modal-body,#os-consumer-lookup-modal .modal-body { padding:18px;background:#fff; }
+  .os-service-lookup-search { display:flex;gap:0;margin-bottom:16px; }
+  .os-service-lookup-search .form-control { height:48px;border:1px solid #d9e5dc;border-radius:12px 0 0 12px;background:#f8faf8;color:#30463a; }
+  .os-service-lookup-search .btn { min-width:100px;border-radius:0 12px 12px 0;background:#154f3a;color:#fff;font-size:13px;font-weight:800; }
+  .os-service-lookup-results { overflow:auto;max-height:min(55vh,460px);border:1px solid #dce7df;border-radius:12px; }
+  .os-service-lookup-results .table { margin:0; }
+  .os-service-lookup-results th { padding:12px 16px;border-top:0;background:#f1f7f3;color:#657a6d;font-size:11px;text-transform:uppercase; }
+  .os-service-lookup-results td { padding:11px 16px;border-color:#e6eee8;color:#30463a;font-size:12px; }
+  .os-service-lookup-row { cursor:pointer; }
+  .os-service-lookup-row:hover,.os-service-lookup-row:focus { outline:0;background:#eaf5ed;color:#144f38; }
+  .os-service-lookup-empty { padding:22px!important;color:#91a29a!important;text-align:center; }
+  .os-service-choose { border:0;border-radius:9px;background:#00a9a9;color:#fff;font-size:12px;font-weight:800;padding:8px 14px; }
+  .os-service-choose:hover { background:#078f90; }
+  .os-consumer-choose { border:0;border-radius:9px;background:#00a9a9;color:#fff;font-size:12px;font-weight:800;padding:8px 14px; }
+  .os-consumer-choose:hover { background:#078f90; }
   #os-create-modal .os-create-content { display:flex;flex-direction:column;max-height:calc(100vh - 2rem);overflow:hidden;border:0;border-radius:20px;background:#f3f7f4;box-shadow:0 24px 70px rgba(10,39,27,.24); }
   #os-create-modal .os-create-header { display:flex;align-items:center;justify-content:space-between;border:0;background:#154f3a;padding:16px 24px;color:#fff; }
   #os-create-modal .os-create-header h4 { margin:0;color:#fff;font-size:19px;font-weight:800; }
@@ -1059,7 +1127,7 @@
     load();
   })();
 </script>
-<script src="{% static 'core/js/ALMACEN/ordenes_servicio_create.js' %}?v=9"></script>
+<script src="{% static 'core/js/ALMACEN/ordenes_servicio_create.js' %}?v=15"></script>
 {% include 'almacen_adjuntos/_modal.html' %}
 <script src="{% static 'almacen_adjuntos/attachments.js' %}?v=8"></script>
 <script>

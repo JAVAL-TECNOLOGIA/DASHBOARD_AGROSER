@@ -1213,8 +1213,12 @@ class OrdenServicioCrearView(OrdenCompraPermissionMixin, View):
         if not isinstance(data, dict):
             return JsonResponse({'success': False, 'message': 'La información enviada no es válida.'}, status=400)
 
+        lugar_entrega = str(data.get('lugar_entrega') or '').strip()
+        if not lugar_entrega:
+            lugar_entrega = 'CAR.PANAMERICANA SUR KM. 297 (FTE. AL GRIFO SUBTANJALLA) ICA - ICA - SUBTANJALLA'
+        data['lugar_entrega'] = lugar_entrega[:250]
         campos = ('proveedor', 'sucursal', 'almacen', 'moneda', 'forma_pago', 'responsable',
-                  'area', 'fecha', 'fecha_inicio', 'fecha_fin')
+                  'area', 'fecha', 'fecha_inicio', 'fecha_fin', 'lugar_entrega')
         items = data.get('items')
         if any(not str(data.get(campo, '')).strip() for campo in campos) or not isinstance(items, list) or not items:
             return JsonResponse({
@@ -1264,6 +1268,7 @@ class OrdenServicioCrearView(OrdenCompraPermissionMixin, View):
             area_id = str(data['area']).strip()
             moneda_id = str(data['moneda']).strip()
             pago_id = str(data['forma_pago']).strip()
+            lugar_entrega = str(data['lugar_entrega']).strip()
             nota = str(data.get('nota') or '').strip()[:500]
             referencia = str(data.get('referencia') or '').strip()[:100]
             idservicio = ('_' + uuid.uuid4().hex[:13].upper()).ljust(15)
@@ -1320,7 +1325,7 @@ class OrdenServicioCrearView(OrdenCompraPermissionMixin, View):
                         'IDCLIEPROV': proveedor_id, 'RUC': str(fila_proveedor[0] or '').strip(),
                         'IDFPAGO': pago_id, 'IDAREA': area_id, 'IDRESPONSABLE': responsable_id,
                         'SOLICITADO': str(fila_responsable[0] or '').strip()[:80],
-                        'LUGAR_ENTREGA': '', 'FECHA': fecha,
+                        'LUGAR_ENTREGA': lugar_entrega, 'FECHA': fecha,
                         'FECHAINICIO': fecha_inicio, 'FECHAFIN': fecha_fin, 'FECHA_ENTREGA': fecha_fin,
                         'PERIODO': periodo, 'IDESTADO': 'PE', 'TIPOCAMBIO': tipo_cambio,
                         'TCMONEDA': Decimal('0'), 'PIMPUESTO': max([d['tasa'] for d in detalle]),

@@ -179,7 +179,7 @@
               <colgroup>
                 <col class="col-item"><col class="col-code"><col class="col-product"><col class="col-unit"><col class="col-cost"><col class="col-qty"><col class="col-price"><col class="col-tax"><col class="col-total"><col class="col-action">
               </colgroup>
-              <thead><tr><th>Ítem</th><th>Código *</th><th>Descripción del producto *</th><th>U.M.</th><th>Centro de costo * <small>(F2 para buscar)</small></th><th>Cantidad *</th><th>P. unitario *</th><th class="oc-tax-col">% Impto.</th><th>Total</th><th></th></tr></thead>
+              <thead><tr><th>Ítem</th><th>Código *</th><th>Descripción del producto * <small>(F2 para buscar)</small></th><th>U.M.</th><th>Centro de costo * <small>(F2 para buscar)</small></th><th>Cantidad *</th><th>P. unitario *</th><th class="oc-tax-col">% Impto.</th><th>Total</th><th></th></tr></thead>
               <tbody id="n-items"></tbody>
             </table>
           </div>
@@ -272,8 +272,9 @@
             <thead>
               <tr>
                 <th>Código</th>
-                <th>Descripción</th>
+                <th id="lookup-description-head">Descripción</th>
                 <th id="lookup-extra-head">Dato adicional</th>
+                <th>Acción</th>
               </tr>
             </thead>
             <tbody id="lookup-body"></tbody>
@@ -884,6 +885,9 @@
     outline: none
   }
 
+  .lookup-choose { background:#00a9a9;border:0;border-radius:9px;color:#fff;font-size:12px;font-weight:800;padding:8px 14px;white-space:nowrap; }
+  .lookup-choose:hover,.lookup-choose:focus { background:#078f90;color:#fff;outline:0; }
+
   .oc-f2+button {
     height: 42px
   }
@@ -1149,7 +1153,7 @@
     let restoringOrderDraft = false;
     let orderConfirmResolver = null;
     let orderConfirmReturnFocus = null;
-    let lookupRows = [], lookupSelect = null;
+    let lookupRows = [], lookupSelect = null, lookupChoose = null, lookupType = '';
     let configDraftBranches = new Set(), configDraftWarehouses = new Set();
     const CONFIG_BRANCHES = 'oc_enabled_branches', CONFIG_WAREHOUSES = 'oc_enabled_warehouses';
     const ORDER_DRAFT_KEY = 'oc-order-purchase-draft-v1';
@@ -1302,9 +1306,9 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `<td class="n-item-number text-muted text-center"></td>
         <td><input class="form-control n-code" readonly></td>
-        <td><div class="oc-autocomplete"><input class="form-control n-product-search" autocomplete="off" placeholder="Código o descripción"><div class="oc-autocomplete-menu" role="listbox" hidden></div></div><input class="n-product" type="hidden"></td>
+        <td><input class="form-control n-product-search" autocomplete="off" placeholder="Código o descripción · F2 para buscar"><input class="n-product" type="hidden"></td>
         <td><input class="form-control n-um" readonly></td>
-        <td><div class="input-group n-consumer-group"><div class="oc-autocomplete oc-autocomplete-grow"><input class="form-control n-consumer-search" autocomplete="off" placeholder="Buscar centro de costo"><div class="oc-autocomplete-menu" role="listbox" hidden></div></div><input class="n-consumer" type="hidden"><div class="input-group-append"><button class="btn n-find-consumer" type="button" title="Buscar centro de costo (F2)" aria-label="Buscar centro de costo"><i class="fa fa-search" aria-hidden="true"></i></button></div></div></td>
+        <td><div class="input-group n-consumer-group"><input class="form-control n-consumer-search" autocomplete="off" placeholder="Buscar centro de costo · F2"><input class="n-consumer" type="hidden"><div class="input-group-append"><button class="btn n-find-consumer" type="button" title="Buscar consumidor (F2)" aria-label="Buscar consumidor"><i class="fa fa-search" aria-hidden="true"></i></button></div></div></td>
         <td><input class="form-control n-qty" type="number" min="0.001" step="0.001" value="1"></td>
         <td><input class="form-control n-price" type="number" min="0" step="0.01" value="0"></td>
         <td><select class="form-control n-tax"><option value="18">18%</option><option value="0">0%</option></select></td>
@@ -1315,13 +1319,26 @@
       const productSearch = tr.querySelector('.n-product-search');
       const consumerSearch = tr.querySelector('.n-consumer-search');
       const consumerCode = tr.querySelector('.n-consumer');
-      attachOrderAutocomplete(productSearch, () => catalogs?.productos || [], productLabel, value => resolveProduct(tr, value));
-      attachOrderAutocomplete(consumerSearch, () => catalogs?.consumidores || [], consumerLabel, value => resolveConsumer(tr, value));
+      productSearch.addEventListener('input', () => {
+        tr.querySelector('.n-product').value = '';
+        tr.querySelector('.n-code').value = '';
+        tr.querySelector('.n-um').value = '';
+      });
+      productSearch.addEventListener('keydown', event => {
+        if (event.key === 'F2' || event.code === 'F2') {
+          event.preventDefault();
+          openLookup('Producto', catalogs?.productos, tr.querySelector('.n-product'), product => {
+            resolveProduct(tr, product?.[0] || '');
+            productSearch.dispatchEvent(new Event('change', { bubbles: true }));
+          }, productSearch.value);
+        }
+      });
+      consumerSearch.addEventListener('input', () => { consumerCode.value = ''; });
       consumerCode.addEventListener('change', () => setConsumerSearch(tr));
       consumerSearch.addEventListener('keydown', event => {
-        if (event.key === 'F2') { event.preventDefault(); openLookup('Centro de costo', catalogs?.consumidores, consumerCode); }
+        if (event.key === 'F2' || event.code === 'F2') { event.preventDefault(); openLookup('Consumidor', catalogs?.consumidores, consumerCode, null, consumerSearch.value); }
       });
-      tr.querySelector('.n-find-consumer').onclick = () => openLookup('Centro de costo', catalogs?.consumidores, consumerCode);
+      tr.querySelector('.n-find-consumer').onclick = () => openLookup('Consumidor', catalogs?.consumidores, consumerCode, null, consumerSearch.value);
       tr.querySelectorAll('input,select').forEach(element => element.addEventListener('change', calc));
       tr.querySelector('.n-remove').onclick = () => {
         productSearch._orderAutocompleteCleanup?.();
@@ -1330,8 +1347,8 @@
       };
       calc();
     }
-    function openLookup(title, rows, select) { closeOrderAutocompletes(); lookupRows = rows || []; lookupSelect = select; $('lookup-title').textContent = 'Buscar ' + title; $('lookup-extra-head').textContent = title === 'Proveedor' ? 'RUC' : 'Tipo'; $('lookup-search').value = ''; renderLookup(''); window.jQuery('#oc-lookup-modal').modal('show'); setTimeout(() => $('lookup-search').focus(), 250); }
-    function renderLookup(term) { const q = (term || '').trim().toUpperCase(); const rows = lookupRows.filter(r => !q || r.some(v => String(v || '').toUpperCase().includes(q))).slice(0, 100); $('lookup-body').innerHTML = rows.map(r => `<tr class="lookup-row" tabindex="0" data-id="${esc(r[0])}"><td><strong>${esc(r[0])}</strong></td><td>${esc(r[1])}</td><td>${esc(r[2] || '')}</td></tr>`).join('') || '<tr><td colspan="3" class="oc-empty">No se encontraron coincidencias.</td></tr>'; document.querySelectorAll('.lookup-row').forEach(row => { const choose = () => { lookupSelect.value = row.dataset.id; lookupSelect.dispatchEvent(new Event('change')); window.jQuery('#oc-lookup-modal').modal('hide'); }; row.onclick = choose; row.onkeydown = e => { if (e.key === 'Enter') choose(); }; }); }
+    function openLookup(title, rows, select, onChoose = null, initialTerm = '') { closeOrderAutocompletes(); lookupRows = rows || []; lookupSelect = select; lookupChoose = onChoose; lookupType = title; $('lookup-title').textContent = 'Buscar ' + title; $('lookup-description-head').textContent = title === 'Consumidor' ? 'Consumidor' : 'Descripción'; $('lookup-extra-head').textContent = title === 'Proveedor' ? 'RUC' : (title === 'Producto' ? 'U.M.' : (title === 'Consumidor' ? 'Centro de costo' : 'Tipo')); $('lookup-search').placeholder = title === 'Producto' ? 'Código o descripción del producto' : (title === 'Consumidor' ? 'Código o descripción del consumidor' : 'Escriba código, nombre o RUC'); $('lookup-search').value = initialTerm || ''; renderLookup($('lookup-search').value); window.jQuery('#oc-lookup-modal').modal('show'); setTimeout(() => { $('lookup-search').focus(); $('lookup-search').select(); }, 250); }
+    function renderLookup(term) { const q = (term || '').trim().toUpperCase(); if ((lookupType === 'Producto' || lookupType === 'Consumidor') && q.length < 2) { $('lookup-body').innerHTML = '<tr><td colspan="4" class="oc-empty">Escriba al menos 2 caracteres.</td></tr>'; return; } const rows = lookupRows.filter(r => r.some(v => String(v || '').toUpperCase().includes(q))).slice(0, 100); $('lookup-body').innerHTML = rows.map(r => `<tr class="lookup-row" tabindex="0" data-id="${esc(r[0])}"><td><strong>${esc(r[0])}</strong></td><td>${esc(r[1])}</td><td>${esc(lookupType === 'Consumidor' ? r[0] : (r[2] || ''))}</td><td><button class="lookup-choose" type="button">Elegir</button></td></tr>`).join('') || '<tr><td colspan="4" class="oc-empty">No se encontraron coincidencias.</td></tr>'; document.querySelectorAll('#lookup-body .lookup-row').forEach(row => { const choose = () => { const selected = lookupRows.find(item => String(item[0]) === row.dataset.id); if (lookupChoose) lookupChoose(selected); else if (lookupSelect) { lookupSelect.value = row.dataset.id; lookupSelect.dispatchEvent(new Event('change', { bubbles: true })); } lookupChoose = null; window.jQuery('#oc-lookup-modal').modal('hide'); }; row.onclick = choose; row.querySelector('.lookup-choose').onclick = event => { event.preventDefault(); event.stopPropagation(); choose(); }; row.onkeydown = e => { if (e.key === 'Enter') choose(); }; }); }
     function calc() { let base = 0, tax = 0, total = 0; document.querySelectorAll('#n-items tr').forEach(tr => { const q = +(tr.querySelector('.n-qty').value || 0), p = +(tr.querySelector('.n-price').value || 0), t = +(tr.querySelector('.n-tax').value || 0), line = q * p, b = line / (1 + t / 100); base += b; tax += line - b; total += line; tr.querySelector('.n-line').textContent = money.format(line); }); $('n-subtotal').textContent = 'S/ ' + money.format(base); $('n-igv-total').textContent = 'S/ ' + money.format(tax); $('n-total').textContent = 'S/ ' + money.format(total); }
     function getCookie(name) { return document.cookie.split('; ').find(x => x.startsWith(name + '='))?.split('=').slice(1).join('=') || ''; }
     function filterWarehouses() { const branch = $('n-sucursal').value, allowed = enabledWarehouses(); const rows = (catalogs?.almacenes || []).filter(r => r[2] === branch && allowed.includes(`${r[2]}|${r[0]}`)); $('n-almacen').innerHTML = '<option value="">Seleccione almacén</option>' + rows.map(r => `<option value="${esc(r[0])}">${esc(r[0])} · ${esc(r[1])}</option>`).join(''); }
