@@ -8,7 +8,7 @@
 </script>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" />
-<link rel="stylesheet" href="{% static 'almacen/css/productos.css' %}?v=1.0.8" />
+<link rel="stylesheet" href="{% static 'almacen/css/productos.css' %}?v=1.0.10" />
 
 <div id="content" class="content pr-page">
   <header class="pr-header">
@@ -35,7 +35,7 @@
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Total registros</span>
         <strong class="pr-kpi-value" id="pr-kpi-total">—</strong>
-        <span class="pr-kpi-sub">Con filtros aplicados</span>
+        <span class="pr-kpi-sub" id="pr-kpi-total-sub">Total en catálogo</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-cubes" aria-hidden="true"></i></span>
     </div>
@@ -72,6 +72,21 @@
       <span class="pr-kpi-icon"><i class="fa fa-globe" aria-hidden="true"></i></span>
     </div>
   </section>
+
+  <div class="pr-scope-bar" role="region" aria-label="Alcance del listado">
+    <div class="pr-scope-tabs" role="tablist">
+      <button type="button" id="pr-tab-all" class="pr-scope-btn is-active" role="tab" aria-selected="true">
+        Catálogo completo
+      </button>
+      <button type="button" id="pr-tab-used" class="pr-scope-btn" role="tab" aria-selected="false">
+        Productos utilizados
+        <span id="pr-tab-used-count" class="pr-scope-badge" hidden>0</span>
+      </button>
+    </div>
+    <span id="pr-used-meta" class="pr-used-meta" hidden>
+      <i class="fa fa-filter" aria-hidden="true"></i> OC 2026 · Gladys Palacios · Ordenado del más comprado al menos comprado
+    </span>
+  </div>
 
   <div class="pr-mobile-bar">
     <div class="pr-m-search-wrap">
@@ -179,6 +194,7 @@
             <th class="pr-col-um text-center">U.M.</th>
             <th class="pr-col-use">Uso</th>
             <th class="pr-col-class">Clasificación</th>
+            <th class="pr-col-ocs is-sortable text-center" data-sort="uso">OCs 2026 <i class="fa fa-sort pr-sort-ico" aria-hidden="true"></i></th>
             <th class="pr-col-status text-center">Estado</th>
           </tr>
         </thead>
@@ -351,16 +367,62 @@
   </form>
 </div>
 
+<div id="pr-ocs-backdrop" class="pr-drawer-backdrop" hidden></div>
+<div id="pr-ocs-modal" class="pr-modal pr-modal-wide" role="dialog" aria-modal="true" aria-labelledby="pr-ocs-title" hidden>
+  <header class="pr-modal-head">
+    <div class="pr-drawer-head-copy">
+      <h2 id="pr-ocs-title" class="pr-modal-title">Órdenes de compra 2026</h2>
+      <p id="pr-ocs-subtitle" class="pr-modal-subtitle">—</p>
+    </div>
+    <button type="button" id="pr-ocs-close" class="pr-drawer-close" aria-label="Cerrar órdenes asociadas">
+      <i class="fa fa-times" aria-hidden="true"></i>
+    </button>
+  </header>
+  <div class="pr-ocs-body">
+    <div id="pr-ocs-error" class="pr-alert" hidden role="alert">
+      <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+      <span id="pr-ocs-error-text"></span>
+    </div>
+    <div class="pr-ocs-table-wrap">
+      <table class="pr-ocs-table">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Documento</th>
+            <th>Proveedor</th>
+            <th class="text-right">Cant. / U.M.</th>
+            <th class="text-right">Importe</th>
+            <th class="text-center">Estado</th>
+            <th class="text-center">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="pr-ocs-tbody">
+          <tr><td colspan="7" class="pr-empty">Cargando órdenes de compra…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <footer class="pr-modal-foot">
+    <span id="pr-ocs-foot-meta" class="pr-foot-meta">—</span>
+    <div class="pr-foot-actions">
+      <button type="button" id="pr-ocs-close-btn" class="pr-btn-cancel">Cerrar</button>
+    </div>
+  </footer>
+</div>
+
 <script>
   window.ALMACEN_PRODUCTOS_CONFIG = {
     catalogosUrl: "{% url 'api_almacen_productos_catalogos' %}",
     dataUrl: "{% url 'api_almacen_productos' %}",
     nextCodeUrl: "{% url 'api_almacen_productos_siguiente_codigo' %}",
-    createUrl: "{% url 'api_almacen_productos_crear' %}"
+    createUrl: "{% url 'api_almacen_productos_crear' %}",
+    productOcsUrlTemplate: "{% url 'api_almacen_producto_ordenes_compra' '__CODIGO__' %}",
+    ordenesCompraUrl: "{% url 'almacen_ordenes_compra' %}",
+    ordenCompraPdfUrlTemplate: "{% url 'almacen_orden_compra_pdf' '__IDCOMPRA__' %}"
   };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
-<script src="{% static 'almacen/js/productos.js' %}?v=1.0.7"></script>
+<script src="{% static 'almacen/js/productos.js' %}?v=1.0.9"></script>
 
 {% include 'base/footer.html' %}
