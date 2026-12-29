@@ -10,6 +10,7 @@
     page: 1,
     pageSize: 50,
     sort: "codigo_asc",
+    utilizados: false,
     grupo: "",
     subgrupo: "",
     uso: "",
@@ -18,10 +19,14 @@
     buscar: "",
     grupos: [],
     subgrupos: [],
+    utilizadosGrupos: [],
+    utilizadosSubgrupos: [],
+    utilizadosMeta: null,
     unidades: [],
     items: [],
     ts: {},
     abortCtrl: null,
+    ocsAbort: null,
     nextCodeAbort: null,
     previewCode: "",
     searchTimer: null,
@@ -152,6 +157,14 @@
   }
 
   const numFmt = new Intl.NumberFormat("es-PE");
+  const qtyFmt = new Intl.NumberFormat("es-PE", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+  const moneyFmt = new Intl.NumberFormat("es-PE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
   function showAlert(msg) {
     const box = $("pr-alert");
@@ -225,6 +238,10 @@
   }
 
   function populateGrupos() {
+    const source = state.utilizados ? state.utilizadosGrupos : state.grupos;
+    const emptyLabel = state.utilizados
+      ? "Todos los grupos usados"
+      : "Todos los grupos";
     const inst = state.ts["pr-grupo"];
     if (inst) {
       inst.clear(true);
@@ -232,15 +249,19 @@
       inst.addOption({
         value: "",
         code: "",
-        label: "Todos los grupos",
-        text: "Todos los grupos",
+        label: emptyLabel,
+        text: emptyLabel,
       });
-      state.grupos.forEach(function (g) {
+      source.forEach(function (g) {
+        const label =
+          state.utilizados && g.count != null
+            ? `${g.descripcion} (${g.count})`
+            : g.descripcion;
         inst.addOption({
           value: g.id,
           code: g.id,
-          label: g.descripcion,
-          text: `${g.id} · ${g.descripcion}`,
+          label: label,
+          text: `${g.id} · ${label}`,
         });
       });
       inst.setValue(state.grupo, true);
@@ -248,9 +269,13 @@
     }
     const sel = $("pr-grupo");
     if (!sel) return;
-    const opts = ['<option value="">Todos los grupos</option>'].concat(
-      state.grupos.map(function (g) {
-        return `<option value="${esc(g.id)}">${esc(g.id)} · ${esc(g.descripcion)}</option>`;
+    const opts = [`<option value="">${esc(emptyLabel)}</option>`].concat(
+      source.map(function (g) {
+        const label =
+          state.utilizados && g.count != null
+            ? `${g.descripcion} (${g.count})`
+            : g.descripcion;
+        return `<option value="${esc(g.id)}">${esc(g.id)} · ${esc(label)}</option>`;
       }),
     );
     sel.innerHTML = opts.join("");
@@ -258,9 +283,15 @@
   }
 
   function populateSubgrupos() {
+    const source = state.utilizados
+      ? state.utilizadosSubgrupos
+      : state.subgrupos;
+    const emptyLabel = state.utilizados
+      ? "Todos los subgrupos usados"
+      : "Todos los subgrupos";
     const inst = state.ts["pr-subgrupo"];
     const filtered = state.grupo
-      ? state.subgrupos.filter(function (s) {
+      ? source.filter(function (s) {
           return s.id_grupo === state.grupo;
         })
       : [];
@@ -270,15 +301,19 @@
       inst.addOption({
         value: "",
         code: "",
-        label: "Todos los subgrupos",
-        text: "Todos los subgrupos",
+        label: emptyLabel,
+        text: emptyLabel,
       });
       filtered.forEach(function (s) {
+        const label =
+          state.utilizados && s.count != null
+            ? `${s.descripcion} (${s.count})`
+            : s.descripcion;
         inst.addOption({
           value: s.id,
           code: s.id,
-          label: s.descripcion,
-          text: `${s.id} · ${s.descripcion}`,
+          label: label,
+          text: `${s.id} · ${label}`,
         });
       });
       if (!state.grupo || filtered.length === 0) {
@@ -293,14 +328,18 @@
     const sel = $("pr-subgrupo");
     if (!sel) return;
     if (!state.grupo) {
-      sel.innerHTML = '<option value="">Todos los subgrupos</option>';
+      sel.innerHTML = `<option value="">${esc(emptyLabel)}</option>`;
       sel.value = "";
       sel.disabled = true;
       return;
     }
-    const opts = ['<option value="">Todos los subgrupos</option>'].concat(
+    const opts = [`<option value="">${esc(emptyLabel)}</option>`].concat(
       filtered.map(function (s) {
-        return `<option value="${esc(s.id)}">${esc(s.id)} · ${esc(s.descripcion)}</option>`;
+        const label =
+          state.utilizados && s.count != null
+            ? `${s.descripcion} (${s.count})`
+            : s.descripcion;
+        return `<option value="${esc(s.id)}">${esc(s.id)} · ${esc(label)}</option>`;
       }),
     );
     sel.innerHTML = opts.join("");
@@ -318,7 +357,15 @@
       if (!res.ok || !data.success) return;
       state.grupos = data.grupos || [];
       state.subgrupos = data.subgrupos || [];
+      state.utilizadosGrupos = data.utilizados_grupos || [];
+      state.utilizadosSubgrupos = data.utilizados_subgrupos || [];
+      state.utilizadosMeta = data.utilizados_meta || null;
       state.unidades = data.unidades || [];
+      const usedBadge = $("pr-tab-used-count");
+      if (usedBadge && state.utilizadosMeta && state.utilizadosMeta.total_productos) {
+        usedBadge.textContent = numFmt.format(state.utilizadosMeta.total_productos);
+        usedBadge.hidden = false;
+      }
       populateGrupos();
       populateSubgrupos();
       populateCreateCatalogs();
@@ -374,9 +421,10 @@
   function renderDesktopTable(items) {
     const tbody = $("pr-tbody");
     if (!tbody) return;
+    const cols = state.utilizados ? 8 : 7;
     if (!items.length) {
       tbody.innerHTML =
-        '<tr><td colspan="7" class="pr-empty"><i class="fa fa-search" aria-hidden="true"></i> No se encontraron productos ni servicios con los filtros seleccionados.</td></tr>';
+        `<tr><td colspan="${cols}" class="pr-empty"><i class="fa fa-search" aria-hidden="true"></i> No se encontraron productos ni servicios con los filtros seleccionados.</td></tr>`;
       return;
     }
     tbody.innerHTML = items
@@ -390,6 +438,10 @@
         const commHtml = item.nombre_comercial
           ? `<span class="pr-prod-comm" title="${esc(item.nombre_comercial)}">${esc(item.nombre_comercial)}</span>`
           : "";
+        const ocLabel = item.oc_count === 1 ? "1 OC" : `${item.oc_count || 0} OCs`;
+        const ocDate = item.ultima_oc
+          ? `<span class="pr-ocs-date">${esc(item.ultima_oc)}</span>`
+          : "";
         return `<tr class="${item.estado ? "" : "is-inactive"}" data-index="${idx}">
         <td><span class="pr-code-chip">${esc(item.codigo)}</span></td>
         <td><div class="pr-prod-cell"><span class="pr-prod-desc" title="${esc(item.descripcion)}">${esc(item.descripcion || "Sin descripción")}</span>${commHtml}</div></td>
@@ -397,6 +449,7 @@
         <td class="text-center">${renderUmCell(item)}</td>
         <td>${renderUsoBadges(item)}</td>
         <td>${renderClassBadges(item)}</td>
+        <td class="pr-col-ocs text-center"><div class="pr-ocs-cell"><button type="button" class="pr-ocs-badge pr-ocs-trigger" data-ocs-index="${idx}" title="Ver órdenes de compra asociadas">${esc(ocLabel)}</button>${ocDate}</div></td>
         <td class="text-center">${renderStatusBadge(item.estado)}</td>
       </tr>`;
       })
@@ -422,6 +475,10 @@
         const commHtml = item.nombre_comercial
           ? `<div class="pr-m-comm">${esc(item.nombre_comercial)}</div>`
           : "";
+        const ocMobile =
+          state.utilizados && item.oc_count > 0
+            ? `<button type="button" class="pr-m-oc pr-ocs-trigger" data-ocs-index="${idx}">${esc(item.oc_count === 1 ? "1 OC" : `${item.oc_count} OCs`)}${item.ultima_oc ? ` · ${esc(item.ultima_oc)}` : ""}</button>`
+            : "";
         return `<button type="button" class="pr-m-card ${item.estado ? "" : "is-inactive"}" data-index="${idx}">
         <div class="pr-m-top">
           <span class="pr-code-chip">${esc(item.codigo)}</span>
@@ -432,6 +489,7 @@
         <div class="pr-m-grp"><strong>${esc(grupoTxt)}</strong>${subTxt ? ` · ${esc(subTxt)}` : ""}</div>
         <div class="pr-m-foot">
           ${renderUmCell(item)}
+          ${ocMobile}
           ${renderUsoBadges(item)}
         </div>
       </button>`;
@@ -500,6 +558,7 @@
       sort: state.sort,
       estado: state.estado,
     });
+    if (state.utilizados) params.set("utilizados", "1");
     if (state.grupo) params.set("grupo", state.grupo);
     if (state.subgrupo) params.set("subgrupo", state.subgrupo);
     if (state.uso) params.set("uso", state.uso);
@@ -967,6 +1026,14 @@
             <dt class="pr-d-dt">Fecha de creación</dt>
             <dd class="pr-d-dd is-muted">${esc(item.fecha_creacion || "—")}</dd>
           </div>
+          ${
+            item.oc_count > 0
+              ? `<div class="pr-d-row">
+            <dt class="pr-d-dt">Compras 2026</dt>
+            <dd class="pr-d-dd">${esc(item.oc_count === 1 ? "1 OC" : `${item.oc_count} OCs`)}${item.ultima_oc ? ` · Última: ${esc(item.ultima_oc)}` : ""}<button type="button" class="pr-drawer-ocs-link" data-ocs-index="${index}">Ver órdenes</button></dd>
+          </div>`
+              : ""
+          }
         </dl>
       </section>
 
@@ -981,6 +1048,96 @@
     $("pr-drawer-backdrop").hidden = true;
     $("pr-drawer").hidden = true;
     document.body.style.overflow = "";
+  }
+
+  function closeOcsModal() {
+    if (state.ocsAbort) {
+      state.ocsAbort.abort();
+      state.ocsAbort = null;
+    }
+    $("pr-ocs-backdrop").hidden = true;
+    $("pr-ocs-modal").hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  async function openOcsModal(index) {
+    const item = state.items[index];
+    if (!item || !CFG.productOcsUrlTemplate) return;
+    closeDrawer();
+
+    $("pr-ocs-title").textContent = `Órdenes de compra 2026`;
+    $("pr-ocs-subtitle").textContent = `${item.codigo} · ${item.descripcion || ""}`;
+    $("pr-ocs-error").hidden = true;
+    $("pr-ocs-error-text").textContent = "";
+    $("pr-ocs-foot-meta").textContent = "Consultando NISIRA…";
+    $("pr-ocs-tbody").innerHTML =
+      '<tr><td colspan="7" class="pr-empty"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando órdenes de compra…</td></tr>';
+    $("pr-ocs-backdrop").hidden = false;
+    $("pr-ocs-modal").hidden = false;
+    document.body.style.overflow = "hidden";
+
+    if (state.ocsAbort) state.ocsAbort.abort();
+    state.ocsAbort = new AbortController();
+
+    try {
+      const url = CFG.productOcsUrlTemplate.replace(
+        "__CODIGO__",
+        encodeURIComponent(item.codigo),
+      );
+      const res = await fetch(url, {
+        signal: state.ocsAbort.signal,
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.success) {
+        throw new Error(
+          payload.message || "No se pudieron obtener las órdenes de compra.",
+        );
+      }
+      const rows = payload.data || [];
+      $("pr-ocs-foot-meta").textContent =
+        `${rows.length} ${rows.length === 1 ? "orden" : "órdenes"} · ${payload.responsable || "GLADYS PALACIOS"} ${payload.anio || 2026}`;
+      if (!rows.length) {
+        $("pr-ocs-tbody").innerHTML =
+          '<tr><td colspan="7" class="pr-empty">No se encontraron órdenes de compra para este producto.</td></tr>';
+        return;
+      }
+      $("pr-ocs-tbody").innerHTML = rows
+        .map(function (oc) {
+          const ocUrl = `${CFG.ordenesCompraUrl}?serie=${encodeURIComponent(oc.serie || "")}&documento=${encodeURIComponent(oc.documento || "")}&ver=${encodeURIComponent(oc.id || "")}`;
+          const pdfUrl = (CFG.ordenCompraPdfUrlTemplate || "").replace(
+            "__IDCOMPRA__",
+            encodeURIComponent(oc.id || ""),
+          );
+          return `<tr>
+            <td style="white-space:nowrap;">${esc(oc.fecha || "—")}</td>
+            <td><span class="pr-ocs-doc">${esc(oc.documento || "—")}</span></td>
+            <td><div class="pr-ocs-prov"><strong>${esc(oc.proveedor || "Sin proveedor")}</strong>${oc.ruc ? `<small>${esc(oc.ruc)}</small>` : ""}</div></td>
+            <td class="text-right pr-ocs-qty">${qtyFmt.format(oc.cantidad || 0)}<small>${esc(oc.um || "")}</small></td>
+            <td class="text-right pr-ocs-amt">${esc(oc.moneda_simbolo || "S/")} ${moneyFmt.format(oc.total || 0)}</td>
+            <td class="text-center"><span class="pr-ocs-st is-${esc(oc.codigo_estado)}">${esc(oc.estado || "—")}</span></td>
+            <td class="text-center">
+              <div class="pr-ocs-actions">
+                <a class="pr-ocs-link" href="${esc(ocUrl)}" target="_blank" rel="noopener" title="Abrir en el módulo de Órdenes de Compra">
+                  <i class="fa fa-external-link-alt" aria-hidden="true"></i> Ver en OC
+                </a>
+                <a class="pr-ocs-pdf" href="${esc(pdfUrl)}" target="_blank" rel="noopener" title="Abrir PDF corporativo">
+                  <i class="fa fa-file-pdf" aria-hidden="true"></i> PDF
+                </a>
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      $("pr-ocs-error-text").textContent =
+        err.message || "Error al consultar órdenes de compra.";
+      $("pr-ocs-error").hidden = false;
+      $("pr-ocs-foot-meta").textContent = "Error al consultar";
+      $("pr-ocs-tbody").innerHTML =
+        '<tr><td colspan="7" class="pr-empty">No se pudieron cargar las órdenes.</td></tr>';
+    }
   }
 
   function syncSearchInputs(val) {
@@ -1000,6 +1157,47 @@
     loadProducts();
   }
 
+  function setScope(useUtilizados) {
+    const next = Boolean(useUtilizados);
+    if (state.utilizados === next) return;
+    state.utilizados = next;
+
+    const tabAll = $("pr-tab-all");
+    const tabUsed = $("pr-tab-used");
+    if (tabAll) {
+      tabAll.classList.toggle("is-active", !next);
+      tabAll.setAttribute("aria-selected", !next ? "true" : "false");
+    }
+    if (tabUsed) {
+      tabUsed.classList.toggle("is-active", next);
+      tabUsed.setAttribute("aria-selected", next ? "true" : "false");
+    }
+    const meta = $("pr-used-meta");
+    if (meta) meta.hidden = !next;
+    const card = document.querySelector(".pr-table-card");
+    if (card) card.classList.toggle("is-used-mode", next);
+    const totalSub = $("pr-kpi-total-sub");
+    if (totalSub) {
+      totalSub.textContent = next ? "Usados en OC 2026" : "Total en catálogo";
+    }
+
+    state.grupo = "";
+    state.subgrupo = "";
+    state.uso = "";
+    state.clasificacion = "";
+    state.estado = "ACTIVO";
+    state.buscar = "";
+    state.sort = next ? "uso_desc" : "codigo_asc";
+    state.page = 1;
+    populateGrupos();
+    populateSubgrupos();
+    setSelectValue("pr-uso", "");
+    setSelectValue("pr-clasificacion", "");
+    setSelectValue("pr-estado", "ACTIVO");
+    syncSearchInputs("");
+    loadProducts();
+  }
+
   function resetFilters() {
     state.grupo = "";
     state.subgrupo = "";
@@ -1007,7 +1205,7 @@
     state.clasificacion = "";
     state.estado = "ACTIVO";
     state.buscar = "";
-    state.sort = "codigo_asc";
+    state.sort = state.utilizados ? "uso_desc" : "codigo_asc";
     state.page = 1;
     setSelectValue("pr-grupo", "");
     populateSubgrupos();
@@ -1066,6 +1264,16 @@
     if ($("pr-filtrar")) {
       $("pr-filtrar").addEventListener("click", applyFilters);
     }
+    if ($("pr-tab-all")) {
+      $("pr-tab-all").addEventListener("click", function () {
+        setScope(false);
+      });
+    }
+    if ($("pr-tab-used")) {
+      $("pr-tab-used").addEventListener("click", function () {
+        setScope(true);
+      });
+    }
 
     // document.querySelectorAll('.pr-kpi').forEach(function (card) {
     //   card.addEventListener('click', function () {
@@ -1093,6 +1301,8 @@
           const field = this.getAttribute("data-sort");
           if (field === "grupo") {
             state.sort = "grupo_asc";
+          } else if (field === "uso") {
+            state.sort = state.sort === "uso_desc" ? "uso_asc" : "uso_desc";
           } else {
             state.sort =
               state.sort === `${field}_asc` ? `${field}_desc` : `${field}_asc`;
@@ -1114,19 +1324,40 @@
     });
 
     $("pr-tbody").addEventListener("click", function (e) {
+      const ocsBtn = e.target.closest("[data-ocs-index]");
+      if (ocsBtn) {
+        e.stopPropagation();
+        openOcsModal(Number(ocsBtn.getAttribute("data-ocs-index")));
+        return;
+      }
       const tr = e.target.closest("tr[data-index]");
       if (!tr) return;
       openDrawer(Number(tr.getAttribute("data-index")));
     });
 
     $("pr-mobile-list").addEventListener("click", function (e) {
+      const ocsBtn = e.target.closest("[data-ocs-index]");
+      if (ocsBtn) {
+        e.stopPropagation();
+        openOcsModal(Number(ocsBtn.getAttribute("data-ocs-index")));
+        return;
+      }
       const btn = e.target.closest(".pr-m-card[data-index]");
       if (!btn) return;
       openDrawer(Number(btn.getAttribute("data-index")));
     });
 
+    $("pr-drawer-body").addEventListener("click", function (e) {
+      const ocsBtn = e.target.closest("[data-ocs-index]");
+      if (!ocsBtn) return;
+      openOcsModal(Number(ocsBtn.getAttribute("data-ocs-index")));
+    });
+
     $("pr-drawer-close").addEventListener("click", closeDrawer);
     $("pr-drawer-backdrop").addEventListener("click", closeDrawer);
+    if ($("pr-ocs-close")) $("pr-ocs-close").addEventListener("click", closeOcsModal);
+    if ($("pr-ocs-close-btn")) $("pr-ocs-close-btn").addEventListener("click", closeOcsModal);
+    if ($("pr-ocs-backdrop")) $("pr-ocs-backdrop").addEventListener("click", closeOcsModal);
 
     const btnNew = $("pr-btn-new");
     if (btnNew) btnNew.addEventListener("click", openCreateDrawer);
@@ -1144,7 +1375,8 @@
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
-        if (!$("pr-create-drawer").hidden) closeCreateDrawer();
+        if ($("pr-ocs-modal") && !$("pr-ocs-modal").hidden) closeOcsModal();
+        else if (!$("pr-create-drawer").hidden) closeCreateDrawer();
         else if (!$("pr-drawer").hidden) closeDrawer();
       }
     });

@@ -6,6 +6,7 @@ from .views_productos import (
     ProductosDataView,
     ProductoSiguienteCodigoView,
     ProductoCrearView,
+    ProductoOrdenesCompraView,
 )
 #from .views_api_reqinterno import ProcesarRequerimientoInternoAPI
 
@@ -36,6 +37,7 @@ urlpatterns = [
     path('api/productos/catalogos/', ProductosCatalogosView.as_view(), name='api_almacen_productos_catalogos'),
     path('api/productos/siguiente-codigo/', ProductoSiguienteCodigoView.as_view(), name='api_almacen_productos_siguiente_codigo'),
     path('api/productos/crear/', ProductoCrearView.as_view(), name='api_almacen_productos_crear'),
+    path('api/productos/<str:codigo>/ordenes-compra/', ProductoOrdenesCompraView.as_view(), name='api_almacen_producto_ordenes_compra'),
     path('api/productos/', ProductosDataView.as_view(), name='api_almacen_productos'),
     
 
