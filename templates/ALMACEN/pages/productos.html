@@ -31,46 +31,46 @@
   </header>
 
   <section class="pr-kpi-grid" aria-label="Resumen del catálogo">
-    <button type="button" class="pr-kpi is-total" data-kpi-action="ALL">
+    <div class="pr-kpi is-total" data-kpi-action="ALL">
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Total registros</span>
         <strong class="pr-kpi-value" id="pr-kpi-total">—</strong>
         <span class="pr-kpi-sub">Con filtros aplicados</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-cubes" aria-hidden="true"></i></span>
-    </button>
-    <button type="button" class="pr-kpi is-active" data-kpi-action="ACTIVO">
+    </div>
+    <div  class="pr-kpi is-active" data-kpi-action="ACTIVO">
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Activos</span>
         <strong class="pr-kpi-value" id="pr-kpi-activos">—</strong>
         <span class="pr-kpi-sub">Habilitados en ERP</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-check-circle" aria-hidden="true"></i></span>
-    </button>
-    <button type="button" class="pr-kpi is-compra" data-kpi-action="COMPRA">
+    </div>
+    <div  class="pr-kpi is-compra" data-kpi-action="COMPRA">
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Para compra</span>
         <strong class="pr-kpi-value" id="pr-kpi-compra">—</strong>
-        <span class="pr-kpi-sub">Clic para filtrar</span>
+        <span class="pr-kpi-sub">Habilitados para compra</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-shopping-cart" aria-hidden="true"></i></span>
-    </button>
-    <button type="button" class="pr-kpi is-venta" data-kpi-action="VENTA">
+    </div>
+    <div  class="pr-kpi is-venta" data-kpi-action="VENTA">
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Para venta</span>
         <strong class="pr-kpi-value" id="pr-kpi-venta">—</strong>
-        <span class="pr-kpi-sub">Clic para filtrar</span>
+        <span class="pr-kpi-sub">Habilitados para venta</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-tag" aria-hidden="true"></i></span>
-    </button>
-    <button type="button" class="pr-kpi is-expo" data-kpi-action="EXPORTACION">
+    </div>
+    <div  class="pr-kpi is-expo" data-kpi-action="EXPORTACION">
       <div class="pr-kpi-body">
         <span class="pr-kpi-label">Para exportación</span>
         <strong class="pr-kpi-value" id="pr-kpi-expo">—</strong>
-        <span class="pr-kpi-sub">Clic para filtrar</span>
+        <span class="pr-kpi-sub">Comercio exterior</span>
       </div>
       <span class="pr-kpi-icon"><i class="fa fa-globe" aria-hidden="true"></i></span>
-    </button>
+    </div>
   </section>
 
   <div class="pr-mobile-bar">
@@ -136,9 +136,14 @@
     </div>
     <div class="pr-toolbar-foot">
       <span class="pr-toolbar-hint"><i class="fa fa-info-circle" aria-hidden="true"></i> Haz clic en cualquier fila para ver la ficha completa.</span>
-      <button type="button" id="pr-limpiar" class="pr-btn-ghost">
-        <i class="fa fa-undo" aria-hidden="true"></i> Limpiar filtros
-      </button>
+      <div class="pr-toolbar-actions">
+        <button type="button" id="pr-limpiar" class="pr-btn-ghost">
+          <i class="fa fa-undo" aria-hidden="true"></i> Limpiar filtros
+        </button>
+        <button type="button" id="pr-filtrar" class="pr-btn-primary">
+          <i class="fa fa-search" aria-hidden="true"></i> Buscar
+        </button>
+      </div>
     </div>
   </section>
 
@@ -356,6 +361,6 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
-<script src="{% static 'almacen/js/productos.js' %}?v=1.0.6"></script>
+<script src="{% static 'almacen/js/productos.js' %}?v=1.0.7"></script>
 
 {% include 'base/footer.html' %}
