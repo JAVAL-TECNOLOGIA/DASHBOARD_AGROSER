@@ -1012,6 +1012,401 @@ class OrdenServicioView(OrdenCompraPermissionMixin, TemplateView):
         return context
 
 
+def _insertar_fila_orden_servicio(cursor, tabla, valores, campos_fecha_servidor=()):
+    """Inserta una fila usando solo columnas reales del esquema NISIRA."""
+    if tabla not in ('ORDENSERVICIO', 'DORDENSERVICIO'):
+        raise ValueError('La tabla de la orden de servicio no es válida.')
+    cursor.execute("""
+        SELECT COLUMN_NAME, IS_NULLABLE, COLUMN_DEFAULT, DATA_TYPE,
+               CHARACTER_MAXIMUM_LENGTH,
+               COLUMNPROPERTY(OBJECT_ID(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)),
+                              COLUMN_NAME, 'IsIdentity'),
+               COLUMNPROPERTY(OBJECT_ID(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)),
+                              COLUMN_NAME, 'IsComputed')
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA='dbo' AND TABLE_NAME=?
+        ORDER BY ORDINAL_POSITION
+    """, (tabla,))
+    columnas = cursor.fetchall()
+    if not columnas:
+        raise ValueError('No se encontró la estructura de {} en NISIRA.'.format(tabla))
+
+    nombres, expresiones, parametros, faltantes = [], [], [], []
+    valores = {str(k).upper(): v for k, v in valores.items()}
+    campos_fecha_servidor = {str(c).upper() for c in campos_fecha_servidor}
+    for columna in columnas:
+        nombre = str(columna[0]).upper()
+        nullable = str(columna[1]).upper() == 'YES'
+        tiene_default = columna[2] is not None
+        es_identity = bool(columna[5])
+        es_computed = bool(columna[6])
+        if not nombre.replace('_', '').isalnum():
+            raise ValueError('El esquema de NISIRA contiene un nombre de columna no válido.')
+        if nombre in valores:
+            nombres.append('[{}]'.format(nombre))
+            expresiones.append('?')
+            parametros.append(valores[nombre])
+        elif nombre in campos_fecha_servidor:
+            nombres.append('[{}]'.format(nombre))
+            expresiones.append('GETDATE()')
+        elif not nullable and not tiene_default and not es_identity and not es_computed:
+            faltantes.append(nombre)
+
+    if faltantes:
+        raise ValueError(
+            'NISIRA requiere campos adicionales en {}: {}.'.format(tabla, ', '.join(faltantes))
+        )
+    cursor.execute(
+        'INSERT INTO dbo.[{}] ({}) VALUES ({})'.format(
+            tabla, ', '.join(nombres), ', '.join(expresiones)
+        ),
+        parametros,
+    )
+
+
+def _catalogo_proveedores_orden_servicio(cursor):
+    """Carga proveedores y su cuenta bancaria configurada para órdenes."""
+    cursor.execute("""
+        SELECT RTRIM(IDCLIEPROV), RTRIM(RAZON_SOCIAL), RTRIM(ISNULL(RUC,'')),
+               RTRIM(ISNULL(DIRECCION,''))
+        FROM CLIEPROV
+        WHERE ISNULL(RAZON_SOCIAL,'')<>''
+        ORDER BY RAZON_SOCIAL
+    """)
+    proveedores = [[fila[0], fila[1], fila[2], fila[3], ''] for fila in cursor.fetchall()]
+    if not proveedores:
+        return proveedores
+
+    try:
+        cursor.execute("""
+            SELECT COLUMN_NAME
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA='dbo' AND TABLE_NAME='CLIEPROV_BANCO'
+            ORDER BY ORDINAL_POSITION
+        """)
+        columnas = [str(row[0]) for row in cursor.fetchall()]
+        normalizadas = {nombre.upper().replace('_', '').replace(' ', ''): nombre for nombre in columnas}
+        columna_proveedor = normalizadas.get('IDCLIEPROV')
+        columna_cuenta = next((
+            normalizadas.get(nombre) for nombre in
+            ('IDCTACTE', 'CTACTE', 'CUENTACORRIENTE', 'CTACTA', 'CUENTACTE', 'CUENTABANCARIA', 'NROCUENTA')
+            if normalizadas.get(nombre)
+        ), None)
+        if not columna_proveedor or not columna_cuenta:
+            print('[OrdenServicioCatalogosView] CLIEPROV_BANCO no expone IDCLIEPROV y Cta. Cte.')
+            return proveedores
+
+        empresa = normalizadas.get('IDEMPRESA')
+        activo_ordenes = normalizadas.get('ACTIVOORDENES') or normalizadas.get('ACTIVO')
+        item = normalizadas.get('ITEM')
+        identificadores = [columna_proveedor, columna_cuenta, empresa, activo_ordenes, item]
+        if any(nombre and not nombre.replace('_', '').isalnum() for nombre in identificadores):
+            raise ValueError('CLIEPROV_BANCO contiene un nombre de columna no válido.')
+
+        expresion_cuenta = "LTRIM(RTRIM(CONVERT(NVARCHAR(300),[{}])))".format(columna_cuenta)
+        condiciones = ["NULLIF({},'') IS NOT NULL".format(expresion_cuenta)]
+        parametros = []
+        if empresa:
+            condiciones.append("RTRIM(CONVERT(NVARCHAR(20),[{}]))=?".format(empresa))
+            parametros.append('001')
+        orden = []
+        if activo_ordenes:
+            valor_activo = "UPPER(LTRIM(RTRIM(CONVERT(NVARCHAR(10),[{}]))))".format(activo_ordenes)
+            condiciones.append("{} IN ('1','S','SI','Y','TRUE')".format(valor_activo))
+            orden.append("CASE WHEN {} IN ('1','S','SI','Y','TRUE') THEN 0 ELSE 1 END".format(valor_activo))
+        if item:
+            orden.append('[{}]'.format(item))
+        cursor.execute("""
+            SELECT RTRIM(CONVERT(NVARCHAR(100),[{}])), {}
+            FROM dbo.CLIEPROV_BANCO
+            WHERE {}
+            {}
+        """.format(
+            columna_proveedor,
+            expresion_cuenta,
+            ' AND '.join(condiciones),
+            'ORDER BY ' + ', '.join(orden) if orden else ''
+        ), parametros)
+        cuentas = {}
+        for fila in cursor.fetchall():
+            id_proveedor = str(fila[0] or '').strip()
+            cuenta = str(fila[1] or '').strip()
+            if id_proveedor and cuenta and id_proveedor not in cuentas:
+                cuentas[id_proveedor] = cuenta
+        for proveedor in proveedores:
+            proveedor[4] = cuentas.get(str(proveedor[0]).strip(), '')
+    except Exception as exc:
+        # Un problema leyendo el catálogo bancario no debe ocultar proveedores.
+        print('[OrdenServicioCatalogosView] Falló catálogo CLIEPROV_BANCO: {}'.format(exc))
+    return proveedores
+
+
+class OrdenServicioCatalogosView(OrdenCompraPermissionMixin, View):
+    """Catálogos vigentes para registrar una orden de servicio en NISIRA."""
+
+    def get(self, request, *args, **kwargs):
+        consultas = {
+            'areas': "SELECT RTRIM(IDAREA), RTRIM(DESCRIPCION) FROM AREAS WHERE ISNULL(DESCRIPCION,'')<>'' ORDER BY DESCRIPCION",
+            'responsables': "SELECT RTRIM(IDRESPONSABLE), RTRIM(NOMBRE) FROM RESPONSABLE WHERE ISNULL(NOMBRE,'')<>'' ORDER BY NOMBRE",
+            'monedas': "SELECT RTRIM(IDMONEDA), RTRIM(DESCRIPCION) FROM MONEDAS WHERE IDMONEDA IN ('01','02') ORDER BY IDMONEDA",
+            'pagos': "SELECT RTRIM(IDFPAGO), RTRIM(DESCRIPCION) FROM FORMA_PAGO ORDER BY DESCRIPCION",
+            'sucursales': "SELECT RTRIM(IDSUCURSAL), RTRIM(DESCRIPCION) FROM SUCURSALES WHERE IDEMPRESA='001' AND ISNULL(DESCRIPCION,'')<>'' ORDER BY DESCRIPCION",
+            'almacenes': "SELECT RTRIM(IDALMACEN), RTRIM(DESCRIPCION), RTRIM(IDSUCURSAL) FROM ALMACENES WHERE IDEMPRESA='001' AND ISNULL(DESCRIPCION,'')<>'' ORDER BY IDSUCURSAL,DESCRIPCION",
+            'productos': "SELECT TOP 3000 RTRIM(IDPRODUCTO), RTRIM(DESCRIPCION), RTRIM(ISNULL(IDMEDIDA,'')) FROM PRODUCTOS WHERE ISNULL(DESCRIPCION,'')<>'' ORDER BY DESCRIPCION",
+            'consumidores': "SELECT TOP 1000 RTRIM(IDCONSUMIDOR), RTRIM(DESCRIPCION) FROM CONSUMIDOR WHERE IDEMPRESA='001' AND ISNULL(DESCRIPCION,'')<>'' ORDER BY DESCRIPCION",
+        }
+        try:
+            resultado = {}
+            catalogos_fallidos = []
+            with connection_donluis.cursor() as cursor:
+                try:
+                    resultado['proveedores'] = _catalogo_proveedores_orden_servicio(cursor)
+                except Exception as exc:
+                    catalogos_fallidos.append('proveedores')
+                    resultado['proveedores'] = []
+                    print('[OrdenServicioCatalogosView] Falló catálogo proveedores: {}'.format(exc))
+                for nombre, consulta in consultas.items():
+                    try:
+                        cursor.execute(consulta)
+                        resultado[nombre] = [list(fila) for fila in cursor.fetchall()]
+                    except Exception as exc:
+                        catalogos_fallidos.append(nombre)
+                        resultado[nombre] = []
+                        print('[OrdenServicioCatalogosView] Falló catálogo {}: {}'.format(nombre, exc))
+                try:
+                    cursor.execute("""
+                        SELECT TOP 1 RTRIM(IDDOCUMENTO),
+                               RIGHT('0000000'+CAST(MAX(ISNULL(TRY_CAST(NUMERO AS INT),0))+1 AS VARCHAR(7)),7)
+                        FROM ORDENSERVICIO
+                        WHERE IDEMPRESA='001' AND ISNULL(RTRIM(IDDOCUMENTO),'')<>'' AND SERIE='0001'
+                        GROUP BY IDDOCUMENTO
+                        ORDER BY MAX(ISNULL(TRY_CAST(NUMERO AS INT),0)) DESC
+                    """)
+                    fila_documento = cursor.fetchone()
+                    resultado['documento'] = str(fila_documento[0]).strip() if fila_documento else 'OSR'
+                    resultado['siguiente_correlativo'] = fila_documento[1] if fila_documento else '0000001'
+                except Exception as exc:
+                    catalogos_fallidos.append('documento')
+                    resultado['documento'] = 'OSR'
+                    resultado['siguiente_correlativo'] = '0000001'
+                    print('[OrdenServicioCatalogosView] Falló catálogo documento: {}'.format(exc))
+            return JsonResponse({
+                'success': True,
+                'data': resultado,
+                'catalogos_fallidos': catalogos_fallidos,
+            })
+        except Exception:
+            return JsonResponse({
+                'success': False,
+                'message': 'No se pudieron cargar los catálogos de órdenes de servicio en NISIRA.',
+            }, status=503)
+
+
+class OrdenServicioCrearView(OrdenCompraPermissionMixin, View):
+    """Crea cabecera, detalle y auditoría de una orden de servicio en NISIRA."""
+
+    def post(self, request, *args, **kwargs):
+        try:
+            data = json.loads(request.body or '{}')
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({'success': False, 'message': 'La información enviada no es válida.'}, status=400)
+        if not isinstance(data, dict):
+            return JsonResponse({'success': False, 'message': 'La información enviada no es válida.'}, status=400)
+
+        campos = ('proveedor', 'sucursal', 'almacen', 'moneda', 'forma_pago', 'responsable',
+                  'area', 'fecha', 'fecha_inicio', 'fecha_fin')
+        items = data.get('items')
+        if any(not str(data.get(campo, '')).strip() for campo in campos) or not isinstance(items, list) or not items:
+            return JsonResponse({
+                'success': False,
+                'message': 'Complete los datos requeridos y agregue al menos un servicio.',
+            }, status=400)
+        if len(items) > 300:
+            return JsonResponse({'success': False, 'message': 'La orden supera el máximo de 300 servicios.'}, status=400)
+
+        try:
+            fecha = parse_date(str(data.get('fecha') or ''))
+            fecha_inicio = parse_date(str(data.get('fecha_inicio') or ''))
+            fecha_fin = parse_date(str(data.get('fecha_fin') or ''))
+            if not fecha or not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
+                raise ValueError('Revise la fecha de emisión y el periodo del servicio.')
+
+            detalle = []
+            subtotal = Decimal('0')
+            impuesto_total = Decimal('0')
+            total = Decimal('0')
+            for indice, item in enumerate(items, 1):
+                if not isinstance(item, dict):
+                    raise ValueError('Los datos del servicio de la fila {} no son válidos.'.format(indice))
+                producto = str(item.get('producto') or '').strip()
+                consumidor = str(item.get('consumidor') or '').strip()
+                cantidad = Decimal(str(item.get('cantidad') or '0'))
+                precio = Decimal(str(item.get('precio') or '0'))
+                tasa = Decimal(str(item.get('igv') or '0'))
+                if not producto or not consumidor or cantidad <= 0 or precio < 0 or tasa not in (Decimal('0'), Decimal('18')):
+                    raise ValueError('Revise el código, centro de costo, cantidad, precio e IGV del servicio de la fila {}.'.format(indice))
+                bruto = (cantidad * precio).quantize(Decimal('0.0001'), ROUND_HALF_UP)
+                base = (bruto / (Decimal('1') + tasa / Decimal('100'))).quantize(Decimal('0.0001'), ROUND_HALF_UP) if tasa else bruto
+                impuesto = bruto - base
+                detalle.append({
+                    'item': str(indice).zfill(3), 'producto': producto, 'consumidor': consumidor,
+                    'cantidad': cantidad, 'precio': precio, 'tasa': tasa,
+                    'base': base, 'impuesto': impuesto, 'bruto': bruto,
+                })
+                subtotal += base
+                impuesto_total += impuesto
+                total += bruto
+
+            sucursal = str(data['sucursal']).strip()
+            almacen = str(data['almacen']).strip()
+            proveedor_id = str(data['proveedor']).strip()
+            responsable_id = str(data['responsable']).strip()
+            area_id = str(data['area']).strip()
+            moneda_id = str(data['moneda']).strip()
+            pago_id = str(data['forma_pago']).strip()
+            nota = str(data.get('nota') or '').strip()[:500]
+            referencia = str(data.get('referencia') or '').strip()[:100]
+            idservicio = ('_' + uuid.uuid4().hex[:13].upper()).ljust(15)
+            periodo = fecha.strftime('%Y%m')
+
+            with connection_donluis.cursor() as cursor:
+                cursor.execute('BEGIN TRANSACTION')
+                try:
+                    cursor.execute('SELECT RTRIM(RUC) FROM CLIEPROV WHERE IDCLIEPROV=?', (proveedor_id,))
+                    fila_proveedor = cursor.fetchone()
+                    if not fila_proveedor:
+                        raise ValueError('El proveedor seleccionado ya no existe en NISIRA.')
+                    cursor.execute('SELECT RTRIM(NOMBRE) FROM RESPONSABLE WHERE IDRESPONSABLE=?', (responsable_id,))
+                    fila_responsable = cursor.fetchone()
+                    if not fila_responsable:
+                        raise ValueError('El responsable seleccionado ya no existe en NISIRA.')
+                    cursor.execute("SELECT COUNT(*) FROM ALMACENES WHERE IDEMPRESA='001' AND IDSUCURSAL=? AND IDALMACEN=?", (sucursal, almacen))
+                    if not cursor.fetchone()[0]:
+                        raise ValueError('La sucursal o almacén seleccionado no es válido.')
+                    cursor.execute('SELECT COUNT(*) FROM AREAS WHERE IDAREA=?', (area_id,))
+                    if not cursor.fetchone()[0]:
+                        raise ValueError('El área seleccionada ya no existe en NISIRA.')
+                    cursor.execute('SELECT COUNT(*) FROM FORMA_PAGO WHERE IDFPAGO=?', (pago_id,))
+                    if not cursor.fetchone()[0]:
+                        raise ValueError('La condición de pago seleccionada ya no existe en NISIRA.')
+                    cursor.execute('SELECT COUNT(*) FROM MONEDAS WHERE IDMONEDA=?', (moneda_id,))
+                    if not cursor.fetchone()[0]:
+                        raise ValueError('La moneda seleccionada ya no existe en NISIRA.')
+
+                    cursor.execute("""
+                        SELECT TOP 1 RTRIM(IDDOCUMENTO)
+                        FROM ORDENSERVICIO WITH (UPDLOCK,HOLDLOCK)
+                        WHERE IDEMPRESA='001' AND ISNULL(RTRIM(IDDOCUMENTO),'')<>'' AND SERIE='0001'
+                        ORDER BY TRY_CAST(NUMERO AS BIGINT) DESC
+                    """)
+                    fila_documento = cursor.fetchone()
+                    tipo_documento = str(fila_documento[0]).strip() if fila_documento else 'OSR'
+                    cursor.execute("""
+                        SELECT RIGHT('0000000'+CAST(ISNULL(MAX(TRY_CAST(NUMERO AS INT)),0)+1 AS VARCHAR(7)),7)
+                        FROM ORDENSERVICIO WITH (UPDLOCK,HOLDLOCK)
+                        WHERE IDEMPRESA='001' AND IDDOCUMENTO=? AND SERIE='0001'
+                    """, (tipo_documento,))
+                    numero = cursor.fetchone()[0]
+                    cursor.execute('SELECT TOP 1 T_VENTA FROM TCAMBIO WHERE CAST(FECHA AS date)<=? AND T_VENTA>0 ORDER BY FECHA DESC', (fecha,))
+                    fila_tc = cursor.fetchone()
+                    if not fila_tc:
+                        raise ValueError('No existe tipo de cambio de NISIRA para la fecha seleccionada.')
+                    tipo_cambio = fila_tc[0]
+
+                    cabecera = {
+                        'IDEMPRESA': '001', 'IDSERVICIO': idservicio, 'IDEMISOR': '001',
+                        'IDSUCURSAL': sucursal, 'IDALMACEN': almacen, 'IDDOCUMENTO': tipo_documento,
+                        'SERIE': '0001', 'NUMERO': numero, 'IDMONEDA': moneda_id,
+                        'IDCLIEPROV': proveedor_id, 'RUC': str(fila_proveedor[0] or '').strip(),
+                        'IDFPAGO': pago_id, 'IDAREA': area_id, 'IDRESPONSABLE': responsable_id,
+                        'SOLICITADO': str(fila_responsable[0] or '').strip()[:80],
+                        'LUGAR_ENTREGA': '', 'FECHA': fecha,
+                        'FECHAINICIO': fecha_inicio, 'FECHAFIN': fecha_fin, 'FECHA_ENTREGA': fecha_fin,
+                        'PERIODO': periodo, 'IDESTADO': 'PE', 'TIPOCAMBIO': tipo_cambio,
+                        'TCMONEDA': Decimal('0'), 'PIMPUESTO': max([d['tasa'] for d in detalle]),
+                        'MANOOBRA': subtotal, 'SUBTOTALSINDSCTO': subtotal,
+                        'SUBTOTALCONDSCTO': subtotal, 'DESCUENTO': Decimal('0'),
+                        'IMPUESTO': impuesto_total, 'IGV': impuesto_total, 'TOTAL': total,
+                        'NOTA': nota, 'REFERENCIA': referencia, 'VENTANA': 'EDT_ORDENSERVICIOS',
+                        'SINCRONIZA': 'N', 'CONTABILIZADO': 0, 'IMPRESO': 0,
+                        'FLETE_PREPAGO': 0, 'IMPORTACION': 0, 'EXONERADO': 0,
+                        'CONIGV': 1, 'ES_ABIERTA': 1, 'NUMVERSION': 1,
+                        'IMP_PRESUPUESTO': 0, 'PARA_OEMBARQUE': 0, 'ES_MERCADERIA': 0,
+                        'TIPOORDEN': ' ', 'IDTIPOENTREGA': ' ', 'IDUNIDADNEGOCIO': ' ',
+                        'PLAZODIAS': 0, 'PLAZO_N': 0, 'ESTADOSUNAT': '', 'CONDICIONSUNAT': '',
+                        'NRSIDUSUARIO_AP': '',
+                    }
+                    _insertar_fila_orden_servicio(cursor, 'ORDENSERVICIO', cabecera,
+                                                  ('FECHACREACION', 'INI_DOCNUEVO', 'FIN_DOCNUEVO'))
+
+                    for indice, item in enumerate(detalle, 1):
+                        cursor.execute('SELECT RTRIM(DESCRIPCION), RTRIM(ISNULL(IDMEDIDA,\'\')) FROM PRODUCTOS WHERE IDPRODUCTO=?', (item['producto'],))
+                        producto = cursor.fetchone()
+                        if not producto:
+                            raise ValueError('El servicio de la fila {} ya no existe en NISIRA.'.format(indice))
+                        cursor.execute('SELECT 1 FROM CONSUMIDOR WHERE IDEMPRESA=\'001\' AND IDCONSUMIDOR=?', (item['consumidor'],))
+                        if not cursor.fetchone():
+                            raise ValueError('El centro de costo de la fila {} ya no existe en NISIRA.'.format(indice))
+                        medida = str(producto[1] or '').strip()
+                        cursor.execute('SELECT IDMEDIDA FROM CONVERSION WHERE IDEMPRESA=\'001\' AND IDPRODUCTO=? AND ISNULL(FACTORU,0)>0', (item['producto'],))
+                        medidas = {str(fila[0]).strip() for fila in cursor.fetchall() if fila[0]}
+                        if medida:
+                            medidas.add(medida)
+                        unidad = str((data['items'][indice - 1].get('unidad') or medida)).strip()
+                        if unidad not in medidas:
+                            raise ValueError('La unidad de medida del servicio de la fila {} no es válida.'.format(indice))
+                        tasa = item['tasa']
+                        linea = {
+                            'IDEMPRESA': '001', 'IDSERVICIO': idservicio, 'ITEM': item['item'],
+                            'IDPRODUCTO': item['producto'], 'IDESTADOPRODUCTO': '0',
+                            'DESCRIPCION': str(producto[0] or '').strip(), 'IDMEDIDA': unidad,
+                            'IDAREA': area_id, 'IDCONSUMIDOR': item['consumidor'],
+                            'CANTIDAD': item['cantidad'],
+                            'PRECIO': item['precio'], 'PRECIO_UNITARIO': item['precio'],
+                            'TOTAL': item['base'], 'SUBTOTALSINDSCTO': item['base'],
+                            'SUBTOTALCONDSCTO': item['base'], 'DESCUENTO': Decimal('0'),
+                            'DESCUENTO_TOTAL': Decimal('0'), 'IMPUESTO': item['impuesto'],
+                            'IMPUESTO_I': item['impuesto'],
+                            'ES_AFECTO': 1 if tasa else 0, 'IDESTADO': 'PE',
+                            'SINCRONIZA': 'N', 'ARCHIVADO': 0, 'ATENDIDO': 0,
+                        }
+                        _insertar_fila_orden_servicio(cursor, 'DORDENSERVICIO', linea, ('FECHACREACION',))
+
+                    usuario_dashboard = str(request.user.get_username() or '').strip()
+                    if not usuario_dashboard or len(usuario_dashboard) > 20:
+                        raise ValueError('El usuario del dashboard no se puede registrar en el historial (máximo 20 caracteres).')
+                    cursor.execute('SELECT dbo.DEVUELVE_ID(?)', ('LOG',))
+                    fila_idlog = cursor.fetchone()
+                    idlog = str(fila_idlog[0] or '').strip() if fila_idlog else ''
+                    if not idlog:
+                        raise ValueError('NISIRA no generó el identificador del historial de la orden.')
+                    cursor.execute("""
+                        INSERT INTO LOGTABLAS
+                        (IDEMPRESA,IDLOG,ITEM,TABLA,IDCAMPO,CAMPOCLAVE,IDTABLA,EVENTO,
+                         VALORANTERIOR,VALORACTUAL,IDUSUARIO,MAQUINA,FECHACREACION,VENTANA)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,GETDATE(),?)
+                    """, ('001', idlog, '0001', 'OrdenServicio', None,
+                          'idempresa+ idservicio', '001' + idservicio.strip(), 'NUEVO',
+                          None, '', usuario_dashboard, 'JAVAL-AGRO', 'EDT_ORDENSERVICIOS'))
+                    cursor.execute('COMMIT TRANSACTION')
+                except Exception:
+                    cursor.execute('ROLLBACK TRANSACTION')
+                    raise
+            return JsonResponse({
+                'success': True,
+                'message': 'Orden de servicio {} 0001-{} registrada correctamente en NISIRA.'.format(tipo_documento, numero),
+                'id': idservicio.strip(), 'serie': '0001', 'numero': numero,
+                'numero_orden': '{}-0001-{}'.format(tipo_documento, numero),
+            })
+        except (ValueError, ArithmeticError) as exc:
+            return JsonResponse({'success': False, 'message': str(exc)}, status=400)
+        except Exception as exc:
+            return JsonResponse({
+                'success': False,
+                'message': 'NISIRA rechazó la orden de servicio. No se registró ningún dato. Detalle: ' + str(exc),
+            }, status=500)
+
+
 class OrdenServicioDataView(OrdenCompraPermissionMixin, View):
     """Lista y resume órdenes de servicio directamente desde NISIRA."""
 

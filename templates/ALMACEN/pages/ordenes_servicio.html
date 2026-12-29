@@ -15,6 +15,10 @@
       <h1>Órdenes de servicio</h1>
       <p>Consulta de servicios registrados directamente en NISIRA ERP.</p>
     </div>
+    <div class="os-heading-actions">
+      <button id="os-config-open" class="btn os-config-button" type="button"><i class="fa fa-cogs"></i> Sucursales y almacenes</button>
+      <button id="os-new-open" class="btn os-new-button" type="button"><i class="fa fa-plus"></i> Nueva orden de servicio</button>
+    </div>
   </header>
 
   <div id="os-mobile-toolbar" class="alm-m-toolbar"></div>
@@ -99,6 +103,104 @@
   </section>
 </div>
 
+<div id="os-create-config"
+  data-catalog-url="{% url 'api_almacen_orden_servicio_catalogos' %}"
+  data-create-url="{% url 'api_almacen_orden_servicio_crear' %}"
+  data-tc-url="{% url 'api_almacen_orden_compra_tipo_cambio' %}"></div>
+
+<div class="modal fade" id="os-create-modal" tabindex="-1" role="dialog" aria-labelledby="os-create-title">
+  <div class="modal-dialog modal-xl modal-dialog-centered os-create-dialog" role="document">
+    <div class="modal-content os-create-content">
+      <div class="modal-header os-create-header">
+        <div><h4 id="os-create-title">Nueva orden de servicio</h4><p>Operaciones NISIRA · Documento en preparación</p></div>
+        <button type="button" class="os-create-close" data-dismiss="modal" aria-label="Cerrar ventana">&times;</button>
+      </div>
+      <div class="modal-body os-create-body">
+        <div id="os-create-alert" class="alert alert-info">La orden se registrará en NISIRA como Pendiente.</div>
+        <section class="os-create-card">
+          <div class="os-create-section-title"><h5>Datos del documento</h5><span class="os-create-pending">PENDIENTE</span></div>
+          <div class="os-create-grid os-document-fields">
+            <div class="os-create-field"><label>Punto de emisión</label><input class="form-control" value="001 · PTO. EMISIÓN" readonly></div>
+            <div class="os-create-field"><label>Documento</label><input id="osn-document" class="form-control" value="OSR" readonly></div>
+            <div class="os-create-field"><label>Serie</label><input class="form-control" value="0001" readonly></div>
+            <div class="os-create-field"><label>Número</label><input id="osn-number" class="form-control" value="Automático" readonly></div>
+            <div class="os-create-field"><label>Fecha *</label><input id="osn-date" type="date" class="form-control"></div>
+            <div class="os-create-field"><label>Inicio del servicio *</label><input id="osn-start" type="date" class="form-control"></div>
+            <div class="os-create-field"><label>Fin del servicio *</label><input id="osn-end" type="date" class="form-control"></div>
+            <div class="os-create-field"><label>Sucursal *</label><select id="osn-branch" class="form-control"></select></div>
+            <div class="os-create-field"><label>Almacén *</label><select id="osn-warehouse" class="form-control"></select></div>
+          </div>
+        </section>
+
+        <section class="os-create-card">
+          <div class="os-create-section-title"><h5>Asignación y entrega</h5></div>
+          <div class="os-create-grid os-assignment-fields">
+            <div class="os-create-field os-span-2"><label>Proveedor *</label><div class="os-create-autocomplete"><input id="osn-provider-search" class="form-control" autocomplete="off" placeholder="Código, razón social o RUC"><div class="os-create-menu" role="listbox" hidden></div></div><input id="osn-provider" type="hidden"></div>
+            <div class="os-create-field os-span-2"><label>Condición / forma de pago *</label><div class="os-create-autocomplete"><input id="osn-payment-search" class="form-control" autocomplete="off" placeholder="Código o condición de pago"><div class="os-create-menu" role="listbox" hidden></div></div><input id="osn-payment" type="hidden"></div>
+            <div class="os-create-field"><label>Área *</label><div class="os-create-autocomplete"><input id="osn-area-search" class="form-control" autocomplete="off" placeholder="Código o descripción del área"><div class="os-create-menu" role="listbox" hidden></div></div><input id="osn-area" type="hidden"></div>
+            <div class="os-create-field"><label>Responsable *</label><select id="osn-responsible" class="form-control"></select></div>
+            <div class="os-create-field"><label>Moneda *</label><select id="osn-currency" class="form-control"></select></div>
+            <div class="os-create-field"><label>Tipo de cambio (TC) *</label><input id="osn-rate" class="form-control" readonly placeholder="Se consulta por fecha"></div>
+            <div class="os-create-field"><label>R.U.C.</label><input id="osn-provider-ruc" class="form-control" readonly></div>
+            <div class="os-create-field os-span-2"><label>Dirección del proveedor</label><input id="osn-provider-address" class="form-control" readonly placeholder="Se completa al seleccionar proveedor"></div>
+            <div class="os-create-field"><label>Cta. Cte.</label><input id="osn-provider-account" class="form-control" readonly></div>
+            <div class="os-create-field os-span-4"><label>Glosa / nota</label><textarea id="osn-note" class="form-control" rows="2" maxlength="500" placeholder="Indicaciones o referencia del servicio"></textarea></div>
+          </div>
+        </section>
+
+        <section class="os-create-card os-create-lines-card">
+          <div class="os-create-section-title os-lines-title"><h5>Detalle de servicios</h5><button id="osn-add-line" type="button" class="btn os-line-add"><i class="fa fa-plus"></i> Agregar servicio</button></div>
+          <div class="table-responsive os-create-lines-wrap">
+            <table class="table os-create-lines">
+              <colgroup><col style="width:52px"><col style="width:160px"><col style="width:330px"><col style="width:72px"><col style="width:235px"><col style="width:110px"><col style="width:125px"><col style="width:88px"><col style="width:78px"><col style="width:230px"><col style="width:110px"><col style="width:44px"></colgroup>
+              <thead><tr><th>Ítem</th><th>Código *</th><th>Descripción del servicio *</th><th>U.M.</th><th>Centro de costo *</th><th>Cantidad *</th><th>P. unitario *</th><th>IGV</th><th>Área</th><th>Descripción Consumidor</th><th>Total</th><th></th></tr></thead>
+              <tbody id="osn-lines"></tbody>
+            </table>
+          </div>
+          <div class="os-create-totals"><span>Subtotal <strong id="osn-subtotal">S/ 0.00</strong></span><span>IGV <strong id="osn-tax-total">S/ 0.00</strong></span><span>Total <strong id="osn-total">S/ 0.00</strong></span></div>
+        </section>
+      </div>
+      <div class="modal-footer os-create-footer"><button type="button" class="btn os-create-cancel" data-dismiss="modal">Cerrar</button><button id="osn-save" type="button" class="btn os-create-save"><i class="fa fa-save"></i> Registrar en NISIRA</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="os-config-modal" tabindex="-1" role="dialog" aria-labelledby="os-config-title">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content os-config-content">
+      <div class="modal-header"><div><small>CONFIGURACIÓN DE SERVICIOS</small><h4 id="os-config-title" class="modal-title">Sucursales y almacenes habilitados</h4></div><button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">&times;</button></div>
+      <div class="modal-body">
+        <div id="os-config-alert" class="alert alert-info">Selecciona las ubicaciones que podrán utilizarse al generar una orden de servicio.</div>
+        <div class="os-config-grid">
+          <section><h6>Sucursales</h6><div id="os-config-branches" class="os-config-list"></div></section>
+          <section><h6>Almacenes</h6><input id="os-config-warehouse-search" class="form-control mb-2" placeholder="Buscar código o almacén"><div id="os-config-warehouses" class="os-config-list os-config-scroll"></div></section>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-light" data-dismiss="modal">Cancelar</button><button id="os-config-save" class="btn os-config-save" type="button"><i class="fa fa-save"></i> Guardar configuración</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="os-create-confirm" class="os-create-layer" hidden>
+  <div class="os-create-backdrop" data-os-confirm-cancel></div>
+  <section class="os-create-dialog-card" role="dialog" aria-modal="true" aria-labelledby="osn-confirm-title">
+    <div class="os-create-dialog-head"><span class="os-create-dialog-icon"><i class="fa fa-question"></i></span><div><small>CONFIRMACIÓN</small><h3 id="osn-confirm-title">Registrar orden de servicio</h3></div><button id="osn-confirm-close" type="button" aria-label="Cerrar">&times;</button></div>
+    <p>¿Confirmas registrar esta orden de servicio como Pendiente en NISIRA?</p>
+    <div class="os-create-confirm-note">NISIRA asignará el número de la orden al completar el registro.</div>
+    <div class="os-create-dialog-actions"><button id="osn-confirm-cancel" type="button" class="btn">Volver a revisar</button><button id="osn-confirm-accept" type="button" class="btn">Registrar orden</button></div>
+  </section>
+</div>
+
+<div id="os-create-success" class="os-create-layer" hidden>
+  <div class="os-create-backdrop"></div>
+  <section class="os-create-dialog-card" role="dialog" aria-modal="true" aria-labelledby="osn-success-title">
+    <div class="os-create-dialog-head"><span class="os-create-dialog-icon success"><i class="fa fa-check"></i></span><div><small>REGISTRO COMPLETADO</small><h3 id="osn-success-title">Orden de Servicio generada correctamente</h3></div></div>
+    <p>La orden quedó registrada correctamente en NISIRA.</p>
+    <div class="os-create-confirm-note"><span>Número de orden de servicio</span><strong id="osn-success-number"></strong></div>
+    <div class="os-create-dialog-actions"><button id="osn-success-close" type="button" class="btn">Entendido</button></div>
+  </section>
+</div>
+
 <div class="modal fade os-detail-drawer" id="os-detail-modal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
@@ -145,6 +247,12 @@
     align-items: center;
     margin-bottom: 22px
   }
+
+  .os-heading-actions { display:flex;gap:10px;margin-left:auto; }
+  .os-config-button { min-height:44px;border:1px solid #cbdbe4;border-radius:10px;background:#fff;color:#173d5a;font-size:13px;font-weight:800;padding:0 16px; }
+  .os-config-button:hover,.os-config-button:focus { border-color:#a9c4d5;background:#f7fafc;color:#173d5a; }
+  .os-new-button { min-height:44px;border:1px solid #087f59;border-radius:10px;background:#087f59;color:#fff;font-size:13px;font-weight:800;padding:0 17px; }
+  .os-new-button:hover,.os-new-button:focus { background:#066d4c;color:#fff; }
 
   .os-icon {
     width: 58px;
@@ -681,6 +789,117 @@
       text-align: left
     }
   }
+
+  #os-create-modal .os-create-dialog { max-width:min(1360px,96vw);margin:1rem auto; }
+  #os-create-modal .os-create-content { display:flex;flex-direction:column;max-height:calc(100vh - 2rem);overflow:hidden;border:0;border-radius:20px;background:#f3f7f4;box-shadow:0 24px 70px rgba(10,39,27,.24); }
+  #os-create-modal .os-create-header { display:flex;align-items:center;justify-content:space-between;border:0;background:#154f3a;padding:16px 24px;color:#fff; }
+  #os-create-modal .os-create-header h4 { margin:0;color:#fff;font-size:19px;font-weight:800; }
+  #os-create-modal .os-create-header p { margin:3px 0 0;color:rgba(255,255,255,.76);font-size:12px; }
+  #os-create-modal .os-create-close { width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1; }
+  #os-create-modal .os-create-body { min-height:0;overflow:auto;background:#f3f7f4;padding:16px 20px; }
+  #os-create-alert { margin:0 0 13px;border-radius:10px;padding:10px 13px; }
+  #os-create-alert.alert-info { border:1px solid #dce9e0;border-left:4px solid #0b8a5c;background:#f7faf7;color:#53695e; }
+  #os-create-alert.alert-danger { border-color:#f2d0cc;background:#fff3f2;color:#9a3028; }
+  #os-create-alert.alert-success { border-color:#cce8d5;background:#edf8f1;color:#17623e; }
+  .os-create-card { margin-bottom:13px;padding:15px 17px 17px;border:1px solid #dce8df;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(20,56,38,.035); }
+  .os-create-card:last-child { margin-bottom:0; }
+  .os-create-section-title { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px;padding-bottom:9px;border-bottom:1px solid #e5eee8; }
+  .os-create-section-title h5 { margin:0;padding-left:10px;border-left:4px solid #0b8a5c;color:#20372d;font-size:15px;font-weight:800; }
+  .os-create-pending { padding:5px 10px;border:1px solid #f3d89f;border-radius:999px;background:#fff6e6;color:#976200;font-size:10px;font-weight:800; }
+  .os-create-grid { display:grid;gap:12px 14px; }
+  .os-document-fields { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .os-assignment-fields { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .os-create-field { min-width:0; }
+  .os-create-field label { display:block;margin-bottom:5px;color:#61766a;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase; }
+  .os-create-field .form-control { min-width:0;height:39px;border:1px solid #d9e5dc;border-radius:9px;background:#fff;color:#33483c;font-size:12px; }
+  .os-create-field .form-control:focus { border-color:#0b8a5c;box-shadow:0 0 0 3px rgba(11,138,92,.11); }
+  .os-create-field .form-control[readonly] { background:#f5f8f6;color:#73847a; }
+  .os-create-field textarea.form-control { min-height:58px;height:auto;padding-top:9px; }
+  .os-span-2 { grid-column:span 2; }.os-span-4 { grid-column:span 4; }
+  .os-create-autocomplete { position:relative; }
+  .os-create-menu { position:fixed;z-index:2050;max-height:240px;overflow:auto;padding:5px;border:1px solid #d4e4d8;border-radius:10px;background:#fff;box-shadow:0 12px 28px rgba(19,57,39,.16); }
+  .os-create-menu[hidden] { display:none!important; }
+  .os-create-option { display:flex;align-items:flex-start;gap:9px;min-height:39px;width:100%;padding:8px 9px;border:0;border-radius:7px;background:#fff;color:#30463a;text-align:left;font-size:11px; }
+  .os-create-option:hover,.os-create-option:focus { outline:0;background:#eaf5ed;color:#144f38; }
+  .os-create-menu-heading { padding:7px 9px;color:#718579;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase; }
+  .os-create-option-code { flex:0 0 auto;padding:4px 6px;border:1px solid #deebe1;border-radius:6px;background:#edf5ef;color:#11734f;font-size:9px;font-weight:800; }
+  .os-create-option-copy { min-width:0;color:inherit;font-size:11px;font-weight:600;line-height:1.35;overflow-wrap:anywhere; }
+  .os-create-option-copy small { display:block;margin-top:2px;color:#829188;font-size:9px;font-weight:600; }
+  .os-lines-title { margin-bottom:10px; }
+  .os-line-add { border:1px solid #15553d;border-radius:8px;background:#15553d;color:#fff;font-size:11px;font-weight:800; }
+  .os-line-add:hover { color:#fff;background:#0e442f; }
+  .os-create-lines-wrap { border:1px solid #dce7df;border-radius:10px; }
+  .os-create-lines { min-width:1634px;width:1634px;table-layout:fixed;margin:0; }
+  .os-create-lines thead th { padding:9px;background:#f4f8f5;color:#657a6d;font-size:10px;white-space:nowrap; }
+  .os-create-lines tbody td { padding:7px;vertical-align:middle; }
+  .os-create-lines .osn-item-number { color:#74877c;font-weight:800; }
+  .os-create-lines .form-control { height:37px;min-width:0;border:1px solid #d9e5dc;border-radius:8px;font-size:11px; }
+  .os-create-lines .osn-code { width:150px; }
+  .os-create-lines .osn-product-search { min-width:290px; }.os-create-lines .osn-consumer-search { min-width:185px; }
+  .os-create-lines .osn-tax { display:block;width:82px!important;min-width:82px!important;padding:0 8px;border-radius:8px; }
+  .os-create-lines .osn-line-area { width:64px;text-align:center; }
+  .os-create-lines .osn-consumer-description { min-width:215px; }
+  .os-create-lines .osn-line-total { min-width:90px;color:#15553d;font-weight:800;white-space:nowrap; }
+  .osn-remove-line { width:34px;height:34px;border:0;border-radius:8px;background:#f7f8f7;color:#718179; }
+  .osn-remove-line:hover { background:#fff0ee;color:#a3312b; }
+  .os-create-totals { display:flex;justify-content:flex-end;gap:25px;margin-top:9px;padding:12px 14px;border:1px solid #e0e9e2;border-radius:9px;background:#f4f8f5;color:#6a7d71;font-size:11px; }
+  .os-create-totals strong { margin-left:5px;color:#15553d;font-size:14px; }
+  #os-create-modal .os-create-footer { gap:8px;padding:11px 20px;border-top:1px solid #e3ebe5;background:#fff; }
+  .os-create-cancel,.os-create-save { min-height:38px;border-radius:9px;font-size:12px;font-weight:800; }
+  .os-create-cancel { border:1px solid #d9e5dc;background:#fff;color:#506458; }
+  .os-create-save { border:1px solid #15553d;background:#15553d;color:#fff;padding:0 15px; }
+  .os-create-save:hover { color:#fff;background:#0e442f; }
+  .os-create-layer { position:fixed;z-index:2200;inset:0;display:grid;place-items:center;padding:20px; }
+  .os-create-layer[hidden] { display:none!important; }
+  .os-create-backdrop { position:absolute;inset:0;background:rgba(11,29,20,.58);backdrop-filter:blur(2px); }
+  .os-create-dialog-card { position:relative;width:min(470px,100%);padding:22px;border:1px solid #d8e7dc;border-radius:17px;background:#fff;box-shadow:0 25px 75px rgba(7,37,23,.3); }
+  .os-create-dialog-head { display:flex;align-items:center;gap:12px;margin-bottom:15px; }
+  .os-create-dialog-head>div { flex:1;min-width:0; }.os-create-dialog-head small { color:#718579;font-size:9px;font-weight:800;letter-spacing:.09em; }
+  .os-create-dialog-head h3 { margin:2px 0 0;color:#20372d;font-size:17px;font-weight:800;line-height:1.3; }
+  .os-create-dialog-head>button { width:32px;height:32px;border:1px solid #e1eae3;border-radius:50%;background:#f5f8f6;color:#607368;font-size:21px; }
+  .os-create-dialog-icon { display:grid;flex:0 0 44px;width:44px;height:44px;place-items:center;border:1px solid #d8e9dc;border-radius:13px;background:#eaf5ed;color:#08764f; }
+  .os-create-dialog-icon.success { border-radius:50%;background:#e6f5eb;color:#08764f; }
+  .os-create-dialog-card>p { margin:0 0 15px;color:#51645a;font-size:13px;line-height:1.5; }
+  .os-create-confirm-note { display:flex;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #e1ebe3;border-radius:9px;background:#f3f8f4;color:#61756a;font-size:11px; }
+  #os-create-success .os-create-confirm-note strong { color:#15553d;font-size:15px;letter-spacing:.03em; }
+  .os-create-dialog-actions { display:flex;justify-content:flex-end;gap:8px;margin-top:18px; }
+  .os-create-dialog-actions .btn { min-height:39px;padding:0 13px;border-radius:9px;font-size:11px;font-weight:800; }
+  #osn-confirm-cancel { border:1px solid #d7e4da;background:#fff;color:#4d6255; }#osn-confirm-accept,#osn-success-close { border:1px solid #087b55;background:#087b55;color:#fff; }
+  #os-config-modal .modal-header small { color:#71899a;font-size:10px;font-weight:800;letter-spacing:.08em; }
+  #os-config-modal .modal-header h4 { margin-top:3px;color:#20364a;font-size:20px;font-weight:800; }
+  #os-config-modal .modal-body { padding:20px; }
+  #os-config-modal .alert-info { border-color:#cfe3ec;background:#edf7fb;color:#355c6e; }
+  .os-config-grid { display:grid;grid-template-columns:minmax(210px,.7fr) minmax(300px,1.3fr);gap:18px; }
+  .os-config-grid h6 { margin:0 0 9px;color:#32493e;font-weight:800; }
+  .os-config-list { overflow:auto;padding:8px;border:1px solid #dce5eb;border-radius:10px;background:#f8fafb; }
+  .os-config-scroll { max-height:360px; }
+  .os-config-option { display:flex;align-items:flex-start;gap:10px;margin:0;padding:9px;border-bottom:1px solid #e5ebef;cursor:pointer; }
+  .os-config-option:last-child { border-bottom:0; }
+  .os-config-option input { width:17px;height:17px;margin-top:2px; }
+  .os-config-option strong { display:block;color:#19384e; }.os-config-option small { display:block;color:#7b8d9b; }
+  .os-config-save { border:1px solid #087b55;border-radius:9px;background:#087b55;color:#fff;font-size:12px;font-weight:800; }
+  .os-config-save:hover { background:#066b49;color:#fff; }
+  @media(max-width:768px) {
+    .os-heading { align-items:flex-start;flex-wrap:wrap; }
+    .os-heading-actions { display:grid;width:100%;margin-left:74px;grid-template-columns:1fr; }
+    .os-heading-actions .btn { width:100%; }
+    .os-config-grid { grid-template-columns:1fr; }
+    #os-create-modal .os-create-dialog { max-width:100%;margin:0; }
+    #os-create-modal .os-create-content { max-height:100vh;min-height:100vh;border-radius:0; }
+    #os-create-modal .os-create-header { padding:13px 15px; }
+    #os-create-modal .os-create-body { padding:12px; }
+    .os-document-fields,.os-assignment-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .os-span-2,.os-span-4 { grid-column:span 2; }
+    .os-create-card { padding:13px; }
+    .os-create-totals { justify-content:space-between;gap:8px;flex-wrap:wrap; }
+  }
+  @media(max-width:480px) {
+    .os-heading-actions { margin-left:0; }
+    .os-document-fields,.os-assignment-fields { grid-template-columns:1fr; }
+    .os-span-2,.os-span-4 { grid-column:span 1; }
+    .os-create-dialog-actions { flex-direction:column-reverse; }
+    .os-create-dialog-actions .btn { width:100%; }
+  }
 </style>
 
 <script>
@@ -835,10 +1054,12 @@
 
     $('os-sucursal').addEventListener('change', () => renderWarehouses(''));
     $('os-buscar').addEventListener('click', load);
+    document.addEventListener('os:refresh', load);
     ['os-serie', 'os-documento', 'os-proveedor', 'os-area'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
     load();
   })();
 </script>
+<script src="{% static 'core/js/ALMACEN/ordenes_servicio_create.js' %}?v=9"></script>
 {% include 'almacen_adjuntos/_modal.html' %}
 <script src="{% static 'almacen_adjuntos/attachments.js' %}?v=8"></script>
 <script>
