@@ -1,0 +1,488 @@
+{% load static %}
+{% include 'base/header.html' %}
+{% block page %}Kardex de Producto{% endblock %}
+{% include 'base/sidebar.html' %}
+
+<script>
+  (function () {
+    var loader = document.getElementById('page-loader');
+    if (loader) loader.remove();
+    var container = document.getElementById('page-container');
+    if (container) {
+      container.classList.add('show');
+      container.style.opacity = '1';
+    }
+  })();
+</script>
+
+<main id="content" class="content kp-page">
+  <form id="kp-csrf-form" hidden>{% csrf_token %}</form>
+  <header class="kp-heading">
+    <div class="kp-heading-icon"><i class="fa fa-history" aria-hidden="true"></i></div>
+    <div>
+      <div class="kp-breadcrumb">Almacén / Kardex de Producto</div>
+      <h1>Kardex de Producto</h1>
+      <p>Consulta los movimientos y saldos del producto en NISIRA ERP.</p>
+    </div>
+  </header>
+
+  <section class="kp-panel kp-filters" aria-label="Filtros del Kardex">
+    <div class="kp-filter-top-grid">
+      <div class="kp-field kp-location-field">
+        <label>Sucursales y almacenes</label>
+        <button id="kp-location-open" type="button" class="kp-location-button"><i class="fa fa-map-marker-alt" aria-hidden="true"></i><span id="kp-location-label">Cargando ubicaciones…</span><i class="fa fa-angle-down" aria-hidden="true"></i></button>
+      </div>
+      <div class="kp-field"><label for="kp-from">Desde</label><input id="kp-from" class="form-control" type="date"></div>
+      <div class="kp-field"><label for="kp-to">Hasta</label><input id="kp-to" class="form-control" type="date"></div>
+    </div>
+    <div class="kp-product-grid">
+      <div class="kp-field kp-product-field">
+        <label for="kp-product-code">Producto</label>
+        <div class="kp-product-picker">
+          <input id="kp-product-code" class="form-control" autocomplete="off" placeholder="Pega el código o escribe el nombre">
+          <button id="kp-product-open" type="button" class="kp-icon-button" title="Buscar producto (F2)" aria-label="Buscar producto"><i class="fa fa-search"></i></button>
+        </div>
+      </div>
+      <div class="kp-field kp-product-description-field">
+        <label for="kp-product-description">Descripción de producto</label>
+        <input id="kp-product-description" class="form-control" autocomplete="off" readonly placeholder="Se completa al seleccionar el producto">
+      </div>
+    </div>
+
+    <fieldset class="kp-mode-field">
+      <legend>Mostrar</legend>
+      <label><input type="radio" name="kp-mode" value="todos"><span>Todos</span></label>
+      <label><input type="radio" name="kp-mode" value="cantidad" checked><span>Cantidad</span></label>
+      <label><input type="radio" name="kp-mode" value="soles"><span>Cantidad y Soles</span></label>
+      <label><input type="radio" name="kp-mode" value="dolares"><span>Cantidad y Dólares</span></label>
+    </fieldset>
+
+    <div class="kp-filter-actions">
+      <span class="kp-source-note"><i class="fa fa-database" aria-hidden="true"></i> Información consultada directamente desde NISIRA</span>
+      <button id="kp-run" type="button" class="kp-run-button"><i class="fa fa-check" aria-hidden="true"></i> Mostrar</button>
+    </div>
+  </section>
+
+  <div id="kp-alert" class="kp-alert" role="status" hidden></div>
+
+  <section class="kp-panel kp-results-panel" aria-label="Resultado del Kardex">
+    <div class="kp-results-head">
+      <div>
+        <h2>Movimientos del producto</h2>
+        <p id="kp-result-subtitle">Completa los filtros y presiona Mostrar para consultar.</p>
+      </div>
+      <span id="kp-count" class="kp-count">Sin consultar</span>
+    </div>
+    <div class="kp-grid-wrap" id="kp-grid-wrap">
+      <table class="kp-grid">
+        <thead id="kp-grid-head"><tr><th>Estado</th><th>Fecha</th><th>Documento</th><th>Número</th><th>Detalle</th></tr></thead>
+        <tbody id="kp-grid-body"><tr><td colspan="5" class="kp-empty"><i class="fa fa-search" aria-hidden="true"></i><span>Selecciona producto, fechas y ubicaciones para consultar el Kardex.</span></td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="kp-product-modal" class="kp-overlay" hidden aria-hidden="true">
+  <section class="kp-dialog kp-product-dialog" role="dialog" aria-modal="true" aria-labelledby="kp-product-title">
+    <header class="kp-dialog-head"><div><small>BÚSQUEDA EN NISIRA</small><h2 id="kp-product-title">Buscar producto</h2></div><button type="button" class="kp-close" data-close="product" aria-label="Cerrar">&times;</button></header>
+    <div class="kp-dialog-body">
+      <form id="kp-product-search-form" class="kp-search-row">
+        <input id="kp-product-query" class="form-control" autocomplete="off" placeholder="Escribe código o descripción del producto">
+        <button class="kp-run-button" type="submit"><i class="fa fa-search" aria-hidden="true"></i> Buscar</button>
+      </form>
+      <div class="kp-modal-grid-wrap">
+        <table class="kp-grid kp-lookup-grid">
+          <thead><tr><th>Código</th><th>Descripción</th><th>U.M.</th><th>Acción</th></tr></thead>
+          <tbody id="kp-product-results"><tr><td colspan="4" class="kp-empty">Escribe al menos 2 caracteres.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="kp-location-modal" class="kp-overlay" hidden aria-hidden="true">
+  <section class="kp-dialog kp-location-dialog" role="dialog" aria-modal="true" aria-labelledby="kp-location-title">
+    <header class="kp-dialog-head"><div><small>CONFIGURACIÓN DE CONSULTA</small><h2 id="kp-location-title">Sucursales y almacenes</h2></div><button type="button" class="kp-close" data-close="locations" aria-label="Cerrar">&times;</button></header>
+    <div class="kp-dialog-body">
+      <p class="kp-location-help">Marca las ubicaciones que se incluirán en el Kardex. NISIRA recibirá cada sucursal junto con su almacén.</p>
+      <div class="kp-location-tools">
+        <label class="kp-select-all"><input id="kp-location-all" type="checkbox"><span>Seleccionar todas</span></label>
+        <input id="kp-location-filter" class="form-control" placeholder="Filtrar sucursal o almacén">
+      </div>
+      <div id="kp-location-list" class="kp-location-list"><div class="kp-empty">Cargando ubicaciones de NISIRA…</div></div>
+    </div>
+    <footer class="kp-dialog-foot"><span id="kp-location-count">0 seleccionadas</span><div><button type="button" class="kp-secondary" data-close="locations">Cancelar</button><button id="kp-location-apply" type="button" class="kp-run-button">Aplicar</button></div></footer>
+  </section>
+</div>
+
+<style>
+  .kp-page{--kp-green:#14543d;--kp-green-dark:#0d422f;--kp-teal:#00a8a8;--kp-border:#d7e7de;--kp-soft:#f1f7f3;--kp-ink:#253a32;--kp-muted:#71867b;padding:32px 36px 48px;background:#e8eff3;min-height:calc(100vh - 92px);color:var(--kp-ink)}
+  .kp-heading{display:flex;align-items:center;gap:20px;margin-bottom:24px}.kp-heading-icon{width:72px;height:72px;border-radius:20px;background:linear-gradient(145deg,#0b8d67,#08744f);display:grid;place-items:center;color:#fff;font-size:28px;box-shadow:0 16px 30px #0a744f26}.kp-breadcrumb{color:#73879a;font-size:14px;margin-bottom:3px}.kp-heading h1{font-size:32px;line-height:1.15;margin:0;color:#0f2820;font-weight:800}.kp-heading p{margin:8px 0 0;color:#8799a8;font-size:16px}
+  .kp-panel{background:#fff;border:1px solid #e3edf0;border-radius:18px;box-shadow:0 8px 25px #2449370a}.kp-filters{padding:22px;margin-bottom:22px}.kp-filter-grid{display:grid;grid-template-columns:minmax(300px,1.6fr) minmax(160px,.7fr) minmax(160px,.7fr) minmax(250px,1.2fr);gap:16px;align-items:end}.kp-field{min-width:0}.kp-field label{display:block;margin:0 0 8px;color:#536a5e;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.kp-page .form-control{height:44px;border:1px solid #d4e2da;border-radius:11px;padding:0 14px;background:#fff;color:#263a31;box-shadow:none;font-size:14px}.kp-page .form-control:focus{border-color:#0f9a69;box-shadow:0 0 0 3px #0f9a6920;outline:0}.kp-product-picker{display:flex}.kp-product-picker .form-control{border-radius:11px 0 0 11px}.kp-icon-button{width:48px;flex:0 0 48px;border:1px solid #d4e2da;border-left:0;border-radius:0 11px 11px 0;background:var(--kp-soft);color:var(--kp-green);font-size:16px}.kp-icon-button:hover{background:#e3f1e9}.kp-product-selected{min-height:20px;margin:6px 0 0 3px;color:#73867c;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kp-location-button{height:44px;width:100%;display:flex;align-items:center;gap:10px;padding:0 13px;background:#fff;color:#314b3d;border:1px solid #d4e2da;border-radius:11px;text-align:left;font-size:14px}.kp-location-button span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kp-location-button>i:first-child{color:#07845c}.kp-location-button>i:last-child{color:#84958b}.kp-mode-field{border:0;padding:14px 0 0;margin:14px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.kp-mode-field legend{width:auto;float:none;margin:0 10px 0 0;padding:0;color:#536a5e;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.kp-mode-field label{display:inline-flex;align-items:center;gap:9px;margin:0;padding:10px 14px;border:1px solid #dfeae3;border-radius:10px;background:#f7faf8;color:#40594c;font-size:13px;cursor:pointer}.kp-mode-field label:has(input:checked){border-color:#acd3bd;background:#eaf5ee;color:#12533c;font-weight:700}.kp-mode-field input{accent-color:#0e8057;width:16px;height:16px;margin:0}.kp-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid #edf2ef}.kp-source-note{color:#8a9a91;font-size:12px}.kp-source-note i{color:#0b8b60;margin-right:6px}.kp-run-button{height:44px;padding:0 21px;border:0;border-radius:11px;background:var(--kp-green);color:#fff;font-size:14px;font-weight:800;white-space:nowrap}.kp-run-button:hover{background:var(--kp-green-dark);color:#fff}.kp-run-button:disabled{opacity:.65;cursor:wait}.kp-alert{padding:13px 16px;margin:0 0 18px;border:1px solid #f0c7c5;border-left:4px solid #cf4d45;border-radius:12px;background:#fff5f4;color:#a4342f;font-size:14px}.kp-alert.is-success{border-color:#b9dfc8;border-left-color:#11835c;background:#f0f8f3;color:#18583f}.kp-results-panel{overflow:hidden}.kp-results-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;border-bottom:1px solid #e8efeb}.kp-results-head h2{margin:0;color:#17392b;font-size:20px;font-weight:800}.kp-results-head p{margin:5px 0 0;color:#8798a3;font-size:13px}.kp-count{border-radius:30px;background:#edf7f2;padding:8px 13px;color:#11724f;font-size:12px;font-weight:700;white-space:nowrap}.kp-grid-wrap{width:100%;max-height:calc(100vh - 365px);min-height:280px;overflow:auto}.kp-grid{width:100%;border-collapse:separate;border-spacing:0;min-width:1100px;font-size:13px}.kp-grid th{position:sticky;top:0;z-index:1;background:#edf6f0;border-bottom:1px solid #d8e8df;padding:12px 13px;color:#314b3e;font-size:11px;font-weight:800;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap}.kp-grid td{padding:11px 13px;border-bottom:1px solid #e5eee9;color:#34483d;white-space:nowrap}.kp-grid tbody tr:nth-child(even){background:#fbfdfb}.kp-grid tbody tr:hover{background:#f0f8f3}.kp-empty{height:190px;text-align:center!important;color:#97a8b1!important;white-space:normal!important}.kp-empty i{display:block;margin-bottom:11px;color:#75a48c;font-size:22px}.kp-empty span{display:block}.kp-grid .kp-empty{border:0}.kp-number{text-align:right;font-variant-numeric:tabular-nums}.kp-overlay[hidden]{display:none!important}.kp-overlay{position:fixed;inset:0;z-index:2500;display:flex;align-items:center;justify-content:center;padding:22px;background:#0b2019a8}.kp-dialog{width:min(1020px,96vw);max-height:min(86vh,850px);display:flex;flex-direction:column;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 25px 70px #071c1380}.kp-location-dialog{width:min(940px,96vw)}.kp-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;background:var(--kp-green);color:#fff}.kp-dialog-head small{display:block;margin-bottom:4px;color:#b9d6c7;font-size:10px;font-weight:800;letter-spacing:.1em}.kp-dialog-head h2{margin:0;color:#fff;font-size:21px;font-weight:800}.kp-close{width:40px;height:40px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff15;color:#fff;font-size:27px;line-height:1}.kp-close:hover{background:#ffffff2c}.kp-dialog-body{padding:20px 22px;overflow:auto}.kp-search-row{display:flex;margin-bottom:16px}.kp-search-row .form-control{height:46px;border-radius:11px 0 0 11px}.kp-search-row .kp-run-button{height:46px;border-radius:0 11px 11px 0}.kp-modal-grid-wrap{max-height:54vh;overflow:auto;border:1px solid #e2ece6;border-radius:12px}.kp-lookup-grid{min-width:690px}.kp-lookup-grid th:last-child,.kp-lookup-grid td:last-child{text-align:center}.kp-choose{border:0;border-radius:9px;padding:8px 16px;background:var(--kp-teal);color:#fff;font-size:12px;font-weight:800}.kp-choose:hover{background:#008f8f}.kp-location-help{margin:0 0 15px;color:#6e8177;font-size:13px}.kp-location-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.kp-select-all{display:flex;align-items:center;gap:9px;margin:0;color:#234636;font-size:13px;font-weight:800;white-space:nowrap}.kp-select-all input,.kp-location-option input{accent-color:#0c8359;width:17px;height:17px}.kp-location-tools .form-control{max-width:360px}.kp-location-list{max-height:52vh;overflow:auto;border:1px solid #e0eae3;border-radius:12px}.kp-location-option{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(150px,.8fr);gap:12px;align-items:center;margin:0;padding:12px 14px;border-bottom:1px solid #e9f0eb;cursor:pointer}.kp-location-option:last-child{border-bottom:0}.kp-location-option:hover{background:#f3f9f5}.kp-location-option strong{display:block;color:#184c37;font-size:13px}.kp-location-option small{display:block;margin-top:3px;color:#899a91;font-size:11px}.kp-location-branch{color:#63796c;font-size:12px}.kp-dialog-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 22px;border-top:1px solid #e7efea;color:#809188;font-size:12px}.kp-dialog-foot>div{display:flex;gap:9px}.kp-secondary{height:42px;padding:0 16px;border:1px solid #d4e2da;border-radius:10px;background:#fff;color:#4d6255;font-weight:700}
+  .kp-grid tbody tr.kp-total-row{background:#e4f2eb;font-weight:800}.kp-grid tbody tr.kp-total-row td{border-top:1px solid #c7dfd1;border-bottom:0;color:#174b37}
+  .kp-filter-top-grid{display:grid;grid-template-columns:minmax(300px,1.45fr) minmax(160px,.7fr) minmax(160px,.7fr);gap:16px;align-items:end}.kp-product-grid{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(360px,1.4fr);gap:16px;margin-top:16px}.kp-product-description-field .form-control{background:#f7faf8}.kp-lookup-grid{width:100%;min-width:0;table-layout:fixed}.kp-lookup-grid th:nth-child(1),.kp-lookup-grid td:nth-child(1){width:150px}.kp-lookup-grid th:nth-child(2),.kp-lookup-grid td:nth-child(2){white-space:normal;overflow-wrap:anywhere}.kp-lookup-grid th:nth-child(3),.kp-lookup-grid td:nth-child(3){width:80px}.kp-lookup-grid th:last-child,.kp-lookup-grid td:last-child{width:112px;min-width:112px;white-space:nowrap}.kp-choose{display:inline-flex;align-items:center;justify-content:center;min-width:78px;height:36px;position:relative;z-index:2}.kp-overlay{--kp-green:#14543d;--kp-green-dark:#0d422f;--kp-teal:#00a8a8}
+  @media(max-width:1100px){.kp-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kp-product-field{grid-column:span 2}.kp-filter-top-grid{grid-template-columns:minmax(0,1fr) minmax(140px,.65fr) minmax(140px,.65fr)}.kp-product-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr)}.kp-grid-wrap{max-height:calc(100vh - 420px)}}
+  @media(max-width:650px){.kp-page{padding:20px 14px 34px}.kp-heading{gap:12px}.kp-heading-icon{width:52px;height:52px;border-radius:15px;font-size:21px}.kp-heading h1{font-size:24px}.kp-heading p{font-size:13px}.kp-filter-grid{grid-template-columns:1fr}.kp-filter-top-grid,.kp-product-grid{grid-template-columns:1fr}.kp-product-field{grid-column:auto}.kp-mode-field{gap:8px}.kp-mode-field legend{width:100%;margin-bottom:2px}.kp-mode-field label{flex:1 1 calc(50% - 8px);font-size:12px;padding:9px}.kp-filter-actions{align-items:stretch;flex-direction:column}.kp-run-button{width:100%}.kp-results-head{align-items:flex-start;flex-direction:column}.kp-grid-wrap{max-height:58vh}.kp-overlay{padding:10px}.kp-dialog{width:100%;max-height:92vh;border-radius:15px}.kp-location-option{grid-template-columns:22px minmax(0,1fr);gap:9px}.kp-location-branch{grid-column:2}.kp-location-tools{align-items:stretch;flex-direction:column}.kp-location-tools .form-control{max-width:none}.kp-dialog-foot{align-items:stretch;flex-direction:column}.kp-dialog-foot>div{justify-content:flex-end}}
+</style>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const urls = {
+    locations: "{% url 'api_almacen_kardex_ubicaciones' %}",
+    products: "{% url 'api_almacen_kardex_productos' %}",
+    report: "{% url 'api_almacen_kardex_consultar' %}"
+  };
+  const state = { locations: [], selected: new Set(), locationDraft: new Set(), product: null, searchTimer: null, productResolveTimer: null };
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const keyFor = (row) => `${row.sucursal}|${row.almacen}`;
+  const today = new Date();
+  const localDate = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  $('kp-from').value = `${today.getFullYear()}-01-01`;
+  $('kp-to').value = localDate(today);
+
+  function showAlert(message, success = false) {
+    const alert = $('kp-alert');
+    alert.textContent = message;
+    alert.className = `kp-alert${success ? ' is-success' : ''}`;
+    alert.hidden = false;
+  }
+  function hideAlert() { $('kp-alert').hidden = true; }
+  function setDialog(id, open) {
+    const dialog = $(id);
+    dialog.hidden = !open;
+    dialog.setAttribute('aria-hidden', open ? 'false' : 'true');
+    document.body.classList.toggle('kp-dialog-open', open);
+    if (open) setTimeout(() => dialog.querySelector('input:not([type=checkbox])')?.focus(), 40);
+  }
+  function renderLocationSummary() {
+    const count = state.selected.size;
+    $('kp-location-label').textContent = count ? `${count} ${count === 1 ? 'ubicación seleccionada' : 'ubicaciones seleccionadas'}` : 'Seleccionar sucursales y almacenes';
+  }
+  function renderLocationDraftSummary() {
+    const count = state.locationDraft.size;
+    $('kp-location-count').textContent = `${count} seleccionada${count === 1 ? '' : 's'}`;
+    $('kp-location-all').checked = state.locations.length > 0 && count === state.locations.length;
+    $('kp-location-all').indeterminate = count > 0 && count < state.locations.length;
+  }
+  function renderLocations(filter = '') {
+    const q = filter.trim().toLocaleUpperCase('es');
+    const visible = state.locations.filter(row => !q || `${row.sucursal} ${row.sucursal_nombre} ${row.almacen} ${row.almacen_nombre}`.toLocaleUpperCase('es').includes(q));
+    $('kp-location-list').innerHTML = visible.map(row => {
+      const key = keyFor(row);
+      return `<label class="kp-location-option"><input class="kp-location-check" type="checkbox" value="${escapeHtml(key)}" ${state.locationDraft.has(key) ? 'checked' : ''}><span><strong>${escapeHtml(row.almacen)} · ${escapeHtml(row.almacen_nombre)}</strong><small>Almacén NISIRA</small></span><span class="kp-location-branch">${escapeHtml(row.sucursal)} · ${escapeHtml(row.sucursal_nombre)}</span></label>`;
+    }).join('') || '<div class="kp-empty">No se encontraron ubicaciones.</div>';
+    document.querySelectorAll('.kp-location-check').forEach(input => input.addEventListener('change', () => {
+      if (input.checked) state.locationDraft.add(input.value); else state.locationDraft.delete(input.value);
+      renderLocationDraftSummary();
+    }));
+    renderLocationDraftSummary();
+  }
+  async function loadLocations() {
+    try {
+      const response = await fetch(urls.locations, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) throw new Error(payload.message || 'No se pudieron cargar las ubicaciones.');
+      state.locations = payload.data || [];
+      state.locations.forEach(row => state.selected.add(keyFor(row)));
+      state.locationDraft = new Set(state.selected);
+      renderLocationSummary();
+      $('kp-location-list').innerHTML = '';
+    } catch (error) {
+      $('kp-location-label').textContent = 'No se pudieron cargar ubicaciones';
+      showAlert(error.message || 'No se pudieron cargar las sucursales y almacenes de NISIRA.');
+    }
+  }
+  function setProduct(product) {
+    state.product = product;
+    $('kp-product-code').value = product.codigo;
+    $('kp-product-description').value = product.descripcion;
+    setDialog('kp-product-modal', false);
+  }
+  async function searchProducts(term) {
+    const q = term.trim();
+    if (q.length < 2) {
+      $('kp-product-results').innerHTML = '<tr><td colspan="4" class="kp-empty">Escribe al menos 2 caracteres.</td></tr>';
+      return;
+    }
+    $('kp-product-results').innerHTML = '<tr><td colspan="4" class="kp-empty">Buscando en NISIRA…</td></tr>';
+    try {
+      const response = await fetch(`${urls.products}?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) throw new Error(payload.message || 'No se pudo buscar el producto.');
+      $('kp-product-results').innerHTML = (payload.data || []).map(row => `<tr><td><strong>${escapeHtml(row.codigo)}</strong></td><td>${escapeHtml(row.descripcion)}</td><td>${escapeHtml(row.unidad)}</td><td><button type="button" class="kp-choose" data-code="${escapeHtml(row.codigo)}">Elegir</button></td></tr>`).join('') || '<tr><td colspan="4" class="kp-empty">No se encontraron productos.</td></tr>';
+      document.querySelectorAll('.kp-choose').forEach(button => button.addEventListener('click', () => {
+        const selected = (payload.data || []).find(row => row.codigo === button.dataset.code);
+        if (selected) setProduct(selected);
+      }));
+    } catch (error) {
+      $('kp-product-results').innerHTML = `<tr><td colspan="4" class="kp-empty">${escapeHtml(error.message || 'No se pudo buscar el producto.')}</td></tr>`;
+    }
+  }
+  function openProductSearch(term = $('kp-product-code').value.trim()) {
+    $('kp-product-query').value = term;
+    setDialog('kp-product-modal', true);
+    if (term.length >= 2) searchProducts(term);
+    else $('kp-product-results').innerHTML = '<tr><td colspan="4" class="kp-empty">Escribe al menos 2 caracteres.</td></tr>';
+  }
+  async function resolveProductCode(code) {
+    try {
+      const response = await fetch(`${urls.products}?q=${encodeURIComponent(code)}`, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) throw new Error(payload.message || 'No se pudo buscar el producto.');
+      const selected = (payload.data || []).find(row => String(row.codigo).trim().toUpperCase() === code.toUpperCase());
+      if (selected) setProduct(selected);
+      else openProductSearch(code);
+    } catch (error) {
+      showAlert(error.message || 'No se pudo buscar el producto en NISIRA.');
+    }
+  }
+  function csrfToken() {
+    return document.querySelector('#kp-csrf-form input[name="csrfmiddlewaretoken"]')?.value
+      || document.cookie.split('; ').find(value => value.startsWith('csrftoken='))?.split('=').slice(1).join('=') || '';
+  }
+  const columnLabels = {
+    IDESTADO:'Estado', FECHA:'Fecha', IDDOCUMENTO:'Doc.', NUMERO:'Número', DOCUMENTOREFERENCIA:'Documento referencia',
+    PROVEEDORRESPONSABLE:'Proveedor / cliente responsable', CANTIDADINGRESO:'Cantidad ingreso', CANTIDADSALIDA:'Cantidad salida',
+    CANTIDADSALDO:'Cantidad saldo', MOTIVO:'Motivo', CODCONSUMIDOR:'Cód. consumidor', CONSUMIDOR:'Consumidor', SERIE:'Serie',
+    DOCUMENTOREFERENCIAAUT:'Documento referencia aut.', UBICACION:'Ubicación', SUCURSALALMACEN:'Sucursal / almacén',
+    INGRESOSOLES:'Ingreso soles', SALIDASOLES:'Salida soles', SALDOSOLES:'Saldo soles', INGRESODOLARES:'Ingreso dólares',
+    SALIDADOLARES:'Salida dólares', SALDODOLARES:'Saldo dólares', COSTOPROMEDIO:'Costo promedio'
+  };
+  const totalLabelsByMode = {
+    todos: new Set(['Cantidad Ingreso', 'Cantidad Salida', 'Ingreso Soles', 'Salida Soles', 'Ingreso Dólares', 'Salida Dólares']),
+    cantidad: new Set(['Cantidad Ingreso', 'Cantidad Salida']),
+    soles: new Set(['Cantidad Ingreso', 'Cantidad Salida', 'Ingreso Soles', 'Salida Soles']),
+    dolares: new Set(['Cantidad Ingreso', 'Cantidad Salida', 'Ingreso Dólares', 'Salida Dólares'])
+  };
+  const allModeFields = [
+    { label: 'Estado', aliases: ['ESTADO', 'IDESTADO'] },
+    { label: 'Fecha', aliases: ['FECHA'] },
+    { label: 'Doc.', aliases: ['DOC', 'DOCUMENTO', 'IDDOCUMENTO'] },
+    { label: 'Número', aliases: ['NUMERO', 'NRO', 'NRODOCUMENTO'] },
+    { label: 'Documento Referencia', aliases: ['DOCUMENTOREFERENCIA', 'DOCREFERENCIA', 'DOCUMENTOREF', 'DOCREF', 'REFERENCIA'] },
+    { label: 'Proveedor/Cliente Responsable', aliases: ['PROVEEDORCLIENTERESPONSABLE', 'PROVEEDORRESPONSABLE', 'PROVEEDORCLIENTE', 'CLIEPROV', 'PROVEEDOR', 'CLIENTE', 'RAZONSOCIAL', 'NOMBREPROVEEDOR', 'NOMBRECLIENTE'], fallbackIndex: 5, preferFallback: true },
+    { label: 'Cantidad Ingreso', aliases: ['INGRESOS', 'CANTIDADINGRESO', 'CANTINGRESO', 'INGRESOCANTIDAD'] },
+    { label: 'Cantidad Salida', aliases: ['SALIDAS', 'CANTIDADSALIDA', 'CANTSALIDA', 'SALIDACANTIDAD'] },
+    { label: 'Cantidad Saldo', aliases: ['SALDOS', 'CANTIDADSALDO', 'CANTSALDO', 'SALDOCANTIDAD'] },
+    { label: 'Ingreso Soles', aliases: ['IMPORTEMOFI', 'INGRESOSOLES', 'CANTIDADINGRESOSOLES', 'MONTOINGRESOSOLES'] },
+    { label: 'Salida Soles', aliases: ['IMPORTEMOFS', 'SALIDASOLES', 'CANTIDADSALIDASOLES', 'MONTOSALIDASOLES'] },
+    { label: 'Saldo Soles', aliases: ['SALDOMOF', 'SALDOSOLES', 'CANTIDADSALDOSOLES', 'MONTOSALDOSOLES'] },
+    { label: 'Ingreso Dólares', aliases: ['IMPORTEMEXI', 'INGRESODOLARES', 'CANTIDADINGRESODOLARES', 'MONTOINGRESODOLARES'] },
+    { label: 'Salida Dólares', aliases: ['IMPORTEMEXS', 'SALIDADOLARES', 'CANTIDADSALIDADOLARES', 'MONTOSALIDADOLARES'] },
+    { label: 'Saldo Dólares', aliases: ['SALDOMEX', 'SALDODOLARES', 'CANTIDADSALDODOLARES', 'MONTOSALDODOLARES'] },
+    { label: 'Cód. Consumidor', aliases: ['CODCONSUMIDOR', 'CODIGOCONSUMIDOR', 'IDCONSUMIDOR'] },
+    { label: 'Consumidor', aliases: ['CONSUMIDOR', 'DESCRIPCIONCONSUMIDOR', 'NOMBRECONSUMIDOR'] },
+    { label: 'Serie', aliases: ['SERIE'] },
+    { label: 'Documento Referencia AUT.', aliases: ['DOCUMENTOREFERENCIAAUT', 'DOCUMENTOREFERENCIAAUTO', 'DOCUMENTOREFERENCIAAUTOMATICA', 'DOCREFERENCIAAUT', 'REFERENCIAAUT'] },
+    { label: 'Ubicación', aliases: ['UBICACION', 'DESCRIPCIONUBICACION'] },
+    { label: 'Sucursal/Almacen', aliases: ['SUCURSALALMACEN', 'SUCALM', 'UBICACIONSUCURSALALMACEN'] }
+  ];
+  const quantityModeFields = [
+    { label: 'Estado', aliases: ['ESTADO', 'IDESTADO'] },
+    { label: 'Fecha', aliases: ['FECHA'] },
+    { label: 'Doc.', aliases: ['DOC', 'DOCUMENTO', 'IDDOCUMENTO'] },
+    { label: 'Número', aliases: ['NUMERO', 'NRO', 'NRODOCUMENTO'] },
+    { label: 'Documento Referencia', aliases: ['DOCUMENTOREFERENCIA', 'DOCREFERENCIA', 'DOCUMENTOREF', 'DOCREF', 'REFERENCIA'] },
+    { label: 'Proveedor/Cliente Responsable', aliases: ['PROVEEDORCLIENTERESPONSABLE', 'PROVEEDORRESPONSABLE', 'PROVEEDORCLIENTE', 'CLIEPROV', 'PROVEEDOR', 'CLIENTE', 'RAZONSOCIAL', 'NOMBREPROVEEDOR', 'NOMBRECLIENTE'], fallbackIndex: 5, preferFallback: true },
+    { label: 'Cantidad Ingreso', aliases: ['INGRESOS', 'CANTIDADINGRESO', 'CANTINGRESO', 'INGRESOCANTIDAD'] },
+    { label: 'Cantidad Salida', aliases: ['SALIDAS', 'CANTIDADSALIDA', 'CANTSALIDA', 'SALIDACANTIDAD'] },
+    { label: 'Cantidad Saldo', aliases: ['SALDOS', 'CANTIDADSALDO', 'CANTSALDO', 'SALDOCANTIDAD'] },
+    { label: 'Motivo', aliases: ['MOTIVO', 'IDMOTIVO'] },
+    { label: 'Cód. Consumidor', aliases: ['CODCONSUMIDOR', 'CODIGOCONSUMIDOR', 'IDCONSUMIDOR'] },
+    { label: 'Consumidor', aliases: ['CONSUMIDOR', 'DESCRIPCIONCONSUMIDOR', 'NOMBRECONSUMIDOR'] },
+    { label: 'Serie', aliases: ['SERIE'] },
+    { label: 'Documento Referencia AUT.', aliases: ['DOCUMENTOREFERENCIAAUT', 'DOCUMENTOREFERENCIAAUTO', 'DOCUMENTOREFERENCIAAUTOMATICA', 'DOCREFERENCIAAUT', 'REFERENCIAAUT'] },
+    { label: 'Ubicación', aliases: ['UBICACION', 'DESCRIPCIONUBICACION'] },
+    { label: 'Sucursal/Almacen', aliases: ['SUCURSALALMACEN', 'SUCALM', 'UBICACIONSUCURSALALMACEN'] }
+  ];
+  const solesModeFields = [
+    { label: 'Estado', aliases: ['ESTADO', 'IDESTADO'] },
+    { label: 'Fecha', aliases: ['FECHA'] },
+    { label: 'Doc.', aliases: ['DOC', 'DOCUMENTO', 'IDDOCUMENTO'] },
+    { label: 'Número', aliases: ['NUMERO', 'NRO', 'NRODOCUMENTO'] },
+    { label: 'Documento Referencia', aliases: ['DOCUMENTOREFERENCIA', 'DOCREFERENCIA', 'DOCUMENTOREF', 'DOCREF', 'REFERENCIA'] },
+    { label: 'Proveedor/Cliente Responsable', aliases: ['PROVEEDORCLIENTERESPONSABLE', 'PROVEEDORRESPONSABLE', 'PROVEEDORCLIENTE', 'CLIEPROV', 'PROVEEDOR', 'CLIENTE', 'RAZONSOCIAL', 'NOMBREPROVEEDOR', 'NOMBRECLIENTE'], fallbackIndex: 5, preferFallback: true },
+    { label: 'Cantidad Ingreso', aliases: ['INGRESOS', 'CANTIDADINGRESO', 'CANTINGRESO', 'INGRESOCANTIDAD'] },
+    { label: 'Cantidad Salida', aliases: ['SALIDAS', 'CANTIDADSALIDA', 'CANTSALIDA', 'SALIDACANTIDAD'] },
+    { label: 'Cantidad Saldo', aliases: ['SALDOS', 'CANTIDADSALDO', 'CANTSALDO', 'SALDOCANTIDAD'] },
+    { label: 'Ingreso Soles', aliases: ['IMPORTEMOFI', 'INGRESOSOLES', 'CANTIDADINGRESOSOLES', 'MONTOINGRESOSOLES'] },
+    { label: 'Salida Soles', aliases: ['IMPORTEMOFS', 'SALIDASOLES', 'CANTIDADSALIDASOLES', 'MONTOSALIDASOLES'] },
+    { label: 'Saldo Soles', aliases: ['SALDOMOF', 'SALDOSOLES', 'CANTIDADSALDOSOLES', 'MONTOSALDOSOLES'] },
+    { label: 'Costo Promedio Soles', aliases: ['COSTOPROMEDIO', 'COSTOPROMEDIOSOLES', 'COSTOPROMEDIOS', 'COSTOPROMEDIOPEN', 'COSTOPROMEDIOMOF', 'PREPRC', 'PREPRCSOLES', 'PRECIOMEDIO', 'PRECIOMOF', 'PRECIOMOFI', 'PREPROMEDIO', 'PROMEDIOSOLES'], matchAny: ['COSTOPROM', 'PREPRC', 'PRECIOMED', 'PREPROM'], fallbackIndex: 12 },
+    { label: 'Motivo', aliases: ['MOTIVO', 'IDMOTIVO'] },
+    { label: 'Cód. Consumidor', aliases: ['CODCONSUMIDOR', 'CODIGOCONSUMIDOR', 'IDCONSUMIDOR'] },
+    { label: 'Consumidor', aliases: ['CONSUMIDOR', 'DESCRIPCIONCONSUMIDOR', 'NOMBRECONSUMIDOR'] },
+    { label: 'Serie', aliases: ['SERIE'] },
+    { label: 'Documento Referencia AUT.', aliases: ['DOCUMENTOREFERENCIAAUT', 'DOCUMENTOREFERENCIAAUTO', 'DOCUMENTOREFERENCIAAUTOMATICA', 'DOCREFERENCIAAUT', 'REFERENCIAAUT'] },
+    { label: 'Ubicación', aliases: ['UBICACION', 'DESCRIPCIONUBICACION'] },
+    { label: 'Sucursal/Almacen', aliases: ['SUCURSALALMACEN', 'SUCALM', 'UBICACIONSUCURSALALMACEN'] }
+  ];
+  const dollarsModeFields = [
+    { label: 'Estado', aliases: ['ESTADO', 'IDESTADO'] },
+    { label: 'Fecha', aliases: ['FECHA'] },
+    { label: 'Doc.', aliases: ['DOC', 'DOCUMENTO', 'IDDOCUMENTO'] },
+    { label: 'Número', aliases: ['NUMERO', 'NRO', 'NRODOCUMENTO'] },
+    { label: 'Documento Referencia', aliases: ['DOCUMENTOREFERENCIA', 'DOCREFERENCIA', 'DOCUMENTOREF', 'DOCREF', 'REFERENCIA'] },
+    { label: 'Proveedor/Cliente Responsable', aliases: ['PROVEEDORCLIENTERESPONSABLE', 'PROVEEDORRESPONSABLE', 'PROVEEDORCLIENTE', 'CLIEPROV', 'PROVEEDOR', 'CLIENTE', 'RAZONSOCIAL', 'NOMBREPROVEEDOR', 'NOMBRECLIENTE'], fallbackIndex: 5, preferFallback: true },
+    { label: 'Cantidad Ingreso', aliases: ['INGRESOS', 'CANTIDADINGRESO', 'CANTINGRESO', 'INGRESOCANTIDAD'] },
+    { label: 'Cantidad Salida', aliases: ['SALIDAS', 'CANTIDADSALIDA', 'CANTSALIDA', 'SALIDACANTIDAD'] },
+    { label: 'Cantidad Saldo', aliases: ['SALDOS', 'CANTIDADSALDO', 'CANTSALDO', 'SALDOCANTIDAD'] },
+    { label: 'Ingreso Dólares', aliases: ['IMPORTEMEXI', 'INGRESODOLARES', 'CANTIDADINGRESODOLARES', 'MONTOINGRESODOLARES'] },
+    { label: 'Salida Dólares', aliases: ['IMPORTEMEXS', 'SALIDADOLARES', 'CANTIDADSALIDADOLARES', 'MONTOSALIDADOLARES'] },
+    { label: 'Saldo Dólares', aliases: ['SALDOMEX', 'SALDODOLARES', 'CANTIDADSALDOSDOLARES', 'MONTOSALDODOLARES'] },
+    { label: 'Costo Promedio Dólares', preferredAliases: ['PREPRCEX', 'PREPRCDOLARES', 'PREPRCUSD', 'COSTOPROMEDIODOLARES', 'COSTOPROMEDIOUSD', 'COSTOPROMEDIOME', 'PRECIOMEX', 'PRECIOMOFEX', 'PREPRC'], aliases: ['COSTOPROMEDIO', 'COSTOPROMEDIODOLARES', 'COSTOPROMEDIOUSD', 'COSTOPROMEDIOME', 'PREPRC', 'PREPRCDOLARES', 'PREPRCUSD', 'PRECIOMEX', 'PRECIOMEDIO', 'PREPROMEDIO', 'PROMEDIODOLARES'], matchAny: ['COSTOPROM', 'PREPRC', 'PRECIOMED', 'PREPROM'], fallbackIndex: 12 },
+    { label: 'Motivo', aliases: ['MOTIVO', 'IDMOTIVO'] },
+    { label: 'Cód. Consumidor', aliases: ['CODCONSUMIDOR', 'CODIGOCONSUMIDOR', 'IDCONSUMIDOR'] },
+    { label: 'Consumidor', aliases: ['CONSUMIDOR', 'DESCRIPCIONCONSUMIDOR', 'NOMBRECONSUMIDOR'] },
+    { label: 'Serie', aliases: ['SERIE'] },
+    { label: 'Documento Referencia AUT.', aliases: ['DOCUMENTOREFERENCIAAUT', 'DOCUMENTOREFERENCIAAUTO', 'DOCUMENTOREFERENCIAAUTOMATICA', 'DOCREFERENCIAAUT', 'REFERENCIAAUT'] },
+    { label: 'Ubicación', aliases: ['UBICACION', 'DESCRIPCIONUBICACION'] },
+    { label: 'Sucursal/Almacen', aliases: ['SUCURSALALMACEN', 'SUCALM', 'UBICACIONSUCURSALALMACEN'] }
+  ];
+  function normalizeColumn(column) {
+    return String(column).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+  function labelForColumn(column) {
+    const normalized = normalizeColumn(column);
+    return columnLabels[normalized] || String(column).replace(/_/g, ' ');
+  }
+  function displayCellValue(value) {
+    if (value === null || value === undefined) return '';
+    const text = String(value).trim();
+    if (/^[+-]?0+[.,]0+$/.test(text) || /^[+-]?[.,]0+$/.test(text)) return '';
+    return text;
+  }
+  function renderReport(payload, mode) {
+    const sourceColumns = payload.columns || [];
+    const rows = payload.data || [];
+    let displayFields = sourceColumns.map((column, index) => ({ label: labelForColumn(column), index }));
+    const fixedFields = mode === 'todos' ? allModeFields : (mode === 'cantidad' ? quantityModeFields : (mode === 'soles' ? solesModeFields : (mode === 'dolares' ? dollarsModeFields : null)));
+    if (fixedFields) {
+      const usedIndexes = new Set();
+      const namedFields = fixedFields.map(field => {
+        const preferredIndex = sourceColumns.findIndex((column, columnIndex) =>
+          !usedIndexes.has(columnIndex) && (field.preferredAliases || []).includes(normalizeColumn(column))
+        );
+        let index = field.preferFallback && Number.isInteger(field.fallbackIndex) && field.fallbackIndex < sourceColumns.length && !usedIndexes.has(field.fallbackIndex)
+          ? field.fallbackIndex
+          : (preferredIndex >= 0 ? preferredIndex : sourceColumns.findIndex((column, columnIndex) =>
+              !usedIndexes.has(columnIndex) && (
+                field.aliases.includes(normalizeColumn(column))
+                || (field.matchAny || []).some(pattern => normalizeColumn(column).includes(pattern))
+              )
+            ));
+        if (index < 0 && Number.isInteger(field.fallbackIndex) && field.fallbackIndex < sourceColumns.length && !usedIndexes.has(field.fallbackIndex)) {
+          index = field.fallbackIndex;
+        }
+        if (index >= 0) usedIndexes.add(index);
+        return index >= 0 ? { label: field.label, index } : null;
+      });
+      displayFields = namedFields.filter(Boolean);
+    }
+    const columns = displayFields.map(field => field.label);
+    const visibleCount = displayFields.length;
+    if (!columns.length) {
+      $('kp-grid-head').innerHTML = '<tr><th>Resultado</th></tr>';
+      $('kp-grid-body').innerHTML = '<tr><td class="kp-empty">NISIRA no devolvió columnas para estos filtros.</td></tr>';
+      $('kp-count').textContent = '0 registros';
+      return;
+    }
+    $('kp-grid-head').innerHTML = `<tr>${columns.map(column => `<th>${escapeHtml(column)}</th>`).join('')}</tr>`;
+    const totalLabels = totalLabelsByMode[mode] || new Set();
+    const totalsByIndex = new Map();
+    displayFields.forEach(field => {
+      if (!totalLabels.has(field.label)) return;
+      const total = rows.reduce((sum, row) => {
+        const value = String(row[field.index] ?? '').trim().replace(',', '.');
+        return value && Number.isFinite(Number(value)) ? sum + Number(value) : sum;
+      }, 0);
+      totalsByIndex.set(field.index, total);
+    });
+    const dataRows = rows.map(row => `<tr>${displayFields.map(field => `<td>${escapeHtml(displayCellValue(row[field.index]))}</td>`).join('')}</tr>`).join('');
+    const totalsRow = rows.length ? `<tr class="kp-total-row">${displayFields.map((field, index) => {
+      if (index === 0) return '<td>Totales</td>';
+      if (!totalLabels.has(field.label)) return '<td></td>';
+      return `<td>${escapeHtml(displayCellValue((totalsByIndex.get(field.index) || 0).toFixed(3)))}</td>`;
+    }).join('')}</tr>` : '';
+    $('kp-grid-body').innerHTML = dataRows ? `${dataRows}${totalsRow}` : `<tr><td colspan="${visibleCount}" class="kp-empty">No hay movimientos para los filtros seleccionados.</td></tr>`;
+    $('kp-count').textContent = `${Number(payload.count || rows.length).toLocaleString('es-PE')} ${rows.length === 1 ? 'registro' : 'registros'}`;
+  }
+  async function runReport() {
+    hideAlert();
+    const productCode = $('kp-product-code').value.trim();
+    if (!state.product || state.product.codigo !== productCode) {
+      showAlert('Busca y elige un producto del catálogo de NISIRA antes de consultar.');
+      return;
+    }
+    const button = $('kp-run');
+    const mode = document.querySelector('input[name="kp-mode"]:checked')?.value || 'cantidad';
+    const ubicaciones = state.locations.filter(row => state.selected.has(keyFor(row))).map(row => ({ sucursal: row.sucursal, almacen: row.almacen }));
+    if (!ubicaciones.length) { showAlert('Selecciona al menos una sucursal y almacén.'); return; }
+    button.disabled = true;
+    button.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Consultando…';
+    $('kp-count').textContent = 'Consultando…';
+    $('kp-grid-head').innerHTML = '<tr><th>Consulta</th></tr>';
+    $('kp-grid-body').innerHTML = '<tr><td class="kp-empty"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i><span>Consultando movimientos en NISIRA…</span></td></tr>';
+    $('kp-result-subtitle').textContent = `${productCode} · ${state.product.descripcion} · ${$('kp-from').value} al ${$('kp-to').value}`;
+    try {
+      const response = await fetch(urls.report, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+        body: JSON.stringify({ producto: productCode, desde: $('kp-from').value, hasta: $('kp-to').value, modo: mode, ubicaciones })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) throw new Error(payload.message || 'No se pudo consultar el Kardex.');
+      renderReport(payload, mode);
+    } catch (error) {
+      $('kp-grid-head').innerHTML = '<tr><th>Resultado</th></tr>';
+      $('kp-grid-body').innerHTML = `<tr><td class="kp-empty">${escapeHtml(error.message || 'No se pudo consultar el Kardex.')}</td></tr>`;
+      $('kp-count').textContent = 'Error de consulta';
+      showAlert(error.message || 'No se pudo consultar el Kardex de Producto en NISIRA.');
+    } finally {
+      button.disabled = false;
+      button.innerHTML = '<i class="fa fa-check" aria-hidden="true"></i> Mostrar';
+    }
+  }
+
+  $('kp-product-open').addEventListener('click', () => openProductSearch());
+  $('kp-product-code').addEventListener('input', event => {
+    const query = event.target.value.trim();
+    state.product = null;
+    $('kp-product-description').value = '';
+    clearTimeout(state.productResolveTimer);
+    if (/^\d{13}$/.test(query)) {
+      state.productResolveTimer = setTimeout(() => resolveProductCode(query), 180);
+      return;
+    }
+    if (query.length >= 2 && /[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(query)) openProductSearch(query);
+  });
+  $('kp-product-code').addEventListener('keydown', event => {
+    if (event.key === 'F2') { event.preventDefault(); openProductSearch(); }
+    else if (event.key === 'Enter') {
+      event.preventDefault();
+      const query = $('kp-product-code').value.trim();
+      if (/^\d{2,13}$/.test(query)) resolveProductCode(query);
+      else openProductSearch(query);
+    }
+  });
+  $('kp-product-search-form').addEventListener('submit', event => { event.preventDefault(); searchProducts($('kp-product-query').value); });
+  $('kp-product-query').addEventListener('input', () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(() => searchProducts($('kp-product-query').value), 220); });
+  $('kp-location-open').addEventListener('click', () => { state.locationDraft = new Set(state.selected); renderLocations($('kp-location-filter').value); setDialog('kp-location-modal', true); });
+  $('kp-location-filter').addEventListener('input', () => renderLocations($('kp-location-filter').value));
+  $('kp-location-all').addEventListener('change', event => {
+    if (event.target.checked) state.locations.forEach(row => state.locationDraft.add(keyFor(row)));
+    else state.locationDraft.clear();
+    renderLocations($('kp-location-filter').value);
+  });
+  $('kp-location-apply').addEventListener('click', () => { state.selected = new Set(state.locationDraft); renderLocationSummary(); setDialog('kp-location-modal', false); });
+  $('kp-run').addEventListener('click', runReport);
+  document.querySelectorAll('[data-close="product"]').forEach(button => button.addEventListener('click', () => setDialog('kp-product-modal', false)));
+  document.querySelectorAll('[data-close="locations"]').forEach(button => button.addEventListener('click', () => setDialog('kp-location-modal', false)));
+  document.querySelectorAll('.kp-overlay').forEach(overlay => overlay.addEventListener('click', event => { if (event.target === overlay) setDialog(overlay.id, false); }));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { setDialog('kp-product-modal', false); setDialog('kp-location-modal', false); } });
+  loadLocations();
+})();
+</script>
+
+{% include 'base/footer.html' %}

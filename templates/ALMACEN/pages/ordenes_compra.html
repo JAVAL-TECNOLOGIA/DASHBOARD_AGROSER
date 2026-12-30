@@ -274,6 +274,7 @@
                 <th>Código</th>
                 <th id="lookup-description-head">Descripción</th>
                 <th id="lookup-extra-head">Dato adicional</th>
+                <th id="lookup-stock-head" hidden>Stock disponible</th>
                 <th>Acción</th>
               </tr>
             </thead>
@@ -887,6 +888,9 @@
 
   .lookup-choose { background:#00a9a9;border:0;border-radius:9px;color:#fff;font-size:12px;font-weight:800;padding:8px 14px;white-space:nowrap; }
   .lookup-choose:hover,.lookup-choose:focus { background:#078f90;color:#fff;outline:0; }
+  .lookup-stock { color:#00a9a9;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap; }
+  .lookup-stock.is-zero { color:#ff4c55; }
+  .lookup-stock.is-loading,.lookup-stock.is-unavailable { color:#87978d;font-size:11px; }
 
   .oc-f2+button {
     height: 42px
@@ -1154,6 +1158,7 @@
     let orderConfirmResolver = null;
     let orderConfirmReturnFocus = null;
     let lookupRows = [], lookupSelect = null, lookupChoose = null, lookupType = '';
+    let lookupStockRequest = 0, lookupStockTimer = null;
     let configDraftBranches = new Set(), configDraftWarehouses = new Set();
     const CONFIG_BRANCHES = 'oc_enabled_branches', CONFIG_WAREHOUSES = 'oc_enabled_warehouses';
     const ORDER_DRAFT_KEY = 'oc-order-purchase-draft-v1';
@@ -1347,8 +1352,59 @@
       };
       calc();
     }
-    function openLookup(title, rows, select, onChoose = null, initialTerm = '') { closeOrderAutocompletes(); lookupRows = rows || []; lookupSelect = select; lookupChoose = onChoose; lookupType = title; $('lookup-title').textContent = 'Buscar ' + title; $('lookup-description-head').textContent = title === 'Consumidor' ? 'Consumidor' : 'Descripción'; $('lookup-extra-head').textContent = title === 'Proveedor' ? 'RUC' : (title === 'Producto' ? 'U.M.' : (title === 'Consumidor' ? 'Centro de costo' : 'Tipo')); $('lookup-search').placeholder = title === 'Producto' ? 'Código o descripción del producto' : (title === 'Consumidor' ? 'Código o descripción del consumidor' : 'Escriba código, nombre o RUC'); $('lookup-search').value = initialTerm || ''; renderLookup($('lookup-search').value); window.jQuery('#oc-lookup-modal').modal('show'); setTimeout(() => { $('lookup-search').focus(); $('lookup-search').select(); }, 250); }
-    function renderLookup(term) { const q = (term || '').trim().toUpperCase(); if ((lookupType === 'Producto' || lookupType === 'Consumidor') && q.length < 2) { $('lookup-body').innerHTML = '<tr><td colspan="4" class="oc-empty">Escriba al menos 2 caracteres.</td></tr>'; return; } const rows = lookupRows.filter(r => r.some(v => String(v || '').toUpperCase().includes(q))).slice(0, 100); $('lookup-body').innerHTML = rows.map(r => `<tr class="lookup-row" tabindex="0" data-id="${esc(r[0])}"><td><strong>${esc(r[0])}</strong></td><td>${esc(r[1])}</td><td>${esc(lookupType === 'Consumidor' ? r[0] : (r[2] || ''))}</td><td><button class="lookup-choose" type="button">Elegir</button></td></tr>`).join('') || '<tr><td colspan="4" class="oc-empty">No se encontraron coincidencias.</td></tr>'; document.querySelectorAll('#lookup-body .lookup-row').forEach(row => { const choose = () => { const selected = lookupRows.find(item => String(item[0]) === row.dataset.id); if (lookupChoose) lookupChoose(selected); else if (lookupSelect) { lookupSelect.value = row.dataset.id; lookupSelect.dispatchEvent(new Event('change', { bubbles: true })); } lookupChoose = null; window.jQuery('#oc-lookup-modal').modal('hide'); }; row.onclick = choose; row.querySelector('.lookup-choose').onclick = event => { event.preventDefault(); event.stopPropagation(); choose(); }; row.onkeydown = e => { if (e.key === 'Enter') choose(); }; }); }
+    function openLookup(title, rows, select, onChoose = null, initialTerm = '') { closeOrderAutocompletes(); lookupRows = rows || []; lookupSelect = select; lookupChoose = onChoose; lookupType = title; $('lookup-title').textContent = 'Buscar ' + title; $('lookup-description-head').textContent = title === 'Consumidor' ? 'Consumidor' : 'Descripción'; $('lookup-extra-head').textContent = title === 'Proveedor' ? 'RUC' : (title === 'Producto' ? 'U.M.' : (title === 'Consumidor' ? 'Centro de costo' : 'Tipo')); $('lookup-stock-head').hidden = title !== 'Producto'; $('lookup-search').placeholder = title === 'Producto' ? 'Código o descripción del producto' : (title === 'Consumidor' ? 'Código o descripción del consumidor' : 'Escriba código, nombre o RUC'); $('lookup-search').value = initialTerm || ''; renderLookup($('lookup-search').value); window.jQuery('#oc-lookup-modal').modal('show'); setTimeout(() => { $('lookup-search').focus(); $('lookup-search').select(); }, 250); }
+    function renderLookup(term) {
+      const q = (term || '').trim().toUpperCase();
+      const isProductLookup = lookupType === 'Producto';
+      const colspan = isProductLookup ? 5 : 4;
+      clearTimeout(lookupStockTimer);
+      const stockRequest = ++lookupStockRequest;
+      if ((isProductLookup || lookupType === 'Consumidor') && q.length < 2) {
+        $('lookup-body').innerHTML = `<tr><td colspan="${colspan}" class="oc-empty">Escriba al menos 2 caracteres.</td></tr>`;
+        return;
+      }
+      const rows = lookupRows.filter(r => r.some(v => String(v || '').toUpperCase().includes(q))).slice(0, 100);
+      $('lookup-body').innerHTML = rows.map(r => `<tr class="lookup-row" tabindex="0" data-id="${esc(r[0])}"><td><strong>${esc(r[0])}</strong></td><td>${esc(r[1])}</td><td>${esc(lookupType === 'Consumidor' ? r[0] : (r[2] || ''))}</td>${isProductLookup ? `<td class="lookup-stock is-loading" data-product-id="${esc(r[0])}">Consultando…</td>` : ''}<td><button class="lookup-choose" type="button">Elegir</button></td></tr>`).join('') || `<tr><td colspan="${colspan}" class="oc-empty">No se encontraron coincidencias.</td></tr>`;
+      document.querySelectorAll('#lookup-body .lookup-row').forEach(row => {
+        const choose = () => {
+          const selected = lookupRows.find(item => String(item[0]) === row.dataset.id);
+          if (lookupChoose) lookupChoose(selected);
+          else if (lookupSelect) { lookupSelect.value = row.dataset.id; lookupSelect.dispatchEvent(new Event('change', { bubbles: true })); }
+          lookupChoose = null;
+          window.jQuery('#oc-lookup-modal').modal('hide');
+        };
+        row.onclick = choose;
+        row.querySelector('.lookup-choose').onclick = event => { event.preventDefault(); event.stopPropagation(); choose(); };
+        row.onkeydown = event => { if (event.key === 'Enter') choose(); };
+      });
+      if (!isProductLookup) return;
+
+      const warehouse = $('n-almacen').value;
+      if (!warehouse) {
+        document.querySelectorAll('#lookup-body .lookup-stock').forEach(cell => { cell.className = 'lookup-stock is-unavailable'; cell.textContent = 'Seleccione almacén'; });
+        return;
+      }
+      const params = new URLSearchParams();
+      params.set('almacen', warehouse);
+      rows.forEach(row => params.append('idproducto', row[0]));
+      lookupStockTimer = setTimeout(async () => {
+        try {
+          const response = await fetch(`{% url 'api_almacen_orden_compra_stock' %}?${params.toString()}`, { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok || !payload.success) throw new Error(payload.message || 'No se pudo consultar el stock.');
+          if (stockRequest !== lookupStockRequest) return;
+          const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          document.querySelectorAll('#lookup-body .lookup-stock').forEach(cell => {
+            const quantity = Number(payload.data?.[cell.dataset.productId] ?? 0);
+            cell.textContent = number.format(Number.isFinite(quantity) ? quantity : 0);
+            cell.className = `lookup-stock${quantity > 0 ? '' : ' is-zero'}`;
+          });
+        } catch (error) {
+          if (stockRequest !== lookupStockRequest) return;
+          document.querySelectorAll('#lookup-body .lookup-stock').forEach(cell => { cell.className = 'lookup-stock is-unavailable'; cell.textContent = 'No disponible'; cell.title = error.message; });
+        }
+      }, 160);
+    }
     function calc() { let base = 0, tax = 0, total = 0; document.querySelectorAll('#n-items tr').forEach(tr => { const q = +(tr.querySelector('.n-qty').value || 0), p = +(tr.querySelector('.n-price').value || 0), t = +(tr.querySelector('.n-tax').value || 0), line = q * p, b = line / (1 + t / 100); base += b; tax += line - b; total += line; tr.querySelector('.n-line').textContent = money.format(line); }); $('n-subtotal').textContent = 'S/ ' + money.format(base); $('n-igv-total').textContent = 'S/ ' + money.format(tax); $('n-total').textContent = 'S/ ' + money.format(total); }
     function getCookie(name) { return document.cookie.split('; ').find(x => x.startsWith(name + '='))?.split('=').slice(1).join('=') || ''; }
     function filterWarehouses() { const branch = $('n-sucursal').value, allowed = enabledWarehouses(); const rows = (catalogs?.almacenes || []).filter(r => r[2] === branch && allowed.includes(`${r[2]}|${r[0]}`)); $('n-almacen').innerHTML = '<option value="">Seleccione almacén</option>' + rows.map(r => `<option value="${esc(r[0])}">${esc(r[0])} · ${esc(r[1])}</option>`).join(''); }

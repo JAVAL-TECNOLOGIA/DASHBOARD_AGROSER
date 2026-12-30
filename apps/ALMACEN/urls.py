@@ -12,10 +12,16 @@ from .views_productos import (
 
 
 urlpatterns = [
+    path('kardex-producto/', KardexProductoView.as_view(), name='almacen_kardex_producto'),
+    path('api/kardex-producto/ubicaciones/', KardexProductoUbicacionesView.as_view(), name='api_almacen_kardex_ubicaciones'),
+    path('api/kardex-producto/productos/', KardexProductoBuscarView.as_view(), name='api_almacen_kardex_productos'),
+    path('api/kardex-producto/consultar/', KardexProductoDatosView.as_view(), name='api_almacen_kardex_consultar'),
+
     path('ordenes-compra/', OrdenCompraView.as_view(), name='almacen_ordenes_compra'),
     path('api/ordenes-compra/', OrdenCompraDataView.as_view(), name='api_almacen_ordenes_compra'),
     path('api/ordenes-compra/catalogos/', OrdenCompraCatalogosView.as_view(), name='api_almacen_orden_compra_catalogos'),
     path('api/ordenes-compra/catalogos/productos/', OrdenCompraProductosView.as_view(), name='api_almacen_orden_compra_productos'),
+    path('api/ordenes-compra/catalogos/stock/', OrdenCompraStockView.as_view(), name='api_almacen_orden_compra_stock'),
     path('api/ordenes-compra/tipo-cambio/', OrdenCompraTipoCambioView.as_view(), name='api_almacen_orden_compra_tipo_cambio'),
     path('api/ordenes-compra/crear/', OrdenCompraCrearView.as_view(), name='api_almacen_orden_compra_crear'),
     path('api/ordenes-compra/<str:idcompra>/editar/', OrdenCompraEditarView.as_view(), name='api_almacen_orden_compra_editar'),

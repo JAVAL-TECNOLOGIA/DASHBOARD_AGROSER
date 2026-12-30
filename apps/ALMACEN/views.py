@@ -24,6 +24,7 @@ from django.conf import settings
 from io import BytesIO
 from pathlib import Path
 from html import escape
+from xml.etree import ElementTree
 
 # Create your views here.
 
@@ -32,6 +33,21 @@ class OrdenCompraPermissionMixin(LoginRequiredMixin, PermissionRequiredMixin):
 
     permission_required = 'ALMACEN.almacen_orden_compra'
     raise_exception = False
+
+
+class KardexProductoPermissionMixin(LoginRequiredMixin, PermissionRequiredMixin):
+    """Permite el Kardex al personal autorizado para Almacén."""
+
+    raise_exception = False
+
+    def has_permission(self):
+        user = self.request.user
+        return bool(
+            user.is_superuser
+            or getattr(user, 'admin', False)
+            or user.has_perm('ALMACEN.almacen_orden_compra')
+            or user.has_perm('ALMACEN.modulo_almacen')
+        )
 
 
 class OrdenCompraView(OrdenCompraPermissionMixin, TemplateView):
@@ -294,6 +310,246 @@ class OrdenCompraProductosView(OrdenCompraPermissionMixin, View):
             return JsonResponse({'success': True, 'data': products, 'year': date.today().year, 'count': len(products)})
         except Exception:
             return JsonResponse({'success': False, 'message': 'No se pudo sincronizar el catálogo de productos con NISIRA.'}, status=503)
+
+
+class OrdenCompraStockView(OrdenCompraPermissionMixin, View):
+    """Consulta el stock de productos del almacén seleccionado en la OC."""
+
+    def get(self, request, *args, **kwargs):
+        almacen = str(request.GET.get('almacen', '')).strip()
+        productos = list(dict.fromkeys(
+            str(value).strip() for value in request.GET.getlist('idproducto') if str(value).strip()
+        ))[:100]
+        if not almacen or not productos:
+            return JsonResponse({'success': False, 'message': 'Seleccione almacén y productos para consultar stock.'}, status=400)
+
+        def normalizar_columna(value):
+            return ''.join(char for char in str(value or '').upper() if char.isalnum())
+
+        def identificador(value):
+            return '[' + str(value).replace(']', ']]') + ']'
+
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute('SELECT TOP 0 * FROM VIEW_STOCKALMACEN')
+                columns = [description[0] for description in cursor.description or []]
+                by_name = {normalizar_columna(column): column for column in columns}
+                product_column = by_name.get('IDPRODUCTO')
+                warehouse_column = next((by_name[name] for name in ('IDALMACEN', 'IDALMACENDESTINO', 'ALMACEN') if name in by_name), None)
+                stock_column = next((by_name[name] for name in (
+                    'STOCKDISPONIBLE', 'STOCKACTUAL', 'SALDOACTUAL', 'STOCKALMACEN',
+                    'EXISTENCIA', 'SALDO', 'STOCK', 'CANTIDADSTOCK', 'CANTIDAD'
+                ) if name in by_name), None)
+                if not stock_column:
+                    stock_column = next((column for name, column in by_name.items()
+                                         if any(token in name for token in ('STOCK', 'SALDO', 'EXISTENCIA'))), None)
+                if not product_column or not warehouse_column or not stock_column:
+                    raise ValueError('VIEW_STOCKALMACEN no expone las columnas de producto, almacén y stock esperadas.')
+
+                conditions = [f"{identificador(warehouse_column)}=?", f"{identificador(product_column)} IN ({','.join('?' for _ in productos)})"]
+                parameters = [almacen, *productos]
+                company_column = by_name.get('IDEMPRESA')
+                if company_column:
+                    conditions.insert(0, f"{identificador(company_column)}=?")
+                    parameters.insert(0, '001')
+
+                cursor.execute(
+                    f"SELECT {identificador(product_column)}, {identificador(stock_column)} "
+                    f"FROM VIEW_STOCKALMACEN WHERE {' AND '.join(conditions)}",
+                    parameters,
+                )
+                stock = {}
+                for product_id, amount in cursor.fetchall():
+                    key = str(product_id or '').strip()
+                    try:
+                        quantity = float(amount or 0)
+                    except (TypeError, ValueError):
+                        quantity = 0.0
+                    stock[key] = stock.get(key, 0.0) + quantity
+            return JsonResponse({'success': True, 'data': stock})
+        except Exception as exc:
+            print('[OrdenCompraStockView] No se pudo consultar VIEW_STOCKALMACEN: {}'.format(exc))
+            return JsonResponse({'success': False, 'message': 'No se pudo consultar el stock del almacén seleccionado.'}, status=503)
+
+
+class KardexProductoView(KardexProductoPermissionMixin, TemplateView):
+    """Ventana del Kardex de Producto respaldada por el reporte de NISIRA."""
+
+    template_name = 'ALMACEN/pages/kardex_producto.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['disable_page_loader'] = True
+        context['disable_external_assets'] = True
+        return context
+
+
+class KardexProductoUbicacionesView(KardexProductoPermissionMixin, View):
+    """Devuelve las combinaciones de sucursal y almacén disponibles en NISIRA."""
+
+    def get(self, request, *args, **kwargs):
+        sql = """
+            SELECT RTRIM(S.IDSUCURSAL), RTRIM(S.DESCRIPCION),
+                   RTRIM(A.IDALMACEN), RTRIM(A.DESCRIPCION)
+            FROM ALMACENES A
+            INNER JOIN SUCURSALES S
+              ON S.IDEMPRESA=A.IDEMPRESA AND S.IDSUCURSAL=A.IDSUCURSAL
+            WHERE A.IDEMPRESA='001'
+              AND ISNULL(A.IDALMACEN,'')<>''
+              AND ISNULL(A.DESCRIPCION,'')<>''
+            ORDER BY S.IDSUCURSAL, A.IDALMACEN
+        """
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute(sql)
+                data = [
+                    {
+                        'sucursal': str(row[0] or '').strip(),
+                        'sucursal_nombre': str(row[1] or '').strip(),
+                        'almacen': str(row[2] or '').strip(),
+                        'almacen_nombre': str(row[3] or '').strip(),
+                    }
+                    for row in cursor.fetchall()
+                ]
+            return JsonResponse({'success': True, 'data': data})
+        except Exception:
+            return JsonResponse({'success': False, 'message': 'No se pudieron cargar las sucursales y almacenes de NISIRA.'}, status=503)
+
+
+class KardexProductoBuscarView(KardexProductoPermissionMixin, View):
+    """Busca productos para la ventana de selección del Kardex."""
+
+    def get(self, request, *args, **kwargs):
+        termino = str(request.GET.get('q', '')).strip()
+        if len(termino) < 2:
+            return JsonResponse({'success': True, 'data': []})
+        patron = '%' + termino + '%'
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT TOP 100 RTRIM(P.IDPRODUCTO), RTRIM(P.DESCRIPCION),
+                           RTRIM(ISNULL(P.IDMEDIDA,''))
+                    FROM PRODUCTOS P
+                    WHERE ISNULL(P.DESCRIPCION,'')<>''
+                      AND (RTRIM(P.IDPRODUCTO) LIKE ? OR P.DESCRIPCION LIKE ?)
+                    ORDER BY CASE WHEN RTRIM(P.IDPRODUCTO) LIKE ? THEN 0 ELSE 1 END,
+                             P.DESCRIPCION
+                    """,
+                    [patron, patron, patron],
+                )
+                data = [
+                    {'codigo': str(row[0] or '').strip(), 'descripcion': str(row[1] or '').strip(), 'unidad': str(row[2] or '').strip()}
+                    for row in cursor.fetchall()
+                ]
+            return JsonResponse({'success': True, 'data': data})
+        except Exception:
+            return JsonResponse({'success': False, 'message': 'No se pudo buscar el catálogo de productos de NISIRA.'}, status=503)
+
+
+class KardexProductoDatosView(KardexProductoPermissionMixin, View):
+    """Ejecuta NSP_RPT_KARDEX con los filtros de la ventana del dashboard."""
+
+    MODOS = {
+        'cantidad': '',
+        'todos': '1',
+        'soles': '2',
+        'dolares': '3',
+    }
+
+    @staticmethod
+    def _json_value(value):
+        if value is None:
+            return ''
+        if isinstance(value, datetime):
+            return value.strftime('%d/%m/%Y %H:%M:%S') if any((value.hour, value.minute, value.second)) else value.strftime('%d/%m/%Y')
+        if isinstance(value, date):
+            return value.strftime('%d/%m/%Y')
+        if isinstance(value, Decimal):
+            return format(value, 'f')
+        if isinstance(value, bytes):
+            return value.decode('cp1252', errors='replace')
+        return str(value)
+
+    def post(self, request, *args, **kwargs):
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse({'success': False, 'message': 'La solicitud del Kardex no tiene un formato válido.'}, status=400)
+        if not isinstance(payload, dict):
+            return JsonResponse({'success': False, 'message': 'La solicitud del Kardex no tiene un formato válido.'}, status=400)
+
+        producto = str(payload.get('producto', '')).strip()
+        fecha_desde = parse_date(str(payload.get('desde', '')))
+        fecha_hasta = parse_date(str(payload.get('hasta', '')))
+        modo = self.MODOS.get(str(payload.get('modo', 'cantidad')).strip().lower())
+        ubicaciones_payload = payload.get('ubicaciones')
+
+        if not producto or len(producto) > 13:
+            return JsonResponse({'success': False, 'message': 'Seleccione un producto válido de NISIRA.'}, status=400)
+        if not fecha_desde or not fecha_hasta or fecha_desde > fecha_hasta:
+            return JsonResponse({'success': False, 'message': 'Ingrese un rango de fechas válido.'}, status=400)
+        if modo is None:
+            return JsonResponse({'success': False, 'message': 'Seleccione una forma de visualización válida.'}, status=400)
+        if not isinstance(ubicaciones_payload, list) or not ubicaciones_payload:
+            return JsonResponse({'success': False, 'message': 'Seleccione al menos una sucursal y almacén.'}, status=400)
+        if len(ubicaciones_payload) > 500:
+            return JsonResponse({'success': False, 'message': 'La consulta admite hasta 500 combinaciones de sucursal y almacén.'}, status=400)
+
+        ubicaciones = []
+        for item in ubicaciones_payload:
+            if not isinstance(item, dict):
+                continue
+            sucursal = str(item.get('sucursal', '')).strip()
+            almacen = str(item.get('almacen', '')).strip()
+            if sucursal and almacen and (sucursal, almacen) not in ubicaciones:
+                ubicaciones.append((sucursal, almacen))
+        if not ubicaciones:
+            return JsonResponse({'success': False, 'message': 'Seleccione al menos una sucursal y almacén válidos.'}, status=400)
+
+        root = ElementTree.Element('VFPData')
+        for sucursal, almacen in ubicaciones:
+            fila = ElementTree.SubElement(root, 'suc_alm')
+            ElementTree.SubElement(fila, 'idsucursal').text = sucursal
+            ElementTree.SubElement(fila, 'idalmacen').text = almacen
+        xml_ubicaciones = (
+            '<?xml version="1.0" encoding="Windows-1252" standalone="yes"?>'
+            + ElementTree.tostring(root, encoding='unicode')
+        )
+
+        try:
+            with connection_donluis.cursor() as cursor:
+                cursor.execute(
+                    "SELECT RTRIM(IDSUCURSAL), RTRIM(IDALMACEN) FROM ALMACENES WHERE IDEMPRESA=?",
+                    ['001'],
+                )
+                ubicaciones_disponibles = {
+                    (str(row[0] or '').strip(), str(row[1] or '').strip())
+                    for row in cursor.fetchall()
+                }
+                if any(ubicacion not in ubicaciones_disponibles for ubicacion in ubicaciones):
+                    return JsonResponse({'success': False, 'message': 'Una sucursal o almacén seleccionado ya no está disponible en NISIRA.'}, status=400)
+                cursor.execute(
+                    'EXEC NSP_RPT_KARDEX ?, ?, ?, ?, ?, ?',
+                    [
+                        '001',
+                        producto,
+                        fecha_desde.strftime('%Y%m%d'),
+                        fecha_hasta.strftime('%Y%m%d'),
+                        modo,
+                        xml_ubicaciones,
+                    ],
+                )
+                while cursor.description is None:
+                    if not cursor.nextset():
+                        return JsonResponse({'success': True, 'columns': [], 'data': [], 'count': 0})
+                columns = [str(column[0]) for column in cursor.description]
+                rows = [[self._json_value(value) for value in row] for row in cursor.fetchall()]
+
+            return JsonResponse({'success': True, 'columns': columns, 'data': rows, 'count': len(rows)})
+        except Exception as exc:
+            print('[KardexProductoDatosView] No se pudo ejecutar NSP_RPT_KARDEX: {}'.format(exc))
+            return JsonResponse({'success': False, 'message': 'No se pudo consultar el Kardex de Producto en NISIRA. Verifique los filtros e intente nuevamente.'}, status=503)
 
 
 class OrdenCompraTipoCambioView(OrdenCompraPermissionMixin, View):
