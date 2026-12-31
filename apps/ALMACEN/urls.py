@@ -8,6 +8,12 @@ from .views_productos import (
     ProductoCrearView,
     ProductoOrdenesCompraView,
 )
+from .views_guias_recepcion import (
+    GuiaRecepcionCatalogosView,
+    GuiaRecepcionTipoCambioView,
+    GuiaRecepcionOrdenesAprobadasView,
+    GuiaRecepcionCrearView,
+)
 #from .views_api_reqinterno import ProcesarRequerimientoInternoAPI
 
 
@@ -36,6 +42,10 @@ urlpatterns = [
     path('ordenes-servicio/<str:idservicio>/pdf/', OrdenServicioPdfView.as_view(), name='almacen_orden_servicio_pdf'),
     path('guias-recepcion/', GuiaRecepcionView.as_view(), name='almacen_guias_recepcion'),
     path('api/guias-recepcion/', GuiaRecepcionDataView.as_view(), name='api_almacen_guias_recepcion'),
+    path('api/guias-recepcion/catalogos/', GuiaRecepcionCatalogosView.as_view(), name='api_almacen_guia_recepcion_catalogos'),
+    path('api/guias-recepcion/tipo-cambio/', GuiaRecepcionTipoCambioView.as_view(), name='api_almacen_guia_recepcion_tipo_cambio'),
+    path('api/guias-recepcion/ordenes-aprobadas/', GuiaRecepcionOrdenesAprobadasView.as_view(), name='api_almacen_guia_recepcion_ordenes_aprobadas'),
+    path('api/guias-recepcion/crear/', GuiaRecepcionCrearView.as_view(), name='api_almacen_guia_recepcion_crear'),
     path('api/guias-recepcion/<str:idingreso>/', GuiaRecepcionDetalleView.as_view(), name='api_almacen_guia_recepcion_detalle'),
     path('guias-recepcion/<str:idingreso>/pdf/', GuiaRecepcionPdfView.as_view(), name='almacen_guia_recepcion_pdf'),
 

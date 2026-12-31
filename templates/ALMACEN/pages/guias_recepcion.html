@@ -205,17 +205,29 @@
         cursor: not-allowed
     }
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
+<link rel="stylesheet" href="{% static 'almacen/css/guias_recepcion_create.css' %}?v=1.0.6" />
 <div id="content" class="content gr-page">
     <div class="gr-head">
-        <div class="gr-icon"><i class="fa fa-truck"></i></div>
-        <div>
-            <h1>Guías de recepción</h1>
-            <p>Ingresos de mercadería y productos registrados en NISIRA ERP.</p>
+        <div class="gr-head-main">
+            <div class="gr-icon"><i class="fa fa-truck"></i></div>
+            <div>
+                <h1>Guías de recepción</h1>
+                <p>Ingresos de mercadería y productos registrados en NISIRA ERP.</p>
+            </div>
+        </div>
+        <div class="gr-head-actions">
+            <button type="button" id="gr-config" class="gr-btn-config" title="Sucursales, almacenes y parámetros de documentos">
+                <i class="fa fa-cogs"></i> Configuración
+            </button>
+            <button type="button" id="gr-nueva" class="gr-btn-new">
+                <i class="fa fa-plus"></i> Nueva guía de recepción
+            </button>
         </div>
     </div>
     <div class="gr-card gr-filters">
-        <div><label class="gr-label">DESDE</label><input class="gr-input" type="date" id="gr-desde"></div>
-        <div><label class="gr-label">HASTA</label><input class="gr-input" type="date" id="gr-hasta"></div>
+        <div><label class="gr-label">DESDE</label><input class="gr-input gr-date-input" type="text" id="gr-desde" placeholder="dd/mm/aaaa"></div>
+        <div><label class="gr-label">HASTA</label><input class="gr-input gr-date-input" type="text" id="gr-hasta" placeholder="dd/mm/aaaa"></div>
         <div><label class="gr-label">PROVEEDOR / RUC</label><input class="gr-input" id="gr-proveedor"
                 placeholder="Buscar proveedor"></div>
         <div><label class="gr-label">ALMACÉN</label><input class="gr-input" id="gr-almacen"
@@ -320,4 +332,345 @@
         $('gr-buscar').onclick = load; $('gr-body').onclick = e => { const b = e.target.closest('.gr-detail'); if (b) detail(b.dataset.id, b.dataset.doc) }; load()
     })();</script>
 <script>(function () { const body = document.getElementById('gr-body'), pdfBase = `{% url 'almacen_guia_recepcion_pdf' 'ID' %}`; if (!body) return; const addPdfButtons = () => body.querySelectorAll('.gr-detail').forEach(button => { if (button.parentElement.querySelector('.gr-pdf')) return; const wrap = document.createElement('div'); wrap.className = 'gr-actions'; button.parentNode.insertBefore(wrap, button); wrap.appendChild(button); const link = document.createElement('a'); link.className = 'gr-pdf'; link.href = pdfBase.replace('ID', encodeURIComponent(button.dataset.id)); link.target = '_blank'; link.rel = 'noopener'; link.title = 'Ver PDF corporativo'; link.innerHTML = '<i class="fas fa-file-pdf"></i>'; wrap.appendChild(link) }); new MutationObserver(addPdfButtons).observe(body, { childList: true, subtree: true }); addPdfButtons() })();</script>
+<div class="modal fade" id="gr-new-modal" tabindex="-1" role="dialog" aria-labelledby="gr-new-title" data-focus="false">
+    <div class="modal-dialog modal-xl modal-dialog-centered gr-new-dialog" role="document">
+        <div class="modal-content gr-new-content">
+            <div class="gr-new-header">
+                <div>
+                    <h4 id="gr-new-title" class="modal-title">Nueva guía de recepción</h4>
+                    <p>Ingresos a almacén NISIRA · Motivo I01</p>
+                </div>
+                <button type="button" class="gr-modal-close" data-dismiss="modal" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="gr-new-body">
+                {% csrf_token %}
+                <div id="gr-new-alert" class="alert alert-info gr-new-alert" hidden></div>
+
+                <section class="gr-section">
+                    <div class="gr-section-head">
+                        <span><i class="fa fa-file-text-o"></i> DATOS DEL DOCUMENTO</span>
+                        <span class="gr-state-pill">PENDIENTE</span>
+                    </div>
+                    <div class="gr-form-grid gr-doc-top-grid">
+                        <div class="gr-field"><label>Punto de emisión</label><input id="grn-emisor" class="form-control" readonly value="001 · PTO. EMISIÓN"></div>
+                        <div class="gr-field"><label>Periodo</label><input id="grn-periodo" class="form-control" readonly placeholder="—"></div>
+                        <div class="gr-field"><label>Operación</label><input id="grn-operacion" class="form-control" readonly value="IALM · INGRESOS A ALMACÉN"></div>
+                        <div class="gr-field"><label>N° Operación (interno)</label><input id="grn-numoperacion" class="form-control" readonly placeholder="Automático"></div>
+                        <div class="gr-field"><label>T. Cambio (TC)</label><input id="grn-tc" class="form-control" readonly placeholder="—"></div>
+
+                        <div class="gr-field"><label>Sucursal <span class="gr-req">*</span></label><select id="grn-sucursal" class="form-control"></select></div>
+                        <div class="gr-field"><label>Almacén <span class="gr-req">*</span></label><select id="grn-almacen" class="form-control"></select></div>
+                        <div class="gr-field"><label>Motivo recepción <span class="gr-req">*</span></label><select id="grn-motivo" class="form-control"></select></div>
+                        <div class="gr-field"><label>Documento</label><input id="grn-documento" class="form-control" readonly value="GRC"></div>
+                        <div class="gr-field">
+                            <label>Serie / Número</label>
+                            <div class="gr-serie-num">
+                                <input id="grn-serie" class="form-control" readonly value="0001">
+                                <input id="grn-numero" class="form-control" readonly placeholder="Automático">
+                            </div>
+                        </div>
+
+                        <div class="gr-field"><label>Fecha recepción <span class="gr-req">*</span></label><input id="grn-fecha" type="text" class="form-control gr-date-input" placeholder="dd/mm/aaaa"></div>
+                        <div class="gr-field"><label>Moneda <span class="gr-req">*</span></label><select id="grn-moneda" class="form-control"></select></div>
+                        <div class="gr-field"><label>Responsable <span class="gr-req">*</span></label><select id="grn-responsable" class="form-control"></select></div>
+                    </div>
+                </section>
+
+                <section class="gr-section">
+                    <div class="gr-section-head">
+                        <span><i class="fa fa-building-o"></i> PROVEEDOR Y DOCUMENTOS OBLIGATORIOS</span>
+                    </div>
+                    <div class="gr-prov-stack">
+                        <div class="gr-field gr-provider-row">
+                            <div class="gr-field">
+                                <label>
+                                    Proveedor <span class="gr-req">*</span>
+                                    <span class="gr-label-hint">(muestra primero quienes tienen OCs aprobadas)</span>
+                                </label>
+
+                                <div class="gr-autocomplete">
+                                    <input id="grn-proveedor-search"
+                                        class="form-control"
+                                        autocomplete="off"
+                                        placeholder="Escribe código, RUC o razón social del proveedor…">
+
+                                    <input id="grn-proveedor" type="hidden">
+
+                                    <div id="grn-prov-menu"
+                                        class="gr-autocomplete-menu"
+                                        hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="gr-field">
+                                <label>RUC Proveedor</label>
+                                <input id="grn-ruc"
+                                    class="form-control"
+                                    readonly
+                                    placeholder="—">
+                            </div>
+                        </div>
+
+                        <div class="gr-docs-grid">
+                            <div class="gr-doc-group-box">
+                                <label>Doc. Proveedor (Factura) <span class="gr-req">*</span></label>
+                                <div class="gr-doc-inline" id="grn-doc-prov-wrap">
+                                    <select id="grn-doc-prov-tipo" class="form-control gr-doc-prefix-sel is-locked" disabled tabindex="-1" title="Tipo de documento del proveedor"></select>
+                                    <input id="grn-doc-prov-serie" class="form-control" maxlength="10" placeholder="Serie (F001)">
+                                    <input id="grn-doc-prov-numero" class="form-control" maxlength="15" placeholder="Número (0001234)">
+                                    <input id="grn-doc-prov-fecha" type="text" class="form-control gr-date-input" placeholder="dd/mm/aaaa">
+                                </div>
+                            </div>
+                            <div class="gr-doc-group-box">
+                                <label>Guía de Remisión Proveedor <span class="gr-req">*</span></label>
+                                <div class="gr-doc-inline" id="grn-grem-wrap">
+                                    <select id="grn-grem-tipo" class="form-control gr-doc-prefix-sel is-locked" disabled tabindex="-1" title="Tipo de guía de remisión"></select>
+                                    <input id="grn-grem-serie" class="form-control" maxlength="10" placeholder="Serie (T001)">
+                                    <input id="grn-grem-numero" class="form-control" maxlength="15" placeholder="Número (0000242)">
+                                    <input id="grn-grem-fecha" type="text" class="form-control gr-date-input" placeholder="dd/mm/aaaa">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="gr-field">
+                            <label>Observaciones / Glosa</label>
+                            <textarea id="grn-glosa" rows="2" class="form-control" maxlength="500" placeholder="Opcional: detalle de la entrega, bultos, placas o referencias adicionales"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="gr-section">
+                    <div class="gr-section-head">
+                        <span><i class="fa fa-link"></i> DOCUMENTOS DE REFERENCIA OC</span>
+                        <span class="gr-section-head-right">
+                            <span id="grn-oc-counter" class="gr-oc-counter"></span>
+                            <button type="button" id="grn-open-oc-picker" class="gr-btn-oc-picker" disabled>
+                                <i class="fa fa-binoculars"></i> Seleccionar OCs
+                            </button>
+                        </span>
+                    </div>
+                    <div id="grn-oc-status" class="gr-oc-status">Seleccione un proveedor para consultar sus órdenes de compra aprobadas.</div>
+                    <div id="grn-oc-chips" class="gr-oc-chips"></div>
+                </section>
+
+                <section class="gr-section">
+                    <div class="gr-section-head">
+                        <span><i class="fa fa-list-ul"></i> DETALLE DE RECEPCIÓN</span>
+                        <span class="gr-section-note">Precios netos sin IGV (valorización de almacén y Kardex) · editable antes de guardar</span>
+                    </div>
+                    <datalist id="grn-consumidores-dl"></datalist>
+                    <div class="gr-det-table-wrap">
+                        <table class="gr-det-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center">Ítem</th>
+                                    <th>O.C. Ref.</th>
+                                    <th>Código</th>
+                                    <th style="min-width:210px;">Descripción <span class="gr-req">*</span></th>
+                                    <th class="text-center">U.M.</th>
+                                    <th class="text-right">Pend.</th>
+                                    <th class="text-right" style="width:105px;">Cantidad <span class="gr-req">*</span></th>
+                                    <th class="text-right" style="width:110px;">Precio neto <span class="gr-req">*</span></th>
+                                    <th class="text-right">Importe</th>
+                                    <th style="width:125px;">Consumidor</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="grn-items">
+                                <tr><td colspan="11" class="gr-empty">Selecciona un proveedor y marca una o varias órdenes aprobadas para cargar sus productos.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="gr-totals">
+                        <span>Ítems: <strong id="grn-total-items">0</strong></span>
+                        <span>Equivalente: <strong id="grn-total-alt">—</strong></span>
+                        <span>T. Recepción (Neto): <strong id="grn-total-neto">S/ 0.00</strong></span>
+                    </div>
+                </section>
+            </div>
+            <div class="modal-footer gr-new-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Cerrar</button>
+                <button type="button" id="grn-save" class="gr-btn-new"><i class="fa fa-save"></i> Registrar en NISIRA</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gr-config-modal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <small class="text-muted">CONFIGURACIÓN DE ALMACÉN</small>
+                    <h4 class="modal-title">Configuración de Guías de Recepción</h4>
+                </div>
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info mb-3">Comparte sucursales y almacenes con Órdenes de Compra (por defecto SUBTANJALLA · AGROSERVICE SAC).</div>
+                <div class="gr-config-grid">
+                    <div>
+                        <h6>Sucursales</h6>
+                        <div id="gr-config-branches" class="gr-config-list"></div>
+                    </div>
+                    <div>
+                        <h6>Almacenes</h6>
+                        <input id="gr-config-wh-search" class="form-control mb-2" placeholder="Buscar código o almacén">
+                        <div id="gr-config-warehouses" class="gr-config-list gr-config-scroll"></div>
+                    </div>
+                </div>
+
+                <div class="gr-config-params">
+                    <h6>Documentos de proveedor habilitados</h6>
+                    <p class="gr-config-hint">Por defecto solo se usan <strong>FAC</strong> y <strong>REM</strong>. Habilita otros tipos si necesitas seleccionarlos en la ventana de nueva guía.</p>
+                    <div class="gr-config-grid">
+                        <div>
+                            <span class="gr-config-sub">Doc. Proveedor</span>
+                            <div class="gr-config-list">
+                                <label class="gr-config-option is-fixed"><input type="checkbox" checked disabled><span><strong>FAC · Factura</strong><small>Siempre habilitado (predeterminado)</small></span></label>
+                                <label class="gr-config-option"><input type="checkbox" id="gr-cfg-doc-BOL"><span><strong>BOL · Boleta</strong><small>Permitir seleccionar boleta de venta</small></span></label>
+                                <label class="gr-config-option"><input type="checkbox" id="gr-cfg-doc-GPF"><span><strong>GPF · Guía / Doc. proveedor</strong><small>Permitir otro comprobante del proveedor</small></span></label>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="gr-config-sub">Guía de Remisión Proveedor</span>
+                            <div class="gr-config-list">
+                                <label class="gr-config-option is-fixed"><input type="checkbox" checked disabled><span><strong>REM · Guía de Remisión</strong><small>Siempre habilitado (predeterminado)</small></span></label>
+                                <label class="gr-config-option"><input type="checkbox" id="gr-cfg-grem-FAC"><span><strong>FAC · Factura</strong><small>Permitir usar factura como guía de remisión</small></span></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-dismiss="modal">Cancelar</button>
+                <button type="button" id="gr-config-save" class="gr-btn-new"><i class="fa fa-save"></i> Guardar configuración</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="gr-oc-picker-layer" class="gr-overlay-layer" hidden>
+    <div class="gr-overlay-backdrop" data-picker-close="1"></div>
+    <div class="gr-overlay-card gr-picker-card" role="dialog" aria-modal="true" aria-labelledby="gr-picker-title">
+        <div class="gr-picker-head">
+            <div>
+                <small>DOCUMENTOS DE REFERENCIA · SOLO APROBADAS</small>
+                <h4 id="gr-picker-title">Seleccionar Órdenes de Compra</h4>
+                <span id="gr-picker-prov-label" class="gr-picker-prov"></span>
+            </div>
+            <button type="button" id="gr-picker-close" class="gr-modal-close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="gr-picker-toolbar">
+            <div class="gr-picker-search-wrap">
+                <i class="fa fa-search"></i>
+                <input type="text" id="gr-picker-search" class="form-control" autocomplete="off" placeholder="Buscar por N° de O.C., fecha, código o descripción de producto…">
+            </div>
+            <div id="gr-picker-alert" class="alert alert-warning gr-picker-alert" hidden></div>
+        </div>
+        <div class="gr-picker-split">
+            <div class="gr-picker-pane">
+                <div class="gr-picker-pane-head">
+                    <span>Órdenes de Compra aprobadas</span>
+                    <span id="gr-picker-oc-count" class="gr-picker-pane-count">0</span>
+                </div>
+                <div class="gr-picker-table-wrap">
+                    <table class="gr-picker-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:52px;">Pedir</th>
+                                <th style="width:52px;">TD</th>
+                                <th style="width:66px;">Serie</th>
+                                <th style="width:96px;">Número</th>
+                                <th style="width:98px;">Fecha</th>
+                                <th>Moneda</th>
+                                <th class="text-center" style="width:74px;">Ítems</th>
+                                <th class="text-right" style="width:128px;">Importe neto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gr-picker-oc-body"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="gr-picker-pane">
+                <div class="gr-picker-pane-head">
+                    <span id="gr-picker-items-title">Detalle de productos de la O.C.</span>
+                    <span id="gr-picker-items-hint" class="gr-picker-hint">Haz clic en una orden para inspeccionar o elegir sus ítems</span>
+                </div>
+                <div class="gr-picker-table-wrap">
+                    <table class="gr-picker-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:52px;">Pedir</th>
+                                <th style="width:128px;">Código</th>
+                                <th style="min-width:210px;">Descripción</th>
+                                <th class="text-center" style="width:60px;">U.M.</th>
+                                <th class="text-right" style="width:92px;">Solicitada</th>
+                                <th class="text-right" style="width:96px;">Por atender</th>
+                                <th class="text-right" style="width:108px;">Precio neto</th>
+                                <th style="width:118px;">Consumidor</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gr-picker-items-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="gr-picker-footer">
+            <span id="gr-picker-summary" class="gr-picker-summary">0 OCs · 0 ítems seleccionados</span>
+            <div class="gr-overlay-actions">
+                <button type="button" id="gr-picker-cancel" class="btn btn-light">Cancelar</button>
+                <button type="button" id="gr-picker-accept" class="gr-btn-new"><i class="fa fa-check"></i> Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="gr-confirm-layer" class="gr-overlay-layer" hidden>
+    <div class="gr-overlay-backdrop"></div>
+    <div class="gr-overlay-card" role="dialog" aria-modal="true">
+        <div class="gr-overlay-head">
+            <div><small>CONFIRMACIÓN</small><h4>Registrar guía de recepción</h4></div>
+            <button type="button" id="gr-confirm-close" class="gr-modal-close">&times;</button>
+        </div>
+        <div id="gr-confirm-msg" class="gr-overlay-msg"></div>
+        <div class="gr-overlay-actions">
+            <button type="button" id="gr-confirm-cancel" class="btn btn-light">Volver a revisar</button>
+            <button type="button" id="gr-confirm-accept" class="gr-btn-new"><i class="fa fa-check"></i> Confirmar y guardar</button>
+        </div>
+    </div>
+</div>
+
+<div id="gr-success-layer" class="gr-overlay-layer" hidden>
+    <div class="gr-overlay-backdrop"></div>
+    <div class="gr-overlay-card" role="dialog" aria-modal="true">
+        <div class="gr-overlay-head">
+            <div><small>REGISTRO COMPLETADO</small><h4>Guía registrada en NISIRA</h4></div>
+            <button type="button" id="gr-success-x" class="gr-modal-close">&times;</button>
+        </div>
+        <div class="gr-success-box">
+            <span>Documento generado</span>
+            <strong id="gr-success-doc">—</strong>
+            <span id="gr-success-op" style="margin-top:4px;"></span>
+        </div>
+        <div class="gr-overlay-actions">
+            <a id="gr-success-pdf" href="#" target="_blank" rel="noopener" class="gr-pdf" style="padding:8px 14px;font-weight:700;"><i class="fas fa-file-pdf"></i> Ver PDF</a>
+            <button type="button" id="gr-success-close" class="gr-btn-new">Entendido</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.GR_CREATE_CONFIG = {
+        catalogosUrl: "{% url 'api_almacen_guia_recepcion_catalogos' %}",
+        tipoCambioUrl: "{% url 'api_almacen_guia_recepcion_tipo_cambio' %}",
+        ordenesAprobadasUrl: "{% url 'api_almacen_guia_recepcion_ordenes_aprobadas' %}",
+        crearUrl: "{% url 'api_almacen_guia_recepcion_crear' %}",
+        pdfBaseUrl: "{% url 'almacen_guia_recepcion_pdf' '__ID__' %}"
+    };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js"></script>
+<script src="{% static 'almacen/js/guias_recepcion_create.js' %}?v=1.0.8"></script>
 {% include 'base/footer.html' %}
