@@ -389,3 +389,67 @@ class AttendanceEditingTests(SimpleTestCase):
         self.assertFalse(views._is_overnight_exit(
             date(2026, 11, 26), time(19, 0), datetime(2026, 11, 27, 9, 0)
         ))
+
+    def test_exportar_txt_splits_overnight_shift_on_start_day(self):
+        request = self.factory.get(
+            '/marcadores/api/exportar-txt/',
+            {'fecha_inicio': '2026-12-30', 'fecha_fin': '2026-12-30', 'sede': '1'},
+        )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
+        rows = [
+            ('70570545', date(2026, 12, 29), time(21, 48, 32), time(5, 58, 44)),
+            ('70570545', date(2026, 12, 30), time(22, 3, 36), time(5, 59, 6)),
+        ]
+        with patch.object(views, '_run_portalaei_query', return_value=rows):
+            response = views.exportar_txt_nisira(request)
+
+        self.assertEqual(response.status_code, 200)
+        lines = response.content.decode('utf-8').splitlines()
+        self.assertEqual(lines, [
+            '70570545|301226|055844',
+            '70570545|301226|220336',
+        ])
+
+    def test_exportar_txt_places_overnight_exit_on_next_day(self):
+        request = self.factory.get(
+            '/marcadores/api/exportar-txt/',
+            {'fecha_inicio': '2026-12-31', 'fecha_fin': '2026-12-31', 'sede': '1'},
+        )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
+        rows = [
+            ('70570545', date(2026, 12, 30), time(22, 3, 36), time(5, 59, 6)),
+        ]
+        with patch.object(views, '_run_portalaei_query', return_value=rows):
+            response = views.exportar_txt_nisira(request)
+
+        self.assertEqual(response.status_code, 200)
+        lines = response.content.decode('utf-8').splitlines()
+        self.assertEqual(lines, [
+            '70570545|311226|055906',
+        ])
+
+    def test_exportar_txt_range_preserves_normal_and_overnight_marks_in_order(self):
+        request = self.factory.get(
+            '/marcadores/api/exportar-txt/',
+            {'fecha_inicio': '2026-12-30', 'fecha_fin': '2026-12-31', 'sede': '1'},
+        )
+        request.user = SimpleNamespace(is_authenticated=False, username='')
+        rows = [
+            ('70570545', date(2026, 12, 29), time(21, 48, 32), time(5, 58, 44)),
+            ('02598724', date(2026, 12, 30), time(8, 57, 55), time(18, 10, 34)),
+            ('70570545', date(2026, 12, 30), time(22, 3, 36), time(5, 59, 6)),
+            ('02598724', date(2026, 12, 31), time(7, 41, 27), None),
+        ]
+        with patch.object(views, '_run_portalaei_query', return_value=rows):
+            response = views.exportar_txt_nisira(request)
+
+        self.assertEqual(response.status_code, 200)
+        lines = response.content.decode('utf-8').splitlines()
+        self.assertEqual(lines, [
+            '70570545|301226|055844',
+            '02598724|301226|085755',
+            '02598724|301226|181034',
+            '70570545|301226|220336',
+            '70570545|311226|055906',
+            '02598724|311226|074127',
+        ])

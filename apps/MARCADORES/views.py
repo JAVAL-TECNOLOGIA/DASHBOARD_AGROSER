@@ -1822,6 +1822,38 @@ def sedes_list_api(request):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
 
+def _coerce_marker_date(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip()
+    for pattern in ('%Y-%m-%d', '%d/%m/%Y'):
+        try:
+            return datetime.strptime(text[:10], pattern).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _coerce_marker_time(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value.time().replace(microsecond=0)
+    if hasattr(value, 'hour') and hasattr(value, 'minute'):
+        return value.replace(microsecond=0)
+    text = str(value).strip()
+    for pattern in ('%H:%M:%S', '%H:%M'):
+        try:
+            return datetime.strptime(text[:8] if pattern == '%H:%M:%S' else text[:5], pattern).time()
+        except ValueError:
+            continue
+    return None
+
+
 # ===============================
 # Exportar a TXT formato Nisira
 # ===============================
@@ -1829,133 +1861,105 @@ def sedes_list_api(request):
 def exportar_txt_nisira(request):
     if request.method == 'GET':
         try:
-            fecha_inicio = request.GET.get('fecha_inicio', '')
-            fecha_final = request.GET.get('fecha_final', '')
-            fecha_fin = request.GET.get('fecha_fin', '')  # Alternativa para compatibilidad
-            empresa_filtro = request.GET.get('empresa', '')
-            sede_filtro = request.GET.get('sede', '')
+            fecha_inicio = str(request.GET.get('fecha_inicio', '') or '').strip()
+            fecha_final = str(request.GET.get('fecha_final', '') or '').strip()
+            fecha_fin = str(request.GET.get('fecha_fin', '') or '').strip()  # Alternativa para compatibilidad
+            empresa_filtro = str(request.GET.get('empresa', '') or '').strip()
+            sede_filtro = str(request.GET.get('sede', '') or '').strip()
             exclusion_sql, exclusion_params = _marker_payroll_exclusion(request.user)
-            
+
             # Usar fecha_fin si fecha_final no está presente
             if not fecha_final and fecha_fin:
                 fecha_final = fecha_fin
-            
-            cursor = connection_portalaei.cursor()
-            
-            query = """
-                SELECT p.CODIGO_PERSONAL, 
-                       a.HORA_INGRESO AS HORA,
-                       a.LOG_FECHA
-                FROM ASISTENCIA a
-                INNER JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
-                LEFT JOIN EMPRESA e ON p.IDEMPRESA = e.IDEMPRESA
-                WHERE a.HORA_INGRESO IS NOT NULL
-            """
-            query += exclusion_sql
-            params = list(exclusion_params)
-            
-            if fecha_inicio and fecha_final:
-                query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?"
-                params.append(fecha_inicio)
-                params.append(fecha_final)
-            elif fecha_inicio:
-                query += " AND CAST(a.LOG_FECHA AS DATE) >= ?"
-                params.append(fecha_inicio)
-            elif fecha_final:
-                query += " AND CAST(a.LOG_FECHA AS DATE) <= ?"
-                params.append(fecha_final)
-            
-            if empresa_filtro:
-                query += " AND e.DESCRIPCION = ?"
-                params.append(empresa_filtro)
-            
-            if sede_filtro:
-                query += " AND a.ID_SEDE = ?"
-                params.append(sede_filtro)
-            
-            query += """
-                UNION ALL
-                SELECT p.CODIGO_PERSONAL, 
-                       a.HORA_SALIDA AS HORA,
-                       a.LOG_FECHA
-                FROM ASISTENCIA a
-                INNER JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
-                LEFT JOIN EMPRESA e ON p.IDEMPRESA = e.IDEMPRESA
-                WHERE a.HORA_SALIDA IS NOT NULL
-            """
-            query += exclusion_sql
-            params.extend(exclusion_params)
-            
-            if fecha_inicio and fecha_final:
-                query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN ? AND ?"
-                params.append(fecha_inicio)
-                params.append(fecha_final)
-            elif fecha_inicio:
-                query += " AND CAST(a.LOG_FECHA AS DATE) >= ?"
-                params.append(fecha_inicio)
-            elif fecha_final:
-                query += " AND CAST(a.LOG_FECHA AS DATE) <= ?"
-                params.append(fecha_final)
-            
-            if empresa_filtro:
-                query += " AND e.DESCRIPCION = ?"
-                params.append(empresa_filtro)
-            
-            if sede_filtro:
-                query += " AND a.ID_SEDE = ?"
-                params.append(sede_filtro)
-            
-            query += " ORDER BY LOG_FECHA, HORA"
-            
-            cursor.execute(query, params)
-            
-            lineas = []
-            for row in cursor.fetchall():
-                codigo = row[0] if row[0] else ''
-                
-                # Manejar diferentes tipos de datos para hora
-                hora = ''
-                if row[1]:
-                    if isinstance(row[1], str):
-                        # Si ya es string, parsearlo
-                        try:
-                            hora_obj = datetime.strptime(row[1], '%H:%M:%S')
-                            hora = hora_obj.strftime('%H%M%S')
-                        except:
-                            hora = row[1].replace(':', '')[:6]
-                    else:
-                        # Si es datetime.time o datetime
-                        try:
-                            hora = row[1].strftime('%H%M%S')
-                        except:
-                            hora = str(row[1]).replace(':', '')[:6]
-                
-                # Manejar fecha
-                fecha = ''
-                if row[2]:
-                    if isinstance(row[2], str):
-                        try:
-                            fecha_obj = datetime.strptime(row[2], '%Y-%m-%d')
-                            fecha = fecha_obj.strftime('%d%m%y')
-                        except:
-                            fecha = row[2].replace('-', '')[-6:]
-                    else:
-                        try:
-                            fecha = row[2].strftime('%d%m%y')
-                        except:
-                            fecha = str(row[2]).replace('-', '')[-6:]
-                
-                linea = f"{codigo}|{fecha}|{hora}"
-                lineas.append(linea)
-            
-            cursor.close()
-            
+
+            try:
+                start_date = datetime.strptime(fecha_inicio, '%Y-%m-%d').date() if fecha_inicio else None
+                end_date = datetime.strptime(fecha_final, '%Y-%m-%d').date() if fecha_final else None
+            except ValueError:
+                return JsonResponse(
+                    {'status': 'error', 'message': 'Formato de fecha inválido. Use YYYY-MM-DD.'},
+                    status=400,
+                )
+
+            def load_txt_marks(cursor):
+                query = """
+                    SELECT LTRIM(RTRIM(p.CODIGO_PERSONAL)),
+                           CAST(a.LOG_FECHA AS DATE),
+                           a.HORA_INGRESO,
+                           a.HORA_SALIDA
+                    FROM ASISTENCIA a
+                    INNER JOIN PERSONAL p ON a.ID_PERSONAL = p.ID_PERSONAL
+                    LEFT JOIN EMPRESA e ON p.IDEMPRESA = e.IDEMPRESA
+                    WHERE (a.HORA_INGRESO IS NOT NULL OR a.HORA_SALIDA IS NOT NULL)
+                """
+                query += exclusion_sql
+                params = list(exclusion_params)
+
+                if start_date and end_date:
+                    query += " AND CAST(a.LOG_FECHA AS DATE) BETWEEN DATEADD(day, -1, ?) AND ?"
+                    params.extend([start_date, end_date])
+                elif start_date:
+                    query += " AND CAST(a.LOG_FECHA AS DATE) >= DATEADD(day, -1, ?)"
+                    params.append(start_date)
+                elif end_date:
+                    query += " AND CAST(a.LOG_FECHA AS DATE) <= ?"
+                    params.append(end_date)
+
+                if empresa_filtro:
+                    query += " AND e.DESCRIPCION = ?"
+                    params.append(empresa_filtro)
+
+                if sede_filtro:
+                    query += " AND a.ID_SEDE = ?"
+                    params.append(sede_filtro)
+
+                cursor.execute(query, params)
+                return cursor.fetchall()
+
+            rows = _run_portalaei_query(load_txt_marks)
+
+            marcas = []
+            for row in rows:
+                codigo = str(row[0] or '').strip()
+                work_date = _coerce_marker_date(row[1])
+                entry_time = _coerce_marker_time(row[2])
+                exit_time = _coerce_marker_time(row[3])
+                if not work_date:
+                    continue
+
+                if entry_time:
+                    in_range = (
+                        (start_date is None or work_date >= start_date)
+                        and (end_date is None or work_date <= end_date)
+                    )
+                    if in_range:
+                        marcas.append((work_date, entry_time, codigo))
+
+                if exit_time:
+                    exit_date = (
+                        work_date + timedelta(days=1)
+                        if (entry_time and exit_time < entry_time)
+                        else work_date
+                    )
+                    in_range = (
+                        (start_date is None or exit_date >= start_date)
+                        and (end_date is None or exit_date <= end_date)
+                    )
+                    if in_range:
+                        marcas.append((exit_date, exit_time, codigo))
+
+            marcas.sort(key=lambda item: (item[0], item[1], item[2]))
+            lineas = [
+                f"{codigo}|{mark_date.strftime('%d%m%y')}|{mark_time.strftime('%H%M%S')}"
+                for mark_date, mark_time, codigo in marcas
+            ]
+
             contenido = '\n'.join(lineas)
             response = HttpResponse(contenido, content_type='text/plain; charset=utf-8')
             response['Content-Disposition'] = f'attachment; filename="asistencias_nisira_{datetime.now().strftime("%Y%m%d_%H%M%S")}.txt"'
-            
+
             return response
-            
+
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
