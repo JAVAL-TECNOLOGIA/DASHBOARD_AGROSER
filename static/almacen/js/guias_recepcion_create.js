@@ -450,13 +450,13 @@
           status.textContent = errorMsg;
         } else if (!hasProv) {
           status.textContent =
-            "Seleccione un proveedor para consultar sus órdenes de compra aprobadas.";
+            "Seleccione un proveedor para consultar sus órdenes de compra aprobadas o parciales.";
         } else if (isLoadingOcs) {
           status.innerHTML =
-            '<i class="fa fa-spinner fa-spin"></i> Buscando órdenes de compra aprobadas…';
+            '<i class="fa fa-spinner fa-spin"></i> Buscando órdenes de compra aprobadas o parciales…';
         } else if (!approvedOcs.length) {
           status.innerHTML =
-            "Este proveedor no tiene órdenes de compra en estado <strong>Aprobado</strong> con saldo pendiente.";
+            "Este proveedor no tiene órdenes de compra en estado <strong>Aprobado</strong> o <strong>Parcial</strong> con saldo pendiente.";
         } else {
           status.innerHTML = `haz clic en <strong>Seleccionar OCs</strong> para elegirlas.`;
         }
@@ -591,7 +591,7 @@
 
     if (!list.length) {
       tbody.innerHTML =
-        '<tr><td colspan="8" class="gr-empty">No se encontraron órdenes aprobadas con ese filtro.</td></tr>';
+        '<tr><td colspan="8" class="gr-empty">No se encontraron órdenes aprobadas o parciales con ese filtro.</td></tr>';
       return;
     }
     if (
@@ -620,11 +620,15 @@
           checkedCount > 0
             ? `${checkedCount}/${totalItems}`
             : String(totalItems);
+        const partialBadge =
+          oc.estado === "TP"
+            ? ' <span class="gr-oc-partial-badge">PARCIAL</span>'
+            : "";
         return `<tr class="gr-picker-row ${checkedCount > 0 ? "is-checked" : ""} ${isActive ? "is-active" : ""}" data-picker-oc="${esc(oc.id)}">
           <td class="text-center"><input type="checkbox" class="gr-picker-oc-chk" data-oc-id="${esc(oc.id)}" ${allChecked ? "checked" : ""}></td>
           <td style="font-family:monospace;font-weight:700;">OCO</td>
           <td style="font-family:monospace;">${esc(oc.serie)}</td>
-          <td class="gr-oc-doc">${esc(oc.numero)}</td>
+          <td class="gr-oc-doc" style="white-space:nowrap;">${esc(oc.numero)}${partialBadge}</td>
           <td style="white-space:nowrap;">${esc(oc.fecha)}</td>
           <td>${esc(monTxt)}</td>
           <td class="text-center font-weight-bold">${esc(itemsTxt)}</td>

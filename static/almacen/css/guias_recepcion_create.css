@@ -497,6 +497,20 @@
   color: #0b5136;
 }
 
+.gr-oc-partial-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+
 .gr-oc-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1308,6 +1322,11 @@ html[data-javal-theme="dark"] .gr-det-table tbody td {
 html[data-javal-theme="dark"] .gr-oc-doc,
 html[data-javal-theme="dark"] .gr-totals strong {
   color: #6ee7b7;
+}
+
+html[data-javal-theme="dark"] .gr-oc-partial-badge {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
 }
 
 html[data-javal-theme="dark"] .gr-ac-item:hover {

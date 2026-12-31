@@ -179,7 +179,7 @@ class GuiaRecepcionCatalogosView(OrdenCompraPermissionMixin, View):
                         SELECT RTRIM(OC.IDCLIEPROV) AS idprov, COUNT(*) AS ocs_ap
                         FROM ORDENCOMPRA OC WITH (NOLOCK)
                         WHERE OC.IDEMPRESA = ?
-                          AND RTRIM(ISNULL(OC.IDESTADO, '')) = 'AP'
+                          AND RTRIM(ISNULL(OC.IDESTADO, '')) IN ('AP', 'TP')
                         GROUP BY RTRIM(OC.IDCLIEPROV)
                     )
                     SELECT
@@ -354,7 +354,8 @@ class GuiaRecepcionOrdenesAprobadasView(OrdenCompraPermissionMixin, View):
                       AND RTRIM(MC.itemcompra) = RTRIM(DOC.ITEM)
                       AND RTRIM(ISNULL(MC.factor, '')) = '1'
                     ORDER BY MC.fechacreacion DESC
-                ) AS id_mov_comp
+                ) AS id_mov_comp,
+                RTRIM(ISNULL(OC.IDESTADO, '')) AS id_estado
             FROM ORDENCOMPRA OC WITH (NOLOCK)
             INNER JOIN DORDENCOMPRA DOC WITH (NOLOCK)
                 ON DOC.IDEMPRESA = OC.IDEMPRESA AND DOC.IDCOMPRA = OC.IDCOMPRA
@@ -364,7 +365,7 @@ class GuiaRecepcionOrdenesAprobadasView(OrdenCompraPermissionMixin, View):
                 ON C.IDEMPRESA = DOC.IDEMPRESA AND C.IDCONSUMIDOR = DOC.IDCONSUMIDOR
             WHERE OC.IDEMPRESA = ?
               AND RTRIM(OC.IDCLIEPROV) = ?
-              AND RTRIM(ISNULL(OC.IDESTADO, '')) = 'AP'
+              AND RTRIM(ISNULL(OC.IDESTADO, '')) IN ('AP', 'TP')
             ORDER BY OC.FECHA DESC, OC.SERIE DESC, TRY_CAST(OC.NUMERO AS BIGINT) DESC, DOC.ITEM ASC
         """
 
@@ -405,6 +406,7 @@ class GuiaRecepcionOrdenesAprobadasView(OrdenCompraPermissionMixin, View):
                     'total_oc': float(r[8] or 0),
                     'sucursal': _clean(r[9]),
                     'almacen': _clean(r[10]),
+                    'estado': _clean(r[23]) or 'AP',
                     'items': [],
                 }
 
@@ -608,8 +610,8 @@ class GuiaRecepcionCrearView(OrdenCompraPermissionMixin, View):
                             raise ValueError(f'La orden de compra {id_oc} no existe en NISIRA.')
                         if _clean(oc_row[4]) != proveedor:
                             raise ValueError(f'La orden {_clean(oc_row[1])}-{_clean(oc_row[2])} no pertenece al proveedor seleccionado.')
-                        if _clean(oc_row[6]) != 'AP':
-                            raise ValueError(f'La orden {_clean(oc_row[1])}-{_clean(oc_row[2])} ya no está en estado Aprobado (estado actual: {_clean(oc_row[6])}).')
+                        if _clean(oc_row[6]) not in ('AP', 'TP'):
+                            raise ValueError(f'La orden {_clean(oc_row[1])}-{_clean(oc_row[2])} no está disponible para recepción (estado actual: {_clean(oc_row[6])}).')
                         if _clean(oc_row[5]) != moneda:
                             raise ValueError(f'Todas las órdenes vinculadas deben tener la misma moneda que la guía ({moneda}).')
                         ocs_info[id_oc] = {
